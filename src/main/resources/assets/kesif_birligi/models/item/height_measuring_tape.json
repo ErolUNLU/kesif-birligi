@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "kesif_birligi:item/height_measuring_tape"
+  }
+}

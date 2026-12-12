@@ -1,6 +1,6 @@
 plugins { id 'net.minecraftforge.gradle' version '[6.0.16,6.2)' }
 
-group = 'com.strongerscouts'
+group = 'com.kesifbirligi'
 version = '1.0.0'
 base { archivesName = 'Kesif-Birligi' }
 repositories {

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [" H ", "DID", "LLL"],
+  "key": {
+    "H": {"item": "minecraft:leather_helmet"},
+    "D": {"item": "minecraft:green_dye"},
+    "I": {"item": "minecraft:iron_ingot"},
+    "L": {"item": "minecraft:leather"}
+  },
+  "result": {"item": "kesif_birligi:green_cloak", "count": 1}
+}

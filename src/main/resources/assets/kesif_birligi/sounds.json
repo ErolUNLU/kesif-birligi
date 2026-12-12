@@ -1,0 +1,86 @@
+{
+  "commander.sasageyo": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:sasageyo",
+        "volume": 2.0
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.sasageyo"
+  },
+  "commander.susume": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:susume",
+        "volume": 2.0
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.susume"
+  },
+  "commander.erwin_speech": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:erwinspeech",
+        "volume": 2.0
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.erwin_speech"
+  },
+  "commander.erwin_speech_ost": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:erwinspeechost",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.erwin_speech_ost"
+  },
+  "item.flare_gun.shoot": {
+    "sounds": [
+      "kesif_birligi:flare_shoot"
+    ],
+    "subtitle": "subtitles.kesif_birligi.flare_shoot"
+  },
+  "horse.whistle.1": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:whistle_1",
+        "volume": 2.0
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.horse_whistle"
+  },
+  "horse.whistle.2": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:whistle_2",
+        "volume": 2.0
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.horse_whistle"
+  },
+  "horse.whistle.3": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:whistle_3",
+        "volume": 2.0
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.horse_whistle"
+  },
+  "commander.kenny_scream": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:kennyscream"
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.kenny_scream"
+  },
+  "commander.royal_scream": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:royalshout"
+      }
+    ]
+  }
+}

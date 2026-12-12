@@ -1,0 +1,83 @@
+package com.kesifbirligi;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.particle.*;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+
+@Mod.EventBusSubscriber(modid = KesifBirligi.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public class ClientSetup {
+    public static final KeyMapping WHEEL = new KeyMapping("Emir Çarkı", GLFW.GLFW_KEY_B, "key.categories.kesif_birligi");
+
+    @SubscribeEvent
+    public static void keys(RegisterKeyMappingsEvent event) {
+        event.register(WHEEL);
+    }
+
+    @SubscribeEvent
+    public static void setup(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> ItemProperties.register(KesifBirligi.FLARE_GUN.get(),
+                new ResourceLocation(KesifBirligi.MODID, "flare_color"),
+                (stack, level, entity, seed) -> FlareGunItem.getColor(stack).ordinal() / 5.0F));
+    }
+
+    @SubscribeEvent
+    public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(KesifBirligi.FLARE.get(), ThrownItemRenderer::new);
+    }
+
+    @SubscribeEvent
+    public static void particles(RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(KesifBirligi.SIGNAL_SMOKE.get(),
+                sprites -> (SimpleParticleType type, ClientLevel level, double x, double y, double z,
+                            double r, double g, double b) -> new Smoke(level, x, y, z, sprites, (float) r, (float) g, (float) b));
+    }
+
+    private static class Smoke extends TextureSheetParticle {
+        private final SpriteSet sprites;
+
+        Smoke(ClientLevel level, double x, double y, double z, SpriteSet sprites, float r, float g, float b) {
+            super(level, x, y, z);
+            this.sprites = sprites;
+            setSpriteFromAge(sprites);
+            lifetime = 160 + random.nextInt(40);
+            quadSize = 0.65F * (0.8F + random.nextFloat() * 0.25F);
+            setColor(r, g, b);
+            alpha = 0.85F;
+            xd = (random.nextDouble() - 0.5) * 0.003;
+            yd = 0.002;
+            zd = (random.nextDouble() - 0.5) * 0.003;
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
+
+        @Override
+        public void tick() {
+            xo = x;
+            yo = y;
+            zo = z;
+            if (age++ >= lifetime) {
+                remove();
+                return;
+            }
+            setSpriteFromAge(sprites);
+            if (quadSize < 1.15F) quadSize += 0.0015F;
+            if (age > lifetime - 40) alpha = Math.max(0.0F, (lifetime - age) / 40.0F);
+            move(xd, yd, zd);
+        }
+    }
+}

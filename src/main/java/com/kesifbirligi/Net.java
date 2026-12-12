@@ -43,6 +43,8 @@ public class Net {
 
     public record HoodSync(UUID id, boolean up) {}
 
+    public record Dark(int ticks, float strength) {}
+
     /** Kapüşonu takılı olan oyuncular (istemci tarafı). */
     public static final java.util.Set<UUID> HOODED = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
@@ -57,6 +59,13 @@ public class Net {
         });
         CHANNEL.registerMessage(5, Action.class, (m, buf) -> buf.writeInt(m.id()), buf -> new Action(buf.readInt()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> Orders.handle(ctx.get().getSender(), m.id()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(10, Dark.class, (m, buf) -> {
+            buf.writeInt(m.ticks());
+            buf.writeFloat(m.strength());
+        }, buf -> new Dark(buf.readInt(), buf.readFloat()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> DarkClient.start(m.ticks(), m.strength())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(9, HoodSync.class, (m, buf) -> {

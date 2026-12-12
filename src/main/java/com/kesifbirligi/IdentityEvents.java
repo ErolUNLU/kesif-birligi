@@ -112,6 +112,12 @@ public class IdentityEvents {
 
     private static int setBlood(CommandContext<CommandSourceStack> ctx, Bloodline blood) throws CommandSyntaxException {
         ServerPlayer p = PlayerArg.resolve(ctx, "oyuncu");
+        changeBlood(p, blood);
+        ctx.getSource().sendSuccess(() -> p.getDisplayName().copy().append(Component.literal(" -> " + blood.label)), true);
+        return 1;
+    }
+
+    public static void changeBlood(ServerPlayer p, Bloodline blood) {
         IdentityData data = IdentityData.get(p.server);
         IdentityData.Identity old = data.of(p.getUUID());
         // Kraliyet/Ackerman olan kayıtlı oyuncu ismini korur, soyadını zorunlu seçer
@@ -122,12 +128,10 @@ public class IdentityEvents {
         Net.syncAll(p.server);
         p.sendSystemMessage(Component.literal("§6✦ §l§aKanın başarıyla değişti!§r §7Yeni soyun: §l" + blood.label + " §6✦"));
         p.level().playSound(null, p.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
-        ctx.getSource().sendSuccess(() -> p.getDisplayName().copy().append(Component.literal(" -> " + blood.label)), true);
         if (forced || !keep) {
             p.sendSystemMessage(Component.literal("§eYeni kanına uygun soyadını seç."));
             prompt(p);
         }
-        return 1;
     }
 
     /** Eksik olan kimlik adımının ekranını açar. */

@@ -77,5 +77,6 @@
   "item.kesif_birligi.identity_reset_scroll.desc": "§7Right-click to reset your citizen identity and open the registration archive.",
   "item.kesif_birligi.green_cloak": "Green Cloak",
   "item.kesif_birligi.gold_cloak": "Gold Cloak",
-  "key.categories.kesif_birligi": "Keşif Birliği"
+  "key.categories.kesif_birligi": "Keşif Birliği",
+  "item.kesif_birligi.bloodline_reroll": "Bloodline Reroll"
 }

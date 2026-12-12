@@ -53,6 +53,7 @@ public class KesifBirligi {
                 new Item.Properties().stacksTo(1), false));
         ITEMS.register("gold_cloak", () -> new CloakItem(CloakMaterial.GOLD, ArmorItem.Type.HELMET,
                 new Item.Properties().stacksTo(1).rarity(Rarity.RARE), true));
+        ITEMS.register("bloodline_reroll", () -> new BloodlineRerollItem(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)));
         ITEMS.register("height_measuring_tape",
                 () -> new TapeItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
 

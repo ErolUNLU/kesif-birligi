@@ -77,5 +77,6 @@
   "item.kesif_birligi.identity_reset_scroll.desc": "§7Sağ tıklayarak vatandaşlık kimliğini sıfırlayıp kayıt arşivini açın.",
   "item.kesif_birligi.green_cloak": "Yeşil Pelerin",
   "item.kesif_birligi.gold_cloak": "Altın Pelerin",
-  "key.categories.kesif_birligi": "Keşif Birliği"
+  "key.categories.kesif_birligi": "Keşif Birliği",
+  "item.kesif_birligi.bloodline_reroll": "Kan Yenileme"
 }

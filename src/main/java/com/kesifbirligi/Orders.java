@@ -1,5 +1,6 @@
 package com.kesifbirligi;
 
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -26,6 +27,17 @@ import java.util.UUID;
 public class Orders {
     public static final String[] NAMES = {"Sasageyo!", "Hücum!", "Erwin'in Konuşması", "Kraliyet Çığlığı",
             "Fişek Rengi", "Savaş İçgüdüsü", "Adrenalin Patlaması", "Kapüşon"};
+    // Erwin'in konuşması sırasında zamanlı bildirimler (tick cinsinden)
+    private static final int[] LINE_TICKS = {0, 80, 160, 240, 320, 380, 440, 560};
+    private static final String[] LINES = {
+            "Ölecek olsak bile hayatlarımızın bir anlamı yok mu?",
+            "Düşen yoldaşlarımızın hayatı boşuna mıydı?",
+            "Hayır! Biz onları unutmadıkça anlamlılar!",
+            "Ölüme giderken bile ileri!",
+            "Askerlerim, esip gürleyin!",
+            "Askerlerim, haykırın!",
+            "Askerlerim, İleri!!",
+            "§lİleriiiiiiiiiiiiii!!!"};
     private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1};
     private static final int MAX_POWER = 600; // 30 saniyelik güç
 
@@ -45,7 +57,9 @@ public class Orders {
 
     private static class Speech {
         final ServerPlayer speaker;
-        int ticks = 164;
+        int age = 0;
+        int next = 0;
+        boolean applied = false;
 
         Speech(ServerPlayer speaker) {
             this.speaker = speaker;
@@ -110,7 +124,6 @@ public class Orders {
             announce(p, "İlerleyin! Geri adım yok!");
         } else if (id == 2) {
             play(p, sound("commander.erwin_speech"));
-            announce(p, "Erwin'in konuşması: «Kayıplarımız boşa gitmesin, hep birlikte ileri!»");
             SPEECHES.add(new Speech(p));
         } else if (id == 3) {
             play(p, sound("commander.royal_scream"));
@@ -164,6 +177,19 @@ public class Orders {
         }
     }
 
+    /** Uyanan Ackerman'ın yanındakiler fark etsin: duman, titreme ve kararma. */
+    private static void awaken(ServerPlayer p) {
+        p.serverLevel().sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 1.0, p.getZ(), 40, 0.5, 0.8, 0.5, 0.03);
+        for (ServerPlayer other : p.serverLevel().players()) {
+            double dist = Math.sqrt(other.distanceToSqr(p));
+            if (dist > 24.0) continue;
+            boolean self = other == p;
+            float falloff = self ? 1.0F : (float) (1.0 - dist / 24.0);
+            Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> other), new Net.Shake(50, (self ? 0.7F : 0.5F) * falloff));
+            Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> other), new Net.Dark(50, (self ? 0.75F : 0.45F) * falloff));
+        }
+    }
+
     private static void applyHealthBoost(ServerPlayer p) {
         int hearts = Settings.get(p.server).get(p.getUUID(), 6);
         if (hearts > 0 && p.getEffect(MobEffects.HEALTH_BOOST) == null) {
@@ -183,6 +209,7 @@ public class Orders {
             // Uyanırken kalpler (ekstra kalpler dahil) tamamen dolar
             applyHealthBoost(p);
             p.setHealth(p.getMaxHealth());
+            awaken(p);
             send(p, instinct);
         }
     }
@@ -220,6 +247,9 @@ public class Orders {
                 stop(p, instinct);
                 return;
             }
+            if (p.tickCount % 4 == 0) {
+                p.serverLevel().sendParticles(ParticleTypes.SMOKE, p.getX(), p.getY() + 1.0, p.getZ(), 4, 0.35, 0.7, 0.35, 0.01);
+            }
             Settings cfg = Settings.get(p.server);
             int speed = cfg.get(p.getUUID(), 3), strength = cfg.get(p.getUUID(), 4);
             int resist = cfg.get(p.getUUID(), 5), hearts = cfg.get(p.getUUID(), 6);
@@ -251,14 +281,21 @@ public class Orders {
     public static void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         SPEECHES.removeIf(speech -> {
-            if (--speech.ticks > 0) return false;
-            for (ServerPlayer other : speech.speaker.serverLevel().players()) {
-                if (other.distanceToSqr(speech.speaker) <= 10000.0) {
-                    other.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1200, 1));
-                    other.playNotifySound(sound("commander.erwin_speech_ost"), SoundSource.PLAYERS, 1.0F, 1.0F);
+            if (speech.speaker.hasDisconnected()) return true;
+            while (speech.next < LINES.length && speech.age >= LINE_TICKS[speech.next]) {
+                announce(speech.speaker, LINES[speech.next++]);
+            }
+            if (!speech.applied && speech.age >= 164) {
+                speech.applied = true;
+                for (ServerPlayer other : speech.speaker.serverLevel().players()) {
+                    if (other.distanceToSqr(speech.speaker) <= 10000.0) {
+                        other.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1200, 1));
+                        other.playNotifySound(sound("commander.erwin_speech_ost"), SoundSource.PLAYERS, 1.0F, 1.0F);
+                    }
                 }
             }
-            return true;
+            speech.age++;
+            return speech.next >= LINES.length && speech.applied;
         });
     }
 }

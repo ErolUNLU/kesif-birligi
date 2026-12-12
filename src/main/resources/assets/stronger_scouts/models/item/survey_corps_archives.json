@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "stronger_scouts:item/survey_corps_archives"
-  }
-}

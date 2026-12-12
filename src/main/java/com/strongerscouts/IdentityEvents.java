@@ -89,7 +89,8 @@ public class IdentityEvents {
         var target = Commands.argument("oyuncu", StringArgumentType.string())
                 .suggests(PlayerArg::suggest)
                 .then(edit)
-                .then(Commands.literal("cd").executes(IdentityEvents::resetCooldowns));
+                .then(Commands.literal("cd").executes(IdentityEvents::resetCooldowns))
+                .then(SettingsCommand.node());
         event.getDispatcher().register(Commands.literal("kan").requires(s -> s.hasPermission(2)).then(target));
         event.getDispatcher().register(Commands.literal("kimlik").executes(ctx -> {
             ServerPlayer p = ctx.getSource().getPlayerOrException();

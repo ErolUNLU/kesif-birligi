@@ -5,9 +5,9 @@ license="MIT"
 [[mods]]
 modId="stronger_scouts"
 version="1.0.0"
-displayName="Stronger Scouts"
+displayName="Keşif Birliği"
 authors="BAKAR"
-description="Attack on Titan inspired mod. Unofficial Forge port (work in progress)."
+description="Keşif Birliği: Attack on Titan temalı RP modu."
 
 [[dependencies.stronger_scouts]]
 modId="geckolib"

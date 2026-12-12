@@ -59,7 +59,7 @@ public class Orders {
         if (blood == Bloodline.ROYAL) mask |= 0b01000;
         if (blood == Bloodline.ACKERMAN) mask |= 0b1100000;
         if (p.getMainHandItem().getItem() instanceof FlareGunItem) mask |= 0b10000;
-        if (p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem() instanceof CloakItem) mask |= 1 << 7;
+        if (p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof CloakItem) mask |= 1 << 7;
         return mask;
     }
 
@@ -104,10 +104,13 @@ public class Orders {
 
         if (id == 0) {
             play(p, sound("commander.sasageyo"));
+            announce(p, "Kalplerinizi adayın!");
         } else if (id == 1) {
             play(p, sound("commander.susume"));
+            announce(p, "İlerleyin! Geri adım yok!");
         } else if (id == 2) {
             play(p, sound("commander.erwin_speech"));
+            announce(p, "Erwin'in konuşması: «Kayıplarımız boşa gitmesin, hep birlikte ileri!»");
             SPEECHES.add(new Speech(p));
         } else if (id == 3) {
             play(p, sound("commander.royal_scream"));
@@ -124,12 +127,14 @@ public class Orders {
     /** Çığlığın menzilindeki herkes (atan hariç) 3 saniye zayıflar. */
     private static void weakenAround(ServerPlayer p) {
         double range = 96.0;
+        Settings cfg = Settings.get(p.server);
+        int weak = cfg.get(p.getUUID(), 0), mine = cfg.get(p.getUUID(), 1), slow = cfg.get(p.getUUID(), 2);
         for (LivingEntity e : p.serverLevel().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(range))) {
             if (e == p || e.distanceToSqr(p) > range * range) continue;
             if (e instanceof ServerPlayer sp && sp.isSpectator()) continue;
-            e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0));
-            e.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 60, 0));
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 0));
+            if (weak > 0) e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, weak * 20, 0));
+            if (mine > 0) e.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, mine * 20, 0));
+            if (slow > 0) e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, slow * 20, 0));
         }
     }
 
@@ -148,6 +153,17 @@ public class Orders {
         }
     }
 
+    /** Komutanın emrini, adı ve rengiyle birlikte yakındakilere bildirim olarak gösterir. */
+    private static void announce(ServerPlayer p, String text) {
+        IdentityData.Identity i = IdentityData.get(p.server).of(p.getUUID());
+        Component name = i.registered() ? NameStyle.of(i) : Component.literal(p.getGameProfile().getName());
+        Component msg = Component.literal("§6§l⚔ KOMUTAN EMRİ §8» ").append(name)
+                .append(Component.literal(" §8» §f§o" + text));
+        for (ServerPlayer other : p.serverLevel().players()) {
+            if (other.distanceToSqr(p) <= 96.0 * 96.0) other.sendSystemMessage(msg);
+        }
+    }
+
     private static void toggle(ServerPlayer p) {
         Instinct instinct = INSTINCTS.computeIfAbsent(p.getUUID(), u -> new Instinct());
         if (instinct.active) {
@@ -157,15 +173,14 @@ public class Orders {
         } else {
             instinct.active = true;
             p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.6F, 0.8F);
-            p.displayClientMessage(Component.literal("§c⚡ §lAckerman içgüdüsü uyandı!"), true);
             send(p, instinct);
         }
     }
 
     private static void stop(ServerPlayer p, Instinct instinct) {
         instinct.active = false;
-        p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 100, 0));
-        p.displayClientMessage(Component.literal("§7⚡ Ackerman gücü kapandı."), true);
+        p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 600, 3));
+        p.removeEffect(MobEffects.HEALTH_BOOST);
         send(p, instinct);
     }
 
@@ -180,7 +195,9 @@ public class Orders {
         boolean ackerman = IdentityData.get(p.server).of(p.getUUID()).blood() == Bloodline.ACKERMAN;
         if (!ackerman) {
             // Kan değişti: güç ve bar tamamen kalkar
-            if (INSTINCTS.remove(p.getUUID()) != null) {
+            Instinct gone = INSTINCTS.remove(p.getUUID());
+            if (gone != null) {
+                if (gone.active) p.removeEffect(MobEffects.HEALTH_BOOST);
                 Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.Power(-1, false));
             }
             return;
@@ -193,8 +210,19 @@ public class Orders {
                 stop(p, instinct);
                 return;
             }
-            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 15, 1, true, false, true));
-            p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 15, 1, true, false, true));
+            Settings cfg = Settings.get(p.server);
+            int speed = cfg.get(p.getUUID(), 3), strength = cfg.get(p.getUUID(), 4);
+            int resist = cfg.get(p.getUUID(), 5), hearts = cfg.get(p.getUUID(), 6);
+            if (speed > 0) p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 15, speed - 1, true, false, true));
+            if (strength > 0) p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 15, strength - 1, true, false, true));
+            if (resist > 0) p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 15, resist - 1, true, false, true));
+            if (hearts > 0) {
+                // Kalp artışı her tick yenilenirse can sürekli kırpılır, bu yüzden uzun süreli bir kez verilir
+                MobEffectInstance cur = p.getEffect(MobEffects.HEALTH_BOOST);
+                if (cur == null || cur.getDuration() < 5) {
+                    p.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, MAX_POWER + 100, hearts - 1, true, false, true));
+                }
+            }
         } else if (instinct.power < MAX_POWER && p.tickCount % 4 == 0) {
             instinct.power++; // yaklaşık 2 dakikada dolar
         }

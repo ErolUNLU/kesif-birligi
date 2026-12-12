@@ -61,7 +61,7 @@ public class ClientIdentity {
         double time = System.currentTimeMillis() / 1000.0;
         float pulse = (float) (0.5 + 0.5 * Math.sin(time * (active ? 6.0 : 3.0)));
 
-        int w = 120, h = 6;
+        int w = 84, h = 4;
         int x = event.getWindow().getGuiScaledWidth() / 2 - w / 2;
         int y = event.getWindow().getGuiScaledHeight() - 68;
 
@@ -91,10 +91,10 @@ public class ClientIdentity {
 
         // Küçük yazılar
         g.pose().pushPose();
-        g.pose().scale(0.75F, 0.75F, 1.0F);
+        g.pose().scale(0.65F, 0.65F, 1.0F);
         String pct = Math.round(Math.max(0, shown)) + "%";
-        g.drawString(font, (active ? "§c" : "§7") + "⚡ ACKERMAN GÜCÜ", (int) (x / 0.75F), (int) ((y - 10) / 0.75F), 0xFFFFFF, true);
-        g.drawString(font, "§f" + pct, (int) ((x + w) / 0.75F) - font.width(pct), (int) ((y - 10) / 0.75F), 0xFFFFFF, true);
+        g.drawString(font, (active ? "§c" : "§7") + "⚡ ACKERMAN GÜCÜ", (int) (x / 0.65F), (int) ((y - 10) / 0.65F), 0xFFFFFF, true);
+        g.drawString(font, "§f" + pct, (int) ((x + w) / 0.65F) - font.width(pct), (int) ((y - 10) / 0.65F), 0xFFFFFF, true);
         g.pose().popPose();
     }
 

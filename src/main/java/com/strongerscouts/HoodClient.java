@@ -14,7 +14,7 @@ public class HoodClient {
     @SubscribeEvent
     public static void nametag(RenderNameTagEvent event) {
         if (event.getEntity() instanceof Player p && Net.HOODED.contains(p.getUUID())
-                && p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof CloakItem) {
+                && p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof CloakItem) {
             event.setResult(Event.Result.DENY);
         }
     }

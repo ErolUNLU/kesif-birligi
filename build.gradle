@@ -2,6 +2,7 @@ plugins { id 'net.minecraftforge.gradle' version '[6.0.16,6.2)' }
 
 group = 'com.strongerscouts'
 version = '1.0.0'
+base { archivesName = 'Kesif-Birligi' }
 repositories {
     mavenCentral()
     maven {

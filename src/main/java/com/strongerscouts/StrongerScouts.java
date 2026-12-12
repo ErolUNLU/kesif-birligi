@@ -49,9 +49,9 @@ public class StrongerScouts {
         enlistment("survey_corps_enlistment", Job.SCOUT);
         enlistment("garrison_enlistment", Job.GARRISON);
         enlistment("military_police_enlistment", Job.MILITARY_POLICE);
-        ITEMS.register("green_cloak", () -> new CloakItem(ArmorMaterials.LEATHER, ArmorItem.Type.CHESTPLATE,
+        ITEMS.register("green_cloak", () -> new CloakItem(CloakMaterial.GREEN, ArmorItem.Type.HELMET,
                 new Item.Properties().stacksTo(1), false));
-        ITEMS.register("gold_cloak", () -> new CloakItem(ArmorMaterials.LEATHER, ArmorItem.Type.CHESTPLATE,
+        ITEMS.register("gold_cloak", () -> new CloakItem(CloakMaterial.GOLD, ArmorItem.Type.HELMET,
                 new Item.Properties().stacksTo(1).rarity(Rarity.RARE), true));
         ITEMS.register("height_measuring_tape",
                 () -> new TapeItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));

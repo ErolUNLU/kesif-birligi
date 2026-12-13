@@ -64,6 +64,32 @@ public enum TitanKind {
         this.eyeZ = eyeZ;
     }
 
+    /** Güç kademesi: 1 cüce, 2 küçük, 3 orta, 4 büyük, 5 dev. */
+    public int tier() {
+        return switch (this) {
+            case CRAWLER, CONNIE_FATHER -> 1;
+            case SMALL, SAWNEY, MARIO, YELLOW -> 2;
+            case SMALL_2, SAD -> 3;
+            case FATAHH, ABNORMAL, TROPICAL, BEARD -> 4;
+            case TITAN, FRITZ -> 5;
+        };
+    }
+
+    /** Titan dövüşünde öldürmek için gereken toplam yumruk gücü. */
+    public int toughness() {
+        return new int[]{2, 3, 4, 6, 8}[tier() - 1];
+    }
+
+    /** Bir yumruğunun gücü. */
+    public int punch() {
+        return new int[]{1, 1, 2, 2, 3}[tier() - 1];
+    }
+
+    /** Saniyede çiğneme hasarı (2 = 1 kalp). */
+    public float chew() {
+        return new float[]{1.0F, 2.0F, 2.0F, 3.0F, 4.0F}[tier() - 1];
+    }
+
     public static TitanKind byId(int id) {
         TitanKind[] all = values();
         return id >= 0 && id < all.length ? all[id] : TITAN;

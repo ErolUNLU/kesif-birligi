@@ -505,10 +505,20 @@ public class Titans {
 
     private static void attackOrder(ServerPlayer p, List<PureTitan> titans) {
         UUID current = ATTACKS.get(p.getUUID());
-        LivingEntity look = lookTarget(p, 96.0);
-        if (look == p) look = null;
+        LivingEntity seen = lookTarget(p, 96.0);
+        final LivingEntity look = seen == p ? null : seen;
 
         if (current == null) {
+            // Emir yokken titanların kendi yakaladıkları: Saldır ile bırakılır
+            List<PureTitan> holding = titans.stream().filter(t -> t.getHeld() >= 0).toList();
+            if (!holding.isEmpty()) {
+                boolean lookingAtHeld = look != null && holding.stream().anyMatch(t -> t.getHeld() == look.getId());
+                holding.forEach(t -> t.releaseHeldAndIgnore(IGNORE_TICKS));
+                if (look == null || lookingAtHeld) {
+                    tell(p, "§fBırakın!");
+                    return;
+                }
+            }
             if (look == null) {
                 p.displayClientMessage(Component.literal("§c✖ Saldırılacak bir hedefe bakmıyorsun."), true);
                 return;
@@ -527,6 +537,7 @@ public class Titans {
 
     private static void startAttack(ServerPlayer p, List<PureTitan> titans, LivingEntity target) {
         ATTACKS.put(p.getUUID(), target.getUUID());
+        if (target instanceof PureTitan own && p.getUUID().equals(own.getOwner())) own.setCondemned(true);
         for (PureTitan t : titans) {
             if (t == target) continue;
             t.setOrdered(true);
@@ -539,6 +550,7 @@ public class Titans {
     /** Saldırıyı bırakır. release ise ellerindekini yavaşça yere koyarlar. Titanlar önceki modlarına döner. */
     private static void stopAttack(ServerPlayer p, List<PureTitan> titans, boolean release) {
         UUID target = ATTACKS.remove(p.getUUID());
+        if (target != null && p.serverLevel().getEntity(target) instanceof PureTitan own) own.setCondemned(false);
         for (PureTitan t : titans) {
             t.setOrdered(false);
             if (target != null && t.getTarget() != null && t.getTarget().getUUID().equals(target)) t.setTarget(null);

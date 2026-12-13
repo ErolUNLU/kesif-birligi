@@ -179,5 +179,46 @@
       }
     ],
     "subtitle": "subtitles.kesif_birligi.blade.unsheathe"
+  },
+  "command.stop": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:titan/stopcommand",
+        "volume": 2.0,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.command.stop"
+  },
+  "command.continue": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:titan/continuecommand",
+        "volume": 2.0,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.command.continue"
+  },
+  "titan.sad": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:titan/sadtitan1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "kesif_birligi:titan/sadtitan2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "kesif_birligi:titan/sadtitan3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "kesif_birligi:titan/sadtitan4",
+        "attenuation_distance": 32
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.titan.sad"
   }
 }

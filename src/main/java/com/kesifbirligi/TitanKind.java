@@ -33,9 +33,7 @@ public enum TitanKind {
     TITAN("Saf Titan", "puretitan", "puretitan", new String[]{"puretitan"}, 2.0F, 15.0F,
             "idle", "walk1", "run", "eat", "death", 204.7F, 22.0F, 221.7F, 11.0F),
     FRITZ("Fritz Titanı", "titanfritz", "titanfritz", new String[]{"titanfritz"}, 2.0F, 15.0F,
-            "idle", "walk", "run", "eat", "death", 203.1F, 8.9F, 224.1F, 25.1F),
-    FALCO("Falco'nun Saf Titanı", "falcopure", "falcopure", new String[]{"falcopure"}, 2.0F, 15.0F,
-            "idle", "walk", "run", "idle", null, 194.0F, 14.9F, 235.0F, 13.5F);
+            "idle", "walk", "run", "eat", "death", 203.1F, 8.9F, 224.1F, 25.1F);
 
     public final String display;
     public final String geo, animation;

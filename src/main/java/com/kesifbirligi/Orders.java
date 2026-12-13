@@ -90,7 +90,7 @@ public class Orders {
                 for (int i = 0; i < cd.length; i++) cd[i] = secondsLeft(p, i);
                 Instinct instinct = INSTINCTS.get(p.getUUID());
                 Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
-                        new Net.Wheel(mask, cd, instinct != null && instinct.active));
+                        new Net.Wheel(mask, cd, instinct != null && instinct.active, Titans.anyFollowing(p)));
             }
             return;
         }

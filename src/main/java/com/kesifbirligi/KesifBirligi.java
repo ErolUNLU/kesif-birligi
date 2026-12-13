@@ -83,7 +83,7 @@ public class KesifBirligi {
         for (String name : new String[]{"commander.sasageyo", "commander.susume", "commander.erwin_speech",
                 "commander.erwin_speech_ost", "commander.kenny_scream", "commander.royal_scream",
                 "horse.whistle.1", "horse.whistle.2", "horse.whistle.3",
-                "titan.shift", "titan.bite", "titan.steam", "titan.slash", "titan.stomp", "titan.punch", "blade.unsheathe"}) {
+                "titan.shift", "titan.bite", "titan.steam", "titan.slash", "titan.stomp", "titan.punch", "blade.unsheathe", "command.stop", "command.continue", "titan.sad"}) {
             sound(name);
         }
 

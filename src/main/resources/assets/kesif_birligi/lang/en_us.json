@@ -43,5 +43,8 @@
   "subtitles.kesif_birligi.titan.slash": "Ense kesildi",
   "subtitles.kesif_birligi.titan.stomp": "Titan ayak sesi",
   "subtitles.kesif_birligi.titan.punch": "Titan yumruğu",
-  "subtitles.kesif_birligi.blade.unsheathe": "Bıçak takıldı"
+  "subtitles.kesif_birligi.blade.unsheathe": "Bıçak takıldı",
+  "subtitles.kesif_birligi.command.stop": "Bekleyin!",
+  "subtitles.kesif_birligi.command.continue": "Hareket edin!",
+  "subtitles.kesif_birligi.titan.sad": "Hüzünlü titan inliyor"
 }

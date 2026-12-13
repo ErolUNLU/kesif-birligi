@@ -86,6 +86,7 @@ public class WheelScreen extends Screen {
             g.drawCenteredString(font, color + LABELS[id][0], x, y - 3, 0xFFFFFF);
             String second = LABELS[id].length > 1 ? color + LABELS[id][1] : id == 6 ? color + "Patlaması" : "";
             if (id == 5 && data.awake()) second = "§aAktif";
+            if (id == 9 && data.following()) second = color + "Takibi Bırak";
             if (cooldown(id) > 0) {
                 int s = cooldown(id);
                 second = "§cCD " + (s >= 60 ? s / 60 + ":" + String.format("%02d", s % 60) : s + "s");

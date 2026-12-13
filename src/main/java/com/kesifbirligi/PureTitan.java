@@ -56,7 +56,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     /** Sahibi olan titanların modları. */
     public static final int FOLLOW = 0, STAY = 1, FREE = 2;
     private static final int TITAN_HITS_TO_KILL = 5;
-    private static final int EAT_TICKS = 70, EYE_HURT_TICKS = 240;
+    /** Yakaladıktan sonra 4 sn bekler, sonra saniyede 1 kalp çiğner. */
+    private static final int HOLD_TICKS = 80, CHEW_INTERVAL = 20, EYE_HURT_TICKS = 240;
     private static final Map<String, RawAnimation> LOOPS = new HashMap<>();
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -68,6 +69,10 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     private int heldTicks, eyeTicks, grabCooldown, hintCooldown, punchCooldown;
     /** Başka titanlardan yediği yumruk sayısı. */
     private int titanHits;
+    /** Sahibinin saldırı emri sürüyor mu (Dur modunda bile saldırır ve yer). */
+    private boolean ordered;
+    /** Saldırısı iptal edilen hedefler: bu süre dolana kadar kendiliğinden avlanmaz. */
+    private final Map<UUID, Long> ignored = new HashMap<>();
     /** Yolcuyu bilerek indirirken true olur, yoksa yakalananlar ve içerideki insan inemez. */
     boolean allowDismount;
 
@@ -342,6 +347,11 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
 
     private boolean canHunt(LivingEntity e) {
         if ((owner != null && mode != FREE) || e instanceof PureTitan) return false;
+        Long until = ignored.get(e.getUUID());
+        if (until != null) {
+            if (level().getGameTime() < until) return false;
+            ignored.remove(e.getUUID());
+        }
         if (!(e instanceof Player || e instanceof Villager)) return false;
         if (e instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
         return validPrey(e);
@@ -371,15 +381,19 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             return;
         }
 
+        dropStrayPassengers();
+
         if (getHeld() >= 0) {
             getNavigation().stop();
             Entity held = level().getEntity(getHeld());
-            if (held == null || !held.isAlive() || held.getVehicle() != this) {
+            if (!(held instanceof LivingEntity victim) || !held.isAlive() || victim.isDeadOrDying() || held.getVehicle() != this) {
                 setHeld(-1);
-            } else if (owner != null && mode == STAY) {
-                // Dur emri: elinde tutar, yemez
-            } else if (--heldTicks <= 0) {
-                eat(held);
+            } else if (owner != null && mode == STAY && !ordered) {
+                // Dur emri: elinde tutar, çiğnemez
+            } else if (heldTicks > 0) {
+                heldTicks--;
+            } else if (tickCount % CHEW_INTERVAL == 0) {
+                chew(victim);
             }
             return;
         }
@@ -457,24 +471,54 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         target.stopRiding();
         if (!target.startRiding(this, true)) return;
         setHeld(target.getId());
-        heldTicks = EAT_TICKS;
+        heldTicks = HOLD_TICKS;
         getNavigation().stop();
         if (target instanceof ServerPlayer sp) {
             sp.displayClientMessage(Component.literal("§4§lBir titan seni yakaladı!"), true);
         }
     }
 
-    private void eat(Entity held) {
-        level().playSound(null, held.getX(), held.getY(), held.getZ(), Titans.sound("titan.bite"), SoundSource.HOSTILE, 2.0F, 1.0F);
-        ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
-                held.getX(), held.getY() + held.getBbHeight() * 0.5, held.getZ(), 60, 0.4, 0.4, 0.4, 0.2);
+    /** Saniyede 1 kalp: zırh korumaz. Can bitince titan yutar. */
+    private void chew(LivingEntity victim) {
+        level().playSound(null, victim.getX(), victim.getY(), victim.getZ(), Titans.sound("titan.bite"), SoundSource.HOSTILE, 1.5F,
+                0.9F + random.nextFloat() * 0.2F);
+        blood(victim.getX(), victim.getY() + victim.getBbHeight() * 0.5, victim.getZ(), 25);
+        if (victim.getHealth() > 2.0F) {
+            victim.invulnerableTime = 0;
+            victim.hurt(damageSources().generic(), 2.0F);
+            return;
+        }
+        // Son ısırık: yutar
         allowDismount = true;
-        held.stopRiding();
+        victim.stopRiding();
         allowDismount = false;
         setHeld(-1);
         grabCooldown = 60;
         setTarget(null);
-        if (held instanceof LivingEntity l) l.hurt(damageSources().mobAttack(this), 10000.0F);
+        victim.invulnerableTime = 0;
+        victim.hurt(damageSources().mobAttack(this), 10000.0F);
+    }
+
+    /** Elinde tutması gerekmeyen (emirsiz kalmış) yolcuları yavaşça yere bırakır. */
+    private void dropStrayPassengers() {
+        for (Entity e : new java.util.ArrayList<>(getPassengers())) {
+            if (isHuman(e)) continue;
+            if (e.getId() == getHeld() && e.isAlive() && !(e instanceof LivingEntity l && l.isDeadOrDying())) continue;
+            setDown(e);
+        }
+    }
+
+    private void setDown(Entity e) {
+        allowDismount = true;
+        e.stopRiding();
+        allowDismount = false;
+        if (e.getVehicle() == this) return;
+        double yaw = Math.toRadians(yBodyRot);
+        double forward = getBbWidth() * 0.5 + 1.5;
+        double x = getX() - Math.sin(yaw) * forward, z = getZ() + Math.cos(yaw) * forward;
+        e.fallDistance = 0.0F;
+        e.setDeltaMovement(Vec3.ZERO);
+        e.teleportTo(x, getY(), z);
     }
 
     /** Başka bir titana yumruk: 5 yumrukta ensesi parçalanır. */
@@ -498,52 +542,43 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     /** Elindekini hasar vermeden yere bırakır. */
     public void releaseHeld() {
         int id = getHeld();
-        if (id < 0) return;
-        Entity held = level().getEntity(id);
         setHeld(-1);
         heldTicks = 0;
         grabCooldown = 60;
-        if (held == null) return;
-        allowDismount = true;
-        held.stopRiding();
-        allowDismount = false;
-        double yaw = Math.toRadians(yBodyRot);
-        double forward = getBbWidth() * 0.5 + 1.5;
-        double x = getX() - Math.sin(yaw) * forward, z = getZ() + Math.cos(yaw) * forward;
-        held.fallDistance = 0.0F;
-        held.setDeltaMovement(Vec3.ZERO);
-        held.teleportTo(x, getY(), z);
+        if (id < 0) return;
+        Entity held = level().getEntity(id);
+        if (held == null || held.getVehicle() != this) return;
+        setDown(held);
         if (held instanceof ServerPlayer sp) {
             sp.displayClientMessage(Component.literal("§a✔ Titan seni yavaşça yere bıraktı."), true);
         }
     }
 
-
-    // ---------- Yolcular ----------
-
-    @Override
-    protected boolean canAddPassenger(Entity passenger) {
-        return getPassengers().size() < 3;
+    public void setOrdered(boolean ordered) {
+        this.ordered = ordered;
     }
+
+    /** İptal edilen hedefe bir süre kendiliğinden saldırmaz. */
+    public void ignore(UUID id, int ticks) {
+        ignored.put(id, level().getGameTime() + ticks);
+    }
+
+    // ---------- Sesler ----------
 
     @Nullable
     @Override
-    public LivingEntity getControllingPassenger() {
-        return null;
+    protected net.minecraft.sounds.SoundEvent getAmbientSound() {
+        return kind() == TitanKind.SAD ? Titans.sound("titan.sad") : null;
     }
 
     @Override
-    protected void positionRider(Entity passenger, Entity.MoveFunction move) {
-        TitanKind k = kind();
-        double yaw = Math.toRadians(yBodyRot);
-        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
-        if (isHuman(passenger)) {
-            move.accept(passenger, getX(), getY() + k.height + 0.3, getZ());
-        } else {
-            double forward = k.eyeZ / 16.0 + 0.5;
-            double y = getY() + k.eyeY / 16.0 - 0.6 - passenger.getBbHeight() * 0.5;
-            move.accept(passenger, getX() + fx * forward, y, getZ() + fz * forward);
-        }
+    public int getAmbientSoundInterval() {
+        return 240;
+    }
+
+    @Override
+    protected float getSoundVolume() {
+        return 2.0F;
     }
 
     /** Yakalanan kişi titanın elinde ayakta durur. */

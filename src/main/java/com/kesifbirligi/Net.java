@@ -35,7 +35,7 @@ public class Net {
     /** -1: çarkı iste, diğerleri: çarktan seçilen emir. */
     public record Action(int id) {}
 
-    public record Wheel(int mask, int[] cooldowns, boolean awake) {}
+    public record Wheel(int mask, int[] cooldowns, boolean awake, boolean following) {}
 
     public record Power(int percent, boolean active) {}
 
@@ -124,7 +124,8 @@ public class Net {
             buf.writeInt(m.mask());
             buf.writeVarIntArray(m.cooldowns());
             buf.writeBoolean(m.awake());
-        }, buf -> new Wheel(buf.readInt(), buf.readVarIntArray(), buf.readBoolean()), (m, ctx) -> {
+            buf.writeBoolean(m.following());
+        }, buf -> new Wheel(buf.readInt(), buf.readVarIntArray(), buf.readBoolean(), buf.readBoolean()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientIdentity.openWheel(m)));
             ctx.get().setPacketHandled(true);
         });

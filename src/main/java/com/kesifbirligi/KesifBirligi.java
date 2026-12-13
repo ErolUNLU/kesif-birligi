@@ -10,6 +10,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.common.ForgeSpawnEggItem;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -44,6 +46,17 @@ public class KesifBirligi {
             () -> EntityType.Builder.<FlareEntity>of(FlareEntity::new, MobCategory.MISC)
                     .sized(0.25F, 0.25F).clientTrackingRange(10).updateInterval(1).build("flare_projectile"));
 
+    public static final RegistryObject<EntityType<PureTitan>> PURE_TITAN = ENTITIES.register("pure_titan",
+            () -> EntityType.Builder.<PureTitan>of(PureTitan::new, MobCategory.CREATURE)
+                    .sized(2.0F, 15.0F).clientTrackingRange(16).build("pure_titan"));
+
+    public static final RegistryObject<Item> EMPTY_SYRINGE = ITEMS.register("empty_syringe",
+            () -> new SyringeItem(new Item.Properties().stacksTo(16), false));
+    public static final RegistryObject<Item> SYRINGE = ITEMS.register("syringe",
+            () -> new SyringeItem(new Item.Properties().stacksTo(1), true));
+    public static final RegistryObject<Item> PURE_TITAN_EGG = ITEMS.register("pure_titan_spawn_egg",
+            () -> new ForgeSpawnEggItem(PURE_TITAN, 0xD9A27E, 0x6B3A2A, new Item.Properties()));
+
     public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, MODID);
     public static final RegistryObject<SimpleParticleType> SIGNAL_SMOKE = PARTICLES.register("signal_smoke",
             () -> new SimpleParticleType(true));
@@ -65,7 +78,8 @@ public class KesifBirligi {
 
         for (String name : new String[]{"commander.sasageyo", "commander.susume", "commander.erwin_speech",
                 "commander.erwin_speech_ost", "commander.kenny_scream", "commander.royal_scream",
-                "horse.whistle.1", "horse.whistle.2", "horse.whistle.3"}) {
+                "horse.whistle.1", "horse.whistle.2", "horse.whistle.3",
+                "titan.shift", "titan.bite", "titan.steam", "titan.slash", "titan.stomp"}) {
             sound(name);
         }
 
@@ -84,6 +98,11 @@ public class KesifBirligi {
         TABS.register(bus);
         ENTITIES.register(bus);
         PARTICLES.register(bus);
+        bus.addListener(KesifBirligi::attributes);
+    }
+
+    private static void attributes(EntityAttributeCreationEvent event) {
+        event.put(PURE_TITAN.get(), PureTitan.createAttributes().build());
     }
 
     private static RegistryObject<SoundEvent> sound(String name) {

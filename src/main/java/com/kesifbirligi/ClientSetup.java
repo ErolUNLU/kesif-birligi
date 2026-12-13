@@ -27,14 +27,20 @@ public class ClientSetup {
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> ItemProperties.register(KesifBirligi.FLARE_GUN.get(),
-                new ResourceLocation(KesifBirligi.MODID, "flare_color"),
-                (stack, level, entity, seed) -> FlareGunItem.getColor(stack).ordinal() / 5.0F));
+        event.enqueueWork(() -> {
+            ItemProperties.register(KesifBirligi.FLARE_GUN.get(),
+                    new ResourceLocation(KesifBirligi.MODID, "flare_color"),
+                    (stack, level, entity, seed) -> FlareGunItem.getColor(stack).ordinal() / 5.0F);
+            ItemProperties.register(KesifBirligi.SYRINGE.get(),
+                    new ResourceLocation(KesifBirligi.MODID, "royal"),
+                    (stack, level, entity, seed) -> SyringeItem.fluid(stack).special() ? 1.0F : 0.0F);
+        });
     }
 
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(KesifBirligi.FLARE.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(KesifBirligi.PURE_TITAN.get(), PureTitanRenderer::new);
     }
 
     @SubscribeEvent

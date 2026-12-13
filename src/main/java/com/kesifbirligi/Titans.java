@@ -1,0 +1,640 @@
+package com.kesifbirligi;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityMountEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import javax.annotation.Nullable;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** Şırıngalar, enjeksiyon, saf titana dönüşme, titan gücü komutları ve titan emirleri. */
+@Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
+public class Titans {
+    public static final String INJECTED = "kb_injected";
+    private static final String SRC = "kb_src:";
+    private static final String OWNER = "kb_owner:";
+    /** Saf titana dönüşmüş, titanın içinde duran oyuncu. */
+    public static final String FORM = "kb_titan_form";
+
+    private record Session(UUID target, boolean self) {}
+
+    private record Pending(UUID entity, ServerLevel level, UUID owner, int at) {}
+
+    private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
+    private static final List<Pending> PENDING = new ArrayList<>();
+
+    public static SoundEvent sound(String name) {
+        return ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation(KesifBirligi.MODID, name));
+    }
+
+    public static TitanKind randomKind(RandomSource random) {
+        TitanKind[] all = TitanKind.values();
+        return all[random.nextInt(all.length)];
+    }
+
+    public static boolean inTitanForm(Entity e) {
+        return e.getTags().contains(FORM);
+    }
+
+    /** Oyuncunun RP adı (ad soyad). Kayıtlı değilse hesap adı. */
+    public static String rpName(MinecraftServer server, UUID id) {
+        IdentityData.Identity i = IdentityData.get(server).of(id);
+        if (i.registered()) return (i.first() + " " + i.surname()).trim();
+        ServerPlayer p = server.getPlayerList().getPlayer(id);
+        if (p != null) return p.getGameProfile().getName();
+        if (server.getProfileCache() != null) {
+            Optional<GameProfile> profile = server.getProfileCache().get(id);
+            if (profile.isPresent()) return profile.get().getName();
+        }
+        return "Bilinmeyen";
+    }
+
+    // ---------- Şırınga ----------
+
+    private static boolean isInjected(Entity e) {
+        return e.getTags().contains(INJECTED);
+    }
+
+    @Nullable
+    private static UUID tagUuid(Entity e, String prefix) {
+        for (String tag : e.getTags()) {
+            if (tag.startsWith(prefix)) {
+                try {
+                    return UUID.fromString(tag.substring(prefix.length()));
+                } catch (IllegalArgumentException ignored) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void clearInjection(Entity e) {
+        e.removeTag(INJECTED);
+        for (String tag : new ArrayList<>(e.getTags())) {
+            if (tag.startsWith(SRC) || tag.startsWith(OWNER)) e.removeTag(tag);
+        }
+    }
+
+    /** Enjekte edilemiyorsa sebebini döner. */
+    @Nullable
+    private static String injectError(ServerPlayer user, LivingEntity t) {
+        if (!(t instanceof Player || t instanceof Villager)) return "Sadece oyunculara ve köylülere enjekte edilebilir.";
+        if (t == user) return "Kendine enjekte edemezsin.";
+        if (t instanceof Player tp && (tp.isCreative() || tp.isSpectator())) return "Bu oyuncuya enjekte edilemez.";
+        if (TitanPowers.get(user.server).holds(t.getUUID())) return "Zaten titan gücüne sahip.";
+        if (isInjected(t)) return "Zaten enjekte edilmiş.";
+        if (inTitanForm(t)) return "Zaten bir titan.";
+        if (t instanceof Player && IdentityData.get(user.server).of(t.getUUID()).blood() == Bloodline.ACKERMAN) {
+            return "Ackerman'lar titana dönüşemez.";
+        }
+        return null;
+    }
+
+    @SubscribeEvent
+    public static void interact(PlayerInteractEvent.EntityInteract event) {
+        Player p = event.getEntity();
+        if (inTitanForm(p)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+            return;
+        }
+        ItemStack held = p.getItemInHand(event.getHand());
+        if (!(held.getItem() instanceof SyringeItem syringe)) return;
+        Entity raw = event.getTarget();
+        Entity target = raw instanceof TitanPart part ? part.getParent() : raw;
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+
+        if (p.level().isClientSide()) {
+            boolean plausible = syringe.filled ? (target instanceof Player || target instanceof Villager) : target instanceof PureTitan;
+            if (plausible) p.startUsingItem(event.getHand());
+            return;
+        }
+        if (!(p instanceof ServerPlayer sp) || p.isUsingItem()) return;
+
+        if (!syringe.filled) {
+            if (target instanceof PureTitan titan && titan.isAlive()) {
+                SESSIONS.put(sp.getUUID(), new Session(titan.getUUID(), false));
+                sp.startUsingItem(event.getHand());
+            } else if (target instanceof Villager && TitanPowers.get(sp.server).holds(target.getUUID())) {
+                sp.displayClientMessage(Component.literal("§cTitan gücü taşıyan bir köylüden sıvı alınamaz."), true);
+            } else {
+                sp.displayClientMessage(Component.literal("§7Sıvı çekmek için canlı bir titana tıkla."), true);
+            }
+            return;
+        }
+        if (!(target instanceof LivingEntity living)) return;
+        String error = injectError(sp, living);
+        if (error != null) {
+            sp.displayClientMessage(Component.literal("§c" + error), true);
+            return;
+        }
+        SESSIONS.put(sp.getUUID(), new Session(living.getUUID(), false));
+        sp.startUsingItem(event.getHand());
+    }
+
+    /** Titan kullanıcısının eğilip kendi sıvısını çekmesi. */
+    public static boolean beginSelfDraw(ServerPlayer p) {
+        if (!TitanPowers.get(p.server).holds(p.getUUID())) {
+            p.displayClientMessage(Component.literal("§7Kendi sıvını çekmek için titan gücüne sahip olmalısın."), true);
+            return false;
+        }
+        SESSIONS.put(p.getUUID(), new Session(p.getUUID(), true));
+        return true;
+    }
+
+    public static void tickSyringe(ServerPlayer p) {
+        Session s = SESSIONS.get(p.getUUID());
+        if (s == null) {
+            p.stopUsingItem();
+            return;
+        }
+        if (!s.self()) {
+            Entity target = p.serverLevel().getEntity(s.target());
+            double reach = target instanceof PureTitan t ? 6.0 + t.getBbHeight() : 5.0;
+            if (target == null || !target.isAlive() || p.distanceToSqr(target) > reach * reach) {
+                cancelSyringe(p);
+                p.stopUsingItem();
+                return;
+            }
+        }
+        int left = p.getUseItemRemainingTicks();
+        p.displayClientMessage(Component.literal(String.format("§e💉 %.1f", left / 20.0F)), true);
+    }
+
+    public static void cancelSyringe(ServerPlayer p) {
+        if (SESSIONS.remove(p.getUUID()) != null) {
+            p.displayClientMessage(Component.literal("§7İşlem iptal edildi."), true);
+        }
+    }
+
+    private static ItemStack replaceOne(ServerPlayer p, ItemStack used, ItemStack result) {
+        if (used.getCount() <= 1) return result;
+        used.shrink(1);
+        if (!p.getInventory().add(result)) p.drop(result, false);
+        return used;
+    }
+
+    public static ItemStack finishSyringe(ServerPlayer p, ItemStack stack) {
+        Session s = SESSIONS.remove(p.getUUID());
+        if (s == null || !(stack.getItem() instanceof SyringeItem syringe)) return stack;
+        MinecraftServer server = p.server;
+
+        if (!syringe.filled) {
+            SyringeItem.Fluid fluid;
+            if (s.self()) {
+                if (!TitanPowers.get(server).holds(p.getUUID())) return stack;
+                boolean royal = IdentityData.get(server).of(p.getUUID()).blood() == Bloodline.ROYAL;
+                fluid = new SyringeItem.Fluid(rpName(server, p.getUUID()), p.getUUID(), royal, true);
+                p.hurt(p.damageSources().generic(), 1.0F);
+            } else {
+                Entity target = p.serverLevel().getEntity(s.target());
+                if (!(target instanceof PureTitan) || !target.isAlive()) return stack;
+                fluid = SyringeItem.Fluid.GENERIC;
+            }
+            p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 1.0F, 1.2F);
+            ItemStack filled = SyringeItem.withFluid(fluid);
+            p.displayClientMessage(Component.literal("§a✔ Şırınga doldu: ").append(filled.getHoverName()), true);
+            return replaceOne(p, stack, filled);
+        }
+
+        Entity raw = p.serverLevel().getEntity(s.target());
+        if (!(raw instanceof LivingEntity target)) return stack;
+        String error = injectError(p, target);
+        if (error != null) {
+            p.displayClientMessage(Component.literal("§c" + error), true);
+            return stack;
+        }
+        SyringeItem.Fluid fluid = SyringeItem.fluid(stack);
+        target.addTag(INJECTED);
+        if (fluid.source() != null) target.addTag(SRC + fluid.source());
+        if (fluid.special()) target.addTag(OWNER + fluid.source());
+        p.level().playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.BOTTLE_EMPTY, SoundSource.PLAYERS, 1.0F, 0.8F);
+        p.displayClientMessage(Component.literal("§a✔ Omurilik sıvısı enjekte edildi."), true);
+        if (target instanceof ServerPlayer victim) {
+            victim.sendSystemMessage(Component.literal("§4💉 Sana omurilik sıvısı enjekte edildi..."));
+        }
+        return replaceOne(p, stack, new ItemStack(KesifBirligi.EMPTY_SYRINGE.get()));
+    }
+
+    // ---------- Dönüşüm ----------
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void death(LivingDeathEvent event) {
+        LivingEntity e = event.getEntity();
+        if (e.level().isClientSide()) return;
+        if (isInjected(e)) {
+            event.setCanceled(true);
+            e.setHealth(1.0F);
+            transform(e, tagUuid(e, OWNER));
+            return;
+        }
+        if (e instanceof Villager && e.getServer() != null) TitanPowers.get(e.getServer()).removeAll(e.getUUID());
+    }
+
+    /** Kraliyet çığlığı: çığlık atanın özel sıvısı enjekte edilmiş olanlar dönüşür. */
+    public static void royalScream(ServerPlayer p) {
+        String tag = OWNER + p.getUUID();
+        AABB box = p.getBoundingBox().inflate(200.0);
+        int at = p.server.getTickCount();
+        for (LivingEntity e : p.serverLevel().getEntitiesOfClass(LivingEntity.class, box, e -> e.getTags().contains(tag))) {
+            if (PENDING.stream().anyMatch(x -> x.entity().equals(e.getUUID()))) continue;
+            PENDING.add(new Pending(e.getUUID(), p.serverLevel(), p.getUUID(), at + 40 + p.getRandom().nextInt(30)));
+            p.serverLevel().sendParticles(ParticleTypes.LARGE_SMOKE, e.getX(), e.getY() + 1.0, e.getZ(), 30, 0.4, 0.8, 0.4, 0.02);
+        }
+    }
+
+    public static void transform(LivingEntity e, @Nullable UUID owner) {
+        if (!(e.level() instanceof ServerLevel level)) return;
+        clearInjection(e);
+        if (Cuffs.isCuffed(e)) Cuffs.uncuff(e, null);
+        if (e.getVehicle() instanceof PureTitan carrier) {
+            carrier.allowDismount = true;
+            e.stopRiding();
+            carrier.allowDismount = false;
+        } else {
+            e.stopRiding();
+        }
+
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+        if (bolt != null) {
+            bolt.moveTo(e.getX(), e.getY(), e.getZ());
+            bolt.setVisualOnly(true);
+            level.addFreshEntity(bolt);
+        }
+        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, e.getX(), e.getY() + 1.0, e.getZ(), 1, 0, 0, 0, 0);
+        level.sendParticles(ParticleTypes.CLOUD, e.getX(), e.getY() + 3.0, e.getZ(), 120, 2.0, 4.0, 2.0, 0.05);
+        level.playSound(null, e.getX(), e.getY(), e.getZ(), sound("titan.shift"), SoundSource.HOSTILE, 8.0F, 1.0F);
+
+        PureTitan titan = KesifBirligi.PURE_TITAN.get().create(level);
+        if (titan == null) return;
+        TitanKind kind = randomKind(level.random);
+        titan.setKind(kind);
+        titan.setVariant(level.random.nextInt(kind.textures.length));
+        titan.moveTo(e.getX(), e.getY(), e.getZ(), e.getYRot(), 0.0F);
+        titan.yBodyRot = e.getYRot();
+        titan.yHeadRot = e.getYRot();
+        titan.setOwner(owner);
+        level.addFreshEntity(titan);
+
+        if (e instanceof ServerPlayer sp) {
+            titan.setHuman(sp.getUUID());
+            enterForm(sp, titan);
+            level.getServer().getPlayerList().broadcastSystemMessage(Component.literal(
+                    "§4☠ " + rpName(level.getServer(), sp.getUUID()) + " saf titana dönüştü!"), false);
+        } else {
+            e.discard();
+        }
+    }
+
+    private static void enterForm(ServerPlayer p, PureTitan titan) {
+        p.addTag(FORM);
+        p.setInvulnerable(true);
+        p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, -1, 0, false, false, false));
+        p.startRiding(titan, true);
+        p.sendSystemMessage(Component.literal("§4Artık zihinsiz bir saf titansın. Titanın ensesi kesilirse ölürsün."));
+    }
+
+    private static void leaveForm(ServerPlayer p, boolean die) {
+        p.removeTag(FORM);
+        p.setInvulnerable(false);
+        p.removeEffect(MobEffects.INVISIBILITY);
+        if (p.getVehicle() instanceof PureTitan t) {
+            t.allowDismount = true;
+            p.stopRiding();
+            t.allowDismount = false;
+        }
+        if (die) p.kill();
+    }
+
+    /** Titan ölünce içindeki insan da ölür. */
+    public static void titanDied(PureTitan titan) {
+        UUID human = titan.getHuman();
+        if (human == null || titan.getServer() == null) return;
+        ServerPlayer p = titan.getServer().getPlayerList().getPlayer(human);
+        if (p == null || !inTitanForm(p)) return;
+        titan.getServer().getPlayerList().broadcastSystemMessage(Component.literal(
+                "§8☠ " + rpName(titan.getServer(), human) + " saf titan olarak öldü."), false);
+        leaveForm(p, true);
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = event.getServer();
+        int now = server.getTickCount();
+
+        PENDING.removeIf(x -> {
+            if (now < x.at()) return false;
+            Entity e = x.level().getEntity(x.entity());
+            if (e instanceof LivingEntity living && living.isAlive() && isInjected(living)) transform(living, x.owner());
+            return true;
+        });
+
+        if (now % 10 != 0) return;
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (!inTitanForm(p)) continue;
+            if (p.getVehicle() instanceof PureTitan t && t.isHuman(p) && t.isAlive()) {
+                if (!p.isInvulnerable()) p.setInvulnerable(true);
+                if (!p.hasEffect(MobEffects.INVISIBILITY)) {
+                    p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, -1, 0, false, false, false));
+                }
+                continue;
+            }
+            List<PureTitan> bodies = p.serverLevel().getEntitiesOfClass(PureTitan.class, p.getBoundingBox().inflate(64.0),
+                    t -> t.isAlive() && t.isHuman(p));
+            if (!bodies.isEmpty()) {
+                p.startRiding(bodies.get(0), true);
+            } else {
+                leaveForm(p, false);
+                p.sendSystemMessage(Component.literal("§7Titan bedenin bulunamadı, insan haline döndün."));
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void mount(EntityMountEvent event) {
+        if (!event.isDismounting() || !(event.getEntityBeingMounted() instanceof PureTitan t)) return;
+        if (t.allowDismount || !t.isAlive() || t.isRemoved()) return;
+        Entity rider = event.getEntityMounting();
+        if (t.isHuman(rider) || t.getHeld() == rider.getId()) event.setCanceled(true);
+    }
+
+    // Titan halindeki oyuncu hiçbir şey yapamaz
+    @SubscribeEvent
+    public static void attack(AttackEntityEvent event) {
+        if (inTitanForm(event.getEntity())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void rightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (inTitanForm(event.getEntity())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void rightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (inTitanForm(event.getEntity())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void leftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
+        if (inTitanForm(event.getEntity())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void breakBlock(BlockEvent.BreakEvent event) {
+        if (inTitanForm(event.getPlayer())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void placeBlock(BlockEvent.EntityPlaceEvent event) {
+        if (event.getEntity() != null && inTitanForm(event.getEntity())) event.setCanceled(true);
+    }
+
+    // ---------- Titan emirleri (emir çarkı) ----------
+
+    public static List<PureTitan> owned(ServerPlayer p) {
+        return p.serverLevel().getEntitiesOfClass(PureTitan.class, p.getBoundingBox().inflate(160.0),
+                t -> t.isAlive() && p.getUUID().equals(t.getOwner()));
+    }
+
+    /** 8: takip et / bekle, 9: baktığın hedefe saldır, 10: saldırıyı durdur. */
+    public static void order(ServerPlayer p, int id) {
+        List<PureTitan> titans = owned(p);
+        if (titans.isEmpty()) {
+            p.displayClientMessage(Component.literal("§cYakınında seni dinleyen bir titan yok."), true);
+            return;
+        }
+        if (id == 8) {
+            boolean anyFollow = titans.stream().anyMatch(t -> t.getMode() == PureTitan.FOLLOW);
+            int mode = anyFollow ? PureTitan.STAY : PureTitan.FOLLOW;
+            titans.forEach(t -> t.setMode(mode));
+            p.displayClientMessage(Component.literal(mode == PureTitan.FOLLOW ? "§6Titanlar: §fpeşimden gelin!" : "§6Titanlar: §fburada bekleyin!"), true);
+        } else if (id == 9) {
+            LivingEntity target = lookTarget(p, 96.0);
+            if (target == null) {
+                p.displayClientMessage(Component.literal("§cSaldırılacak bir hedefe bakmıyorsun."), true);
+                return;
+            }
+            if (target instanceof PureTitan) {
+                p.displayClientMessage(Component.literal("§cTitanlar birbirine saldırmaz."), true);
+                return;
+            }
+            titans.forEach(t -> t.orderAttack(target));
+            p.displayClientMessage(Component.literal("§6Titanlar: §fsaldırın! §7(" + target.getDisplayName().getString() + ")"), true);
+        } else if (id == 10) {
+            titans.forEach(t -> t.setTarget(null));
+            p.displayClientMessage(Component.literal("§6Titanlar: §fdurun!"), true);
+        }
+    }
+
+    @Nullable
+    private static LivingEntity lookTarget(ServerPlayer p, double range) {
+        Vec3 eye = p.getEyePosition();
+        Vec3 end = eye.add(p.getLookAngle().scale(range));
+        AABB box = p.getBoundingBox().expandTowards(p.getLookAngle().scale(range)).inflate(1.0);
+        EntityHitResult hit = ProjectileUtil.getEntityHitResult(p, eye, end, box,
+                e -> e != p && !e.isSpectator() && e.isPickable(), range * range);
+        if (hit == null) return null;
+        Entity e = hit.getEntity();
+        if (e instanceof TitanPart part) e = part.getParent();
+        return e instanceof LivingEntity l ? l : null;
+    }
+
+    // ---------- /titan komutları ----------
+
+    @SubscribeEvent
+    public static void commands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("titan").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("ekle")
+                        .then(Commands.literal("köylü")
+                                .then(Commands.argument("titan", StringArgumentType.word()).suggests(Titans::suggestPowers)
+                                        .executes(ctx -> addVillager(ctx))))
+                        .then(Commands.argument("isim", StringArgumentType.string()).suggests(PlayerArg::suggest)
+                                .then(Commands.argument("titan", StringArgumentType.word()).suggests(Titans::suggestPowers)
+                                        .executes(ctx -> addPlayer(ctx)))))
+                .then(Commands.literal("çıkar")
+                        .then(Commands.literal("köylü").executes(ctx -> removeVillager(ctx)))
+                        .then(Commands.argument("hedef", StringArgumentType.string())
+                                .suggests((ctx, b) -> {
+                                    PlayerArg.suggest(ctx, b);
+                                    return SharedSuggestionProvider.suggest(
+                                            Arrays.stream(TitanPowers.Power.values()).map(p -> p.id), b);
+                                })
+                                .executes(ctx -> remove(ctx))))
+                .then(Commands.literal("kontrol").executes(ctx -> list(ctx)))
+                .then(Commands.literal("insan")
+                        .then(Commands.argument("isim", StringArgumentType.string()).suggests(PlayerArg::suggest)
+                                .executes(ctx -> release(ctx)))));
+    }
+
+    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestPowers(
+            CommandContext<CommandSourceStack> ctx, com.mojang.brigadier.suggestion.SuggestionsBuilder b) {
+        return SharedSuggestionProvider.suggest(Arrays.stream(TitanPowers.Power.values()).map(p -> p.id), b);
+    }
+
+    @Nullable
+    private static TitanPowers.Power power(CommandContext<CommandSourceStack> ctx) {
+        TitanPowers.Power power = TitanPowers.Power.byId(StringArgumentType.getString(ctx, "titan"));
+        if (power == null) ctx.getSource().sendFailure(Component.literal("Böyle bir titan yok. Seçenekler: "
+                + String.join(", ", Arrays.stream(TitanPowers.Power.values()).map(p -> p.id).toList())));
+        return power;
+    }
+
+    private static boolean free(CommandContext<CommandSourceStack> ctx, TitanPowers powers, TitanPowers.Power power) {
+        TitanPowers.Holder h = powers.map.get(power);
+        if (h == null) return true;
+        ctx.getSource().sendFailure(Component.literal(power.label + " zaten " + holderName(ctx.getSource().getServer(), h)
+                + " üzerinde. Önce /titan çıkar ile kaldır."));
+        return false;
+    }
+
+    private static int addPlayer(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        TitanPowers.Power power = power(ctx);
+        if (power == null) return 0;
+        ServerPlayer target = PlayerArg.resolve(ctx, "isim");
+        TitanPowers powers = TitanPowers.get(ctx.getSource().getServer());
+        if (!free(ctx, powers, power)) return 0;
+        powers.set(power, new TitanPowers.Holder(target.getUUID(), false));
+        String name = rpName(target.server, target.getUUID());
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + " artık §6" + power.label + "§a gücüne sahip."), true);
+        target.sendSystemMessage(Component.literal("§6⚡ " + power.label + " gücü sana geçti."));
+        return 1;
+    }
+
+    @Nullable
+    private static Villager lookedVillager(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        LivingEntity e = lookTarget(p, 8.0);
+        if (e instanceof Villager v) return v;
+        ctx.getSource().sendFailure(Component.literal("Bir köylüye bakarak yaz (en fazla 8 blok)."));
+        return null;
+    }
+
+    private static int addVillager(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        TitanPowers.Power power = power(ctx);
+        if (power == null) return 0;
+        Villager v = lookedVillager(ctx);
+        if (v == null) return 0;
+        TitanPowers powers = TitanPowers.get(ctx.getSource().getServer());
+        if (!free(ctx, powers, power)) return 0;
+        powers.set(power, new TitanPowers.Holder(v.getUUID(), true));
+        v.setPersistenceRequired();
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ Köylü artık §6" + power.label + "§a gücüne sahip."), true);
+        return 1;
+    }
+
+    private static int removeVillager(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        Villager v = lookedVillager(ctx);
+        if (v == null) return 0;
+        int n = TitanPowers.get(ctx.getSource().getServer()).removeAll(v.getUUID());
+        if (n == 0) {
+            ctx.getSource().sendFailure(Component.literal("Bu köylüde titan gücü yok."));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ Köylünün titan gücü kaldırıldı."), true);
+        return n;
+    }
+
+    private static int remove(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        TitanPowers powers = TitanPowers.get(ctx.getSource().getServer());
+        String arg = StringArgumentType.getString(ctx, "hedef");
+        TitanPowers.Power power = TitanPowers.Power.byId(arg);
+        if (power != null) {
+            if (powers.map.get(power) == null) {
+                ctx.getSource().sendFailure(Component.literal(power.label + " zaten kimsede değil."));
+                return 0;
+            }
+            powers.set(power, null);
+            ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + power.label + " gücü kaldırıldı."), true);
+            return 1;
+        }
+        ServerPlayer target = PlayerArg.resolve(ctx, "hedef");
+        int n = powers.removeAll(target.getUUID());
+        if (n == 0) {
+            ctx.getSource().sendFailure(Component.literal("Bu oyuncuda titan gücü yok."));
+            return 0;
+        }
+        String name = rpName(target.server, target.getUUID());
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + " artık titan gücüne sahip değil."), true);
+        return n;
+    }
+
+    private static String holderName(MinecraftServer server, TitanPowers.Holder h) {
+        return h.villager() ? "bir köylüde" : rpName(server, h.id());
+    }
+
+    private static int list(CommandContext<CommandSourceStack> ctx) {
+        MinecraftServer server = ctx.getSource().getServer();
+        TitanPowers powers = TitanPowers.get(server);
+        StringBuilder sb = new StringBuilder("§6§l⚡ Titan Güçleri");
+        for (TitanPowers.Power p : TitanPowers.Power.values()) {
+            TitanPowers.Holder h = powers.map.get(p);
+            sb.append("\n§e").append(p.label).append("§7: ").append(h == null ? "§8boşta" : "§f" + holderName(server, h));
+        }
+        String text = sb.toString();
+        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    /** OP: titana dönüşmüş oyuncuyu insan haline geri getirir, titan buharlaşır. */
+    private static int release(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer target = PlayerArg.resolve(ctx, "isim");
+        if (!inTitanForm(target)) {
+            ctx.getSource().sendFailure(Component.literal("Bu oyuncu titan halinde değil."));
+            return 0;
+        }
+        Entity vehicle = target.getVehicle();
+        leaveForm(target, false);
+        if (vehicle instanceof PureTitan t) {
+            t.setHuman(null);
+            target.serverLevel().sendParticles(ParticleTypes.CLOUD, t.getX(), t.getY() + t.getBbHeight() * 0.5, t.getZ(),
+                    80, t.getBbWidth(), t.getBbHeight() * 0.4, t.getBbWidth(), 0.05);
+            t.discard();
+        }
+        String name = rpName(target.server, target.getUUID());
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + " insan haline döndü."), true);
+        return 1;
+    }
+}

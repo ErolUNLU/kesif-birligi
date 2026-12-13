@@ -81,5 +81,14 @@
   "item.kesif_birligi.bloodline_reroll": "Kan Yenileme",
   "item.kesif_birligi.handcuffs": "Kelepçe",
   "item.kesif_birligi.handcuffs_key": "Kelepçe Anahtarı",
-  "item.kesif_birligi.identity_card": "Kimlik Kartı"
+  "item.kesif_birligi.identity_card": "Kimlik Kartı",
+  "entity.kesif_birligi.pure_titan": "Saf Titan",
+  "item.kesif_birligi.empty_syringe": "Boş Şırınga",
+  "item.kesif_birligi.syringe": "Titan Omurilik Sıvısı",
+  "item.kesif_birligi.pure_titan_spawn_egg": "Saf Titan Yumurtası",
+  "subtitles.kesif_birligi.titan.shift": "Titan dönüşümü",
+  "subtitles.kesif_birligi.titan.bite": "Titan ısırır",
+  "subtitles.kesif_birligi.titan.steam": "Titan buharlaşır",
+  "subtitles.kesif_birligi.titan.slash": "Ense kesildi",
+  "subtitles.kesif_birligi.titan.stomp": "Titan ayak sesi"
 }

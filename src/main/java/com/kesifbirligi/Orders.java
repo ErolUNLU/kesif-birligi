@@ -26,7 +26,8 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public class Orders {
     public static final String[] NAMES = {"Sasageyo!", "Hücum!", "Erwin'in Konuşması", "Kraliyet Çığlığı",
-            "Fişek Rengi", "Savaş İçgüdüsü", "Adrenalin Patlaması", "Kapüşon"};
+            "Fişek Rengi", "Savaş İçgüdüsü", "Adrenalin Patlaması", "Kapüşon",
+            "Titan: Takip / Bekle", "Titan: Saldır", "Titan: Dur"};
     // Erwin'in konuşması sırasında zamanlı bildirimler (tick cinsinden)
     private static final int[] LINE_TICKS = {0, 80, 160, 240, 320, 380, 440, 560};
     private static final String[] LINES = {
@@ -38,7 +39,7 @@ public class Orders {
             "Askerlerim, haykırın!",
             "Askerlerim, İleri!!",
             "§lİleriiiiiiiiiiiiii!!!"};
-    private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1};
+    private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1, 0, 0, 0};
     private static final int MAX_POWER = 600; // 30 saniyelik güç
 
     private static final Map<String, Long> COOLDOWN = new HashMap<>();
@@ -74,6 +75,7 @@ public class Orders {
         if (blood == Bloodline.ACKERMAN) mask |= 0b1100000;
         if (p.getMainHandItem().getItem() instanceof FlareGunItem) mask |= 0b10000;
         if (p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof CloakItem) mask |= 1 << 7;
+        if (!Titans.owned(p).isEmpty()) mask |= 0b111 << 8;
         return mask;
     }
 
@@ -106,6 +108,10 @@ public class Orders {
             Hood.toggle(p);
             return;
         }
+        if (id >= 8) {
+            Titans.order(p, id);
+            return;
+        }
         if (id == 5) {
             toggle(p);
             return;
@@ -129,6 +135,7 @@ public class Orders {
             play(p, sound("commander.royal_scream"));
             shakeAround(p);
             weakenAround(p);
+            Titans.royalScream(p);
         } else if (id == 6) {
             Instinct instinct = INSTINCTS.computeIfAbsent(p.getUUID(), u -> new Instinct());
             instinct.power = MAX_POWER;

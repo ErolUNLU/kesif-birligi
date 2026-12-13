@@ -1,0 +1,538 @@
+package com.kesifbirligi;
+
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.ai.util.DefaultRandomPos;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.entity.PartEntity;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.util.GeckoLibUtil;
+
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Saf titan. Sadece ensesi kılıç veya baltayla kesilince ölür, gözüne vurulursa bir süre kör kalır.
+ * Yakaladığı oyuncuyu veya köylüyü ağzına götürüp yer.
+ * Sahibi (kraliyet kanlı titan kullanıcısı) varsa ona saldırmaz ve onun emirlerini dinler.
+ */
+public class PureTitan extends PathfinderMob implements GeoEntity {
+    private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> HELD = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> EYE_HURT = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Optional<UUID>> HUMAN = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.OPTIONAL_UUID);
+
+    public static final int FOLLOW = 0, STAY = 1;
+    private static final int EAT_TICKS = 70, EYE_HURT_TICKS = 240;
+    private static final Map<String, RawAnimation> LOOPS = new HashMap<>();
+
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    private final TitanPart nape, eye;
+    private final TitanPart[] parts;
+
+    @Nullable private UUID owner;
+    private int mode = FOLLOW;
+    private int heldTicks, eyeTicks, grabCooldown, hintCooldown;
+    /** Yolcuyu bilerek indirirken true olur, yoksa yakalananlar ve içerideki insan inemez. */
+    boolean allowDismount;
+
+    public PureTitan(EntityType<? extends PureTitan> type, Level level) {
+        super(type, level);
+        nape = new TitanPart(this, true, 1.0F);
+        eye = new TitanPart(this, false, 1.0F);
+        parts = new TitanPart[]{nape, eye};
+        setId(getId());
+        setPersistenceRequired();
+        applyKind();
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 200.0)
+                .add(Attributes.MOVEMENT_SPEED, 0.3)
+                .add(Attributes.FOLLOW_RANGE, 64.0)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
+                .add(Attributes.ATTACK_DAMAGE, 10.0);
+    }
+
+    // ---------- Veri ----------
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(KIND, TitanKind.TITAN.ordinal());
+        entityData.define(VARIANT, 0);
+        entityData.define(HELD, -1);
+        entityData.define(EYE_HURT, false);
+        entityData.define(HUMAN, Optional.empty());
+    }
+
+    public TitanKind kind() {
+        return TitanKind.byId(entityData.get(KIND));
+    }
+
+    public void setKind(TitanKind kind) {
+        entityData.set(KIND, kind.ordinal());
+        applyKind();
+    }
+
+    public int variant() {
+        return entityData.get(VARIANT);
+    }
+
+    public void setVariant(int v) {
+        entityData.set(VARIANT, v);
+    }
+
+    public int getHeld() {
+        return entityData.get(HELD);
+    }
+
+    private void setHeld(int id) {
+        entityData.set(HELD, id);
+    }
+
+    public boolean isEyeHurt() {
+        return entityData.get(EYE_HURT);
+    }
+
+    @Nullable
+    public UUID getHuman() {
+        return entityData.get(HUMAN).orElse(null);
+    }
+
+    public void setHuman(@Nullable UUID id) {
+        entityData.set(HUMAN, Optional.ofNullable(id));
+    }
+
+    public boolean isHuman(Entity e) {
+        return e.getUUID().equals(getHuman());
+    }
+
+    @Nullable
+    public UUID getOwner() {
+        return owner;
+    }
+
+    public void setOwner(@Nullable UUID owner) {
+        this.owner = owner;
+    }
+
+    public int getMode() {
+        return mode;
+    }
+
+    public void setMode(int mode) {
+        this.mode = mode;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (KIND.equals(key)) applyKind();
+    }
+
+    private void applyKind() {
+        if (parts == null) return;
+        TitanKind k = kind();
+        refreshDimensions();
+        nape.resize(Math.max(0.9F, k.height * 0.1F));
+        eye.resize(Math.max(0.6F, k.height * 0.07F));
+        setMaxUpStep(Math.max(1.0F, k.height * 0.2F));
+        if (!level().isClientSide()) {
+            getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.2 + k.height * 0.008);
+        }
+    }
+
+    @Override
+    public EntityDimensions getDimensions(Pose pose) {
+        TitanKind k = kind();
+        return EntityDimensions.scalable(k.width, k.height);
+    }
+
+    @Override
+    protected Component getTypeName() {
+        return Component.literal(kind().display);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("Kind", entityData.get(KIND));
+        tag.putInt("Variant", variant());
+        tag.putInt("Mode", mode);
+        if (owner != null) tag.putUUID("Owner", owner);
+        if (getHuman() != null) tag.putUUID("Human", getHuman());
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("Kind")) setKind(TitanKind.byId(tag.getInt("Kind")));
+        setVariant(tag.getInt("Variant"));
+        mode = tag.getInt("Mode");
+        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
+        setHuman(tag.hasUUID("Human") ? tag.getUUID("Human") : null);
+    }
+
+    @Nullable
+    @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason,
+                                        @Nullable SpawnGroupData data, @Nullable CompoundTag tag) {
+        TitanKind k = Titans.randomKind(random);
+        setKind(k);
+        setVariant(random.nextInt(k.textures.length));
+        return super.finalizeSpawn(level, difficulty, reason, data, tag);
+    }
+
+    // ---------- Ense ve göz ----------
+
+    @Override
+    public boolean isMultipartEntity() {
+        return true;
+    }
+
+    @Override
+    public PartEntity<?>[] getParts() {
+        return parts;
+    }
+
+    @Override
+    public void setId(int id) {
+        super.setId(id);
+        if (parts != null) {
+            for (int i = 0; i < parts.length; i++) parts[i].setId(id + i + 1);
+        }
+    }
+
+    private void placeParts() {
+        TitanKind k = kind();
+        double yaw = Math.toRadians(yBodyRot);
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        place(nape, -k.napeZ / 16.0, k.napeY / 16.0, fx, fz);
+        place(eye, k.eyeZ / 16.0 + 0.2, k.eyeY / 16.0, fx, fz);
+    }
+
+    private void place(TitanPart part, double forward, double up, double fx, double fz) {
+        double half = part.getBbHeight() / 2.0;
+        part.xo = part.getX();
+        part.yo = part.getY();
+        part.zo = part.getZ();
+        part.xOld = part.getX();
+        part.yOld = part.getY();
+        part.zOld = part.getZ();
+        part.setPos(getX() + fx * forward, getY() + up - half, getZ() + fz * forward);
+    }
+
+    /** Parçalardan gelen hasar. Ense kılıç/baltayla kesilirse titan ölür. */
+    public boolean hurtPart(TitanPart part, DamageSource source, float amount) {
+        if (level().isClientSide() || isDeadOrDying()) return false;
+        Entity direct = source.getDirectEntity();
+        if (part.nape) {
+            if (direct instanceof LivingEntity attacker && isBlade(attacker.getMainHandItem())) {
+                level().playSound(null, part.getX(), part.getY(), part.getZ(), Titans.sound("titan.slash"), SoundSource.HOSTILE, 2.0F, 1.0F);
+                ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
+                        part.getX(), part.getY() + 0.5, part.getZ(), 40, 0.4, 0.4, 0.4, 0.15);
+                return super.hurt(source, 100000.0F);
+            }
+            if (direct instanceof ServerPlayer p) {
+                p.displayClientMessage(Component.literal("§cEnseyi kesmek için kılıç ya da balta kullan!"), true);
+            }
+            return false;
+        }
+        if (!isEyeHurt()) {
+            eyeTicks = EYE_HURT_TICKS;
+            entityData.set(EYE_HURT, true);
+            getNavigation().stop();
+            ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
+                    part.getX(), part.getY() + 0.3, part.getZ(), 25, 0.3, 0.3, 0.3, 0.1);
+            if (direct instanceof ServerPlayer p) p.displayClientMessage(Component.literal("§eTitanın gözleri kör oldu!"), true);
+        }
+        return true;
+    }
+
+    private static boolean isBlade(ItemStack stack) {
+        return stack.getItem() instanceof SwordItem || stack.getItem() instanceof AxeItem;
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
+        if (!level().isClientSide() && source.getDirectEntity() instanceof ServerPlayer p && hintCooldown <= 0) {
+            hintCooldown = 40;
+            p.displayClientMessage(Component.literal("§7Titanı öldürmek için §censesini §7kesmelisin."), true);
+        }
+        return false;
+    }
+
+    // ---------- Yapay zekâ ----------
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 32.0F));
+        targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false, this::canHunt));
+    }
+
+    private boolean canHunt(LivingEntity e) {
+        if (owner != null || e instanceof PureTitan) return false;
+        if (!(e instanceof Player || e instanceof Villager)) return false;
+        if (e instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
+        return validPrey(e);
+    }
+
+    private boolean validPrey(LivingEntity e) {
+        return e.isAlive() && !(e.getVehicle() instanceof PureTitan) && !Titans.inTitanForm(e) && !isHuman(e)
+                && !e.getUUID().equals(owner);
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        placeParts();
+    }
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        if (hintCooldown > 0) hintCooldown--;
+        if (grabCooldown > 0) grabCooldown--;
+
+        if (eyeTicks > 0) {
+            getNavigation().stop();
+            if (--eyeTicks == 0) entityData.set(EYE_HURT, false);
+            return;
+        }
+
+        if (getHeld() >= 0) {
+            getNavigation().stop();
+            Entity held = level().getEntity(getHeld());
+            if (held == null || !held.isAlive() || held.getVehicle() != this) {
+                setHeld(-1);
+            } else if (--heldTicks <= 0) {
+                eat(held);
+            }
+            return;
+        }
+
+        LivingEntity target = getTarget();
+        if (target != null && (!target.isAlive() || target.level() != level() || distanceToSqr(target) > 160 * 160
+                || !validPrey(target) || (target instanceof Player p && p.isSpectator()))) {
+            setTarget(null);
+            target = null;
+        }
+        setAggressive(target != null);
+
+        if (target != null) {
+            chase(target);
+        } else if (owner != null) {
+            followOwner();
+        } else if (getNavigation().isDone() && random.nextInt(160) == 0) {
+            Vec3 pos = DefaultRandomPos.getPos(this, 16, 6);
+            if (pos != null) getNavigation().moveTo(pos.x, pos.y, pos.z, 0.5);
+        }
+
+        if (getNavigation().isInProgress() && kind().height >= 9.0F && tickCount % 16 == 0) {
+            level().playSound(null, getX(), getY(), getZ(), Titans.sound("titan.stomp"), SoundSource.HOSTILE,
+                    kind().height / 6.0F, 0.8F + random.nextFloat() * 0.2F);
+        }
+    }
+
+    private void chase(LivingEntity target) {
+        TitanKind k = kind();
+        getLookControl().setLookAt(target, 30.0F, 30.0F);
+        double reach = getBbWidth() * 0.5 + k.height * 0.3 + 1.0;
+        double dx = target.getX() - getX(), dz = target.getZ() - getZ();
+        double dy = target.getY() - getY();
+        if (dx * dx + dz * dz <= reach * reach && dy > -3.0 && dy < k.height) {
+            if (grabCooldown <= 0) grab(target);
+            return;
+        }
+        if (tickCount % 10 == 0 || getNavigation().isDone()) {
+            if (!getNavigation().moveTo(target, 1.0)) {
+                getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.0);
+            }
+        }
+    }
+
+    private void followOwner() {
+        if (!(level() instanceof ServerLevel sl)) return;
+        ServerPlayer o = sl.getServer().getPlayerList().getPlayer(owner);
+        if (mode != FOLLOW || o == null || o.level() != level()) {
+            getNavigation().stop();
+            return;
+        }
+        double near = 5.0 + kind().height * 0.5;
+        if (distanceToSqr(o) > near * near) {
+            if (tickCount % 10 == 0) {
+                if (!getNavigation().moveTo(o, 0.9)) getMoveControl().setWantedPosition(o.getX(), o.getY(), o.getZ(), 0.9);
+            }
+        } else {
+            getNavigation().stop();
+        }
+    }
+
+    private void grab(LivingEntity target) {
+        if (target instanceof Player p && (p.isCreative() || p.isSpectator())) return;
+        if (Cuffs.isCuffed(target)) Cuffs.uncuff(target, null);
+        target.stopRiding();
+        if (!target.startRiding(this, true)) return;
+        setHeld(target.getId());
+        heldTicks = EAT_TICKS;
+        getNavigation().stop();
+        if (target instanceof ServerPlayer sp) {
+            sp.displayClientMessage(Component.literal("§4§lBir titan seni yakaladı!"), true);
+        }
+    }
+
+    private void eat(Entity held) {
+        level().playSound(null, held.getX(), held.getY(), held.getZ(), Titans.sound("titan.bite"), SoundSource.HOSTILE, 2.0F, 1.0F);
+        ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
+                held.getX(), held.getY() + held.getBbHeight() * 0.5, held.getZ(), 60, 0.4, 0.4, 0.4, 0.2);
+        allowDismount = true;
+        held.stopRiding();
+        allowDismount = false;
+        setHeld(-1);
+        grabCooldown = 60;
+        setTarget(null);
+        if (held instanceof LivingEntity l) l.hurt(damageSources().mobAttack(this), 10000.0F);
+    }
+
+    /** Sahibinin emri: hedefe saldır. */
+    public void orderAttack(LivingEntity target) {
+        setTarget(target);
+    }
+
+    // ---------- Yolcular ----------
+
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        return getPassengers().size() < 3;
+    }
+
+    @Nullable
+    @Override
+    public LivingEntity getControllingPassenger() {
+        return null;
+    }
+
+    @Override
+    protected void positionRider(Entity passenger, Entity.MoveFunction move) {
+        TitanKind k = kind();
+        double yaw = Math.toRadians(yBodyRot);
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        if (isHuman(passenger)) {
+            move.accept(passenger, getX(), getY() + k.height + 0.3, getZ());
+        } else {
+            double forward = k.eyeZ / 16.0 + 0.5;
+            double y = getY() + k.eyeY / 16.0 - 0.6 - passenger.getBbHeight() * 0.5;
+            move.accept(passenger, getX() + fx * forward, y, getZ() + fz * forward);
+        }
+    }
+
+    @Override
+    public boolean isPushable() {
+        return false;
+    }
+
+    @Override
+    protected void doPush(Entity entity) {
+    }
+
+    @Override
+    public boolean isPushedByFluid() {
+        return false;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
+    }
+
+    // ---------- Ölüm ----------
+
+    @Override
+    public void die(DamageSource source) {
+        super.die(source);
+        if (level() instanceof ServerLevel sl) {
+            sl.playSound(null, getX(), getY(), getZ(), Titans.sound("titan.steam"), SoundSource.HOSTILE, 3.0F, 1.0F);
+            allowDismount = true;
+            Titans.titanDied(this);
+            ejectPassengers();
+            setHeld(-1);
+        }
+    }
+
+    @Override
+    protected void tickDeath() {
+        ++deathTime;
+        if (level() instanceof ServerLevel sl && deathTime % 4 == 0) {
+            sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + getBbHeight() * 0.5, getZ(),
+                    12, getBbWidth(), getBbHeight() * 0.4, getBbWidth(), 0.05);
+        }
+        if (deathTime >= 60 && !level().isClientSide() && !isRemoved()) {
+            level().broadcastEntityEvent(this, (byte) 60);
+            remove(Entity.RemovalReason.KILLED);
+        }
+    }
+
+    // ---------- Animasyon ----------
+
+    private static RawAnimation loop(String name) {
+        return LOOPS.computeIfAbsent(name, n -> RawAnimation.begin().thenLoop(n));
+    }
+
+    private PlayState animate(AnimationState<PureTitan> state) {
+        TitanKind k = kind();
+        if (isDeadOrDying()) {
+            if (k.death == null) return PlayState.STOP;
+            return state.setAndContinue(RawAnimation.begin().thenPlayAndHold(k.death));
+        }
+        if (getHeld() >= 0) return state.setAndContinue(loop(k.eat));
+        if (!isEyeHurt() && state.isMoving()) return state.setAndContinue(loop(isAggressive() ? k.run : k.walk));
+        return state.setAndContinue(loop(k.idle));
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "main", 5, this::animate));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return cache;
+    }
+}

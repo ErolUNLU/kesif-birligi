@@ -110,5 +110,55 @@
         "pitch": 1.1
       }
     ]
+  },
+  "titan.shift": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:titan/titanshift",
+        "volume": 4.0,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.titan.shift"
+  },
+  "titan.bite": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:titan/bite",
+        "volume": 2.0,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.titan.bite"
+  },
+  "titan.steam": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:titan/steam_poof",
+        "volume": 2.0,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.titan.steam"
+  },
+  "titan.slash": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:titan/slash1",
+        "volume": 1.5,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.titan.slash"
+  },
+  "titan.stomp": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:titan/titan_stomp",
+        "volume": 2.0,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.titan.stomp"
   }
 }

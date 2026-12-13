@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": { "layer0": "kesif_birligi:item/syringe" },
+  "overrides": [
+    { "predicate": { "kesif_birligi:royal": 1 }, "model": "kesif_birligi:item/royal_syringe" }
+  ]
+}

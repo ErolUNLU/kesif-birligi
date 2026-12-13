@@ -1,0 +1,85 @@
+package com.kesifbirligi;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+
+import javax.annotation.Nullable;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.UUID;
+
+/** Dokuz titan gücünün kimde olduğu. Şimdilik güçlerin bir etkisi yok, sadece kayıt. */
+public class TitanPowers extends SavedData {
+    public enum Power {
+        KURUCU("kurucu", "Kurucu Titan"),
+        SALDIRAN("saldiran", "Saldıran Titan"),
+        DEVASA("devasa", "Devasa Titan"),
+        ZIRHLI("zirhli", "Zırhlı Titan"),
+        DISI("disi", "Dişi Titan"),
+        CANAVAR("canavar", "Canavar Titan"),
+        CENE("cene", "Çene Titanı"),
+        YUK("yuk", "Yük Titanı"),
+        SAVAS_CEKICI("savas_cekici", "Savaş Çekici Titanı");
+
+        public final String id, label;
+
+        Power(String id, String label) {
+            this.id = id;
+            this.label = label;
+        }
+
+        @Nullable
+        public static Power byId(String id) {
+            for (Power p : values()) if (p.id.equalsIgnoreCase(id)) return p;
+            return null;
+        }
+    }
+
+    public record Holder(UUID id, boolean villager) {}
+
+    public final Map<Power, Holder> map = new EnumMap<>(Power.class);
+
+    public static TitanPowers get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(TitanPowers::load, TitanPowers::new, "kesif_birligi_titans");
+    }
+
+    public boolean holds(UUID id) {
+        return map.values().stream().anyMatch(h -> h.id().equals(id));
+    }
+
+    public void set(Power power, @Nullable Holder holder) {
+        if (holder == null) map.remove(power);
+        else map.put(power, holder);
+        setDirty();
+    }
+
+    /** Bu kişinin/köylünün tüm güçlerini kaldırır, kaç güç kaldırıldığını döner. */
+    public int removeAll(UUID id) {
+        int before = map.size();
+        map.values().removeIf(h -> h.id().equals(id));
+        if (map.size() != before) setDirty();
+        return before - map.size();
+    }
+
+    private static TitanPowers load(CompoundTag tag) {
+        TitanPowers data = new TitanPowers();
+        for (String key : tag.getAllKeys()) {
+            Power p = Power.byId(key);
+            CompoundTag e = tag.getCompound(key);
+            if (p != null && e.hasUUID("Id")) data.map.put(p, new Holder(e.getUUID("Id"), e.getBoolean("Villager")));
+        }
+        return data;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag) {
+        map.forEach((p, h) -> {
+            CompoundTag e = new CompoundTag();
+            e.putUUID("Id", h.id());
+            e.putBoolean("Villager", h.villager());
+            tag.put(p.id, e);
+        });
+        return tag;
+    }
+}

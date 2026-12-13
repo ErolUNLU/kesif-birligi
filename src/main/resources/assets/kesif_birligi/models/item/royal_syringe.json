@@ -1,0 +1,4 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": { "layer0": "kesif_birligi:item/royal_syringe" }
+}

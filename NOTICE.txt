@@ -1,2 +1,2 @@
-Stronger Scouts - original author: BAKAR (MIT, per fabric.mod.json)
+Keşif Birliği - original author: BAKAR (MIT, per fabric.mod.json)
 Unofficial Forge 1.20.1 port.

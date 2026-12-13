@@ -45,6 +45,13 @@ public class Net {
 
     public record Dark(int ticks, float strength) {}
 
+    public record CuffSync(UUID id, boolean cuffed) {}
+
+    public record OpenCard(UUID owner) {}
+
+    /** Kelepçeli oyuncular (istemci tarafı). */
+    public static final java.util.Set<UUID> CUFFED = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+
     /** Kapüşonu takılı olan oyuncular (istemci tarafı). */
     public static final java.util.Set<UUID> HOODED = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
@@ -59,6 +66,20 @@ public class Net {
         });
         CHANNEL.registerMessage(5, Action.class, (m, buf) -> buf.writeInt(m.id()), buf -> new Action(buf.readInt()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> Orders.handle(ctx.get().getSender(), m.id()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(11, CuffSync.class, (m, buf) -> {
+            buf.writeUUID(m.id());
+            buf.writeBoolean(m.cuffed());
+        }, buf -> new CuffSync(buf.readUUID(), buf.readBoolean()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> {
+                if (m.cuffed()) CUFFED.add(m.id());
+                else CUFFED.remove(m.id());
+            });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(12, OpenCard.class, (m, buf) -> buf.writeUUID(m.owner()), buf -> new OpenCard(buf.readUUID()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientIdentity.openCard(m.owner())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(10, Dark.class, (m, buf) -> {
@@ -167,6 +188,7 @@ public class Net {
         String name = first.substring(0, 1).toUpperCase() + first.substring(1);
         int height = Math.max(160, Math.min(200, m.height()));
         data.put(player.getUUID(), new IdentityData.Identity(name, m.surname(), height, old.blood()));
+        IdentityCardItem.give(player);
         syncAll(player.server);
         player.server.getPlayerList().broadcastSystemMessage(Component.literal(
                 "§2⚔ §e" + name + " " + m.surname() + " §7Paradis kayıtlarına eklendi."), false);

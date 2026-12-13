@@ -82,5 +82,33 @@
         "name": "kesif_birligi:royalshout"
       }
     ]
+  },
+  "handcuff_lock": {
+    "sounds": [
+      {
+        "name": "minecraft:block/chain/place1",
+        "volume": 1.2,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/chain/place2",
+        "volume": 1.2,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "handcuff_unlock": {
+    "sounds": [
+      {
+        "name": "minecraft:block/chain/break1",
+        "volume": 1.2,
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:block/chain/break2",
+        "volume": 1.2,
+        "pitch": 1.1
+      }
+    ]
   }
 }

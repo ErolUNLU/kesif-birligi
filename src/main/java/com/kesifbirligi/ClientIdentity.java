@@ -18,6 +18,10 @@ public class ClientIdentity {
         Minecraft.getInstance().setScreen(new IdentityRegistrationScreen(readOnly));
     }
 
+    public static void openCard(java.util.UUID owner) {
+        Minecraft.getInstance().setScreen(new IdentityRegistrationScreen(true, owner));
+    }
+
     public static void openSurname() {
         Minecraft.getInstance().setScreen(new SurnameScreen());
     }

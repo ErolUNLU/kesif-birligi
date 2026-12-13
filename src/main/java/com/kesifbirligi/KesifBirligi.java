@@ -32,6 +32,12 @@ public class KesifBirligi {
             () -> new FlareGunItem(new Item.Properties().stacksTo(1)));
 
     public static final RegistryObject<SoundEvent> FLARE_SHOOT = sound("item.flare_gun.shoot");
+    public static final RegistryObject<SoundEvent> HANDCUFF_LOCK = sound("handcuff_lock");
+    public static final RegistryObject<SoundEvent> HANDCUFF_UNLOCK = sound("handcuff_unlock");
+
+    public static final RegistryObject<Item> HANDCUFFS = ITEMS.register("handcuffs", () -> new HandcuffsItem(new Item.Properties().stacksTo(16)));
+    public static final RegistryObject<Item> HANDCUFFS_KEY = ITEMS.register("handcuffs_key", () -> new HandcuffsKeyItem(new Item.Properties().stacksTo(16)));
+    public static final RegistryObject<Item> IDENTITY_CARD = ITEMS.register("identity_card", () -> new IdentityCardItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, MODID);
     public static final RegistryObject<EntityType<FlareEntity>> FLARE = ENTITIES.register("flare_projectile",

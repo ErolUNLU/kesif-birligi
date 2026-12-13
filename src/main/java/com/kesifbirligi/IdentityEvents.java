@@ -92,13 +92,20 @@ public class IdentityEvents {
                 .then(Commands.literal("cd").executes(IdentityEvents::resetCooldowns));
         event.getDispatcher().register(Commands.literal("kan").requires(s -> s.hasPermission(2)).then(target));
         event.getDispatcher().register(SettingsCommand.root());
-        event.getDispatcher().register(Commands.literal("kimlik").executes(ctx -> {
+        event.getDispatcher().register(Commands.literal("kimlik").then(Commands.literal("kart").requires(s -> s.hasPermission(2)).then(Commands.argument("oyuncu", StringArgumentType.string()).suggests(PlayerArg::suggest).executes(IdentityEvents::giveCard))).executes(ctx -> {
             ServerPlayer p = ctx.getSource().getPlayerOrException();
             IdentityData.Identity i = IdentityData.get(p.server).of(p.getUUID());
             if (i.registered() && !i.surname().isEmpty()) open(p, true);
             else prompt(p);
             return 1;
         }));
+    }
+
+    private static int giveCard(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = PlayerArg.resolve(ctx, "oyuncu");
+        IdentityCardItem.give(p);
+        ctx.getSource().sendSuccess(() -> Component.literal("§aKimlik kartı verildi: ").append(p.getDisplayName()), true);
+        return 1;
     }
 
     private static int resetCooldowns(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

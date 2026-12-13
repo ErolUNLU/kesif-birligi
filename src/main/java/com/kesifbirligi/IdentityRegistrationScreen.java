@@ -6,7 +6,9 @@ import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import java.util.UUID;
 
 public class IdentityRegistrationScreen extends Screen {
    private static final int GUI_WIDTH = 480;
@@ -30,9 +32,25 @@ public class IdentityRegistrationScreen extends Screen {
       this(false);
    }
 
+   private final UUID subjectId;
+
+   private UUID subject() {
+      return this.subjectId != null ? this.subjectId : this.minecraft.player.getUUID();
+   }
+
+   private ResourceLocation skin() {
+      var info = this.minecraft.getConnection() == null ? null : this.minecraft.getConnection().getPlayerInfo(this.subject());
+      return info != null ? info.getSkinLocation() : this.minecraft.player.getSkinTextureLocation();
+   }
+
    public IdentityRegistrationScreen(boolean readOnly) {
+      this(readOnly, null);
+   }
+
+   public IdentityRegistrationScreen(boolean readOnly, UUID subjectId) {
       super(Component.literal(readOnly ? "Paradis Vatandaş Kimlik Dosyası" : "Paradis Vatandaş Kayıt Defteri"));
       this.readOnly = readOnly;
+      this.subjectId = subjectId;
    }
 
    protected void init() {
@@ -46,14 +64,14 @@ public class IdentityRegistrationScreen extends Screen {
       this.sliderX = this.left + 14;
       this.sliderY = this.top + 186;
       if (this.readOnly) {
-         String lFirst = Net.own(this.minecraft.player.getUUID()).first();
+         String lFirst = Net.own(this.subject()).first();
          this.firstNameField.setValue(lFirst.isEmpty() ? "???" : lFirst);
          this.firstNameField.setEditable(false);
-         this.selectedSurname = Net.own(this.minecraft.player.getUUID()).surname();
-         this.heightCm = Net.own(this.minecraft.player.getUUID()).height();
+         this.selectedSurname = Net.own(this.subject()).surname();
+         this.heightCm = Net.own(this.subject()).height();
       } else {
          String accountName = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getGameProfile().getName() : "";
-         Bloodline bloodline = Net.ownBlood(this.minecraft.player.getUUID());
+         Bloodline bloodline = Net.ownBlood(this.subject());
          if (bloodline == Bloodline.ACKERMAN) {
             this.selectedSurname = "Ackerman";
          } else if (bloodline == Bloodline.ROYAL) {
@@ -74,7 +92,7 @@ public class IdentityRegistrationScreen extends Screen {
    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
       this.hoveredTooltip = null;
       String accountName = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getGameProfile().getName() : "";
-      Bloodline bloodline = Net.ownBlood(this.minecraft.player.getUUID());
+      Bloodline bloodline = Net.ownBlood(this.subject());
       context.fill(this.left, this.top, this.left + 480, this.top + 275, -183560173);
       context.renderOutline(this.left, this.top, 480, 275, -13710223);
       context.renderOutline(this.left + 1, this.top + 1, 478, 273, -2839539);
@@ -88,7 +106,7 @@ public class IdentityRegistrationScreen extends Screen {
       context.drawString(this.font, sub, this.left + (480 - sw) / 2, this.top + 22, 12436423, true);
       context.drawString(this.font, "§61. §fİsim:", this.left + 14, this.top + 39, 16777215, true);
       String rawFirst = this.firstNameField.getValue().trim();
-      boolean isFirstTaken = !this.readOnly && Net.isTaken(rawFirst, this.minecraft.player.getUUID());
+      boolean isFirstTaken = !this.readOnly && Net.isTaken(rawFirst, this.subject());
       boolean isValidLen = rawFirst.length() >= 2;
       String nameStatus;
       if (this.readOnly) {
@@ -256,7 +274,7 @@ public class IdentityRegistrationScreen extends Screen {
       context.fill(headX - 1, headY - 1, headX + headSize + 1, headY + headSize + 1, -16777216);
       context.renderOutline(headX - 1, headY - 1, headSize + 2, headSize + 2, -13710223);
       if (this.minecraft != null && this.minecraft.player != null) {
-         PlayerFaceRenderer.draw(context, this.minecraft.player.getSkinTextureLocation(), headX, headY, headSize);
+         PlayerFaceRenderer.draw(context, this.skin(), headX, headY, headSize);
       }
 
       String rawFirst = this.firstNameField.getValue().trim();
@@ -302,8 +320,8 @@ public class IdentityRegistrationScreen extends Screen {
       } else {
          String rawFirst = this.firstNameField.getValue().trim();
          String accountName = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getGameProfile().getName() : "";
-         Bloodline bloodline = Net.ownBlood(this.minecraft.player.getUUID());
-         if (rawFirst.length() >= 2 && !Net.isTaken(rawFirst, this.minecraft.player.getUUID())) {
+         Bloodline bloodline = Net.ownBlood(this.subject());
+         if (rawFirst.length() >= 2 && !Net.isTaken(rawFirst, this.subject())) {
             if (AoTSurnames.canSelect(this.selectedSurname, accountName, bloodline)) {
                Net.CHANNEL.sendToServer(new Net.Submit(rawFirst, this.selectedSurname, this.heightCm));
 
@@ -330,7 +348,7 @@ public class IdentityRegistrationScreen extends Screen {
             }
 
             String accountName = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getGameProfile().getName() : "";
-            Bloodline bloodline = Net.ownBlood(this.minecraft.player.getUUID());
+            Bloodline bloodline = Net.ownBlood(this.subject());
             int maxPages = (int)Math.ceil((double)AoTSurnames.SURNAMES.size() / 9.0);
             int startIndex = this.surnamePage * 9;
             int endIndex = Math.min(startIndex + 9, AoTSurnames.SURNAMES.size());

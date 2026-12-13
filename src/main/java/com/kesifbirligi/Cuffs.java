@@ -86,8 +86,8 @@ public class Cuffs {
         CUFFED.add(target.getUUID());
         target.addTag(TAG);
         if (target instanceof ServerPlayer sp) {
-            sp.sendSystemMessage(Component.literal("§c⛓ Kelepçelendin! Kurtulmak için " + BREAK_FREE_SECONDS
-                    + " saniye eğilip bekle. Oyundan çıksan da kelepçeli kalırsın."));
+            sp.sendSystemMessage(Component.literal("§c⛓ Kelepçelendin! §7Kurtulmak için §f" + BREAK_FREE_SECONDS
+                    + " saniye§7 eğilip bekle. Oyundan çıksan da kelepçeli kalırsın."));
             sync(sp, true);
         }
         if (target instanceof Villager v) {
@@ -103,7 +103,7 @@ public class Cuffs {
         CARRIED.remove(target.getUUID());
         target.removeTag(TAG);
         if (target instanceof ServerPlayer sp) {
-            sp.displayClientMessage(Component.literal("§aKelepçelerden kurtuldun!"), true);
+            sp.displayClientMessage(Component.literal("§a✔ Kelepçelerden kurtuldun!"), true);
             sync(sp, false);
         }
         if (target instanceof Villager v) v.setNoAi(false);
@@ -136,7 +136,7 @@ public class Cuffs {
             return;
         }
         s.ticks++;
-        p.displayClientMessage(Component.literal(String.format("§eKelepçeleniyor... %.1f", (CUFF_TICKS - s.ticks) / 20.0F)), true);
+        p.displayClientMessage(Component.literal(String.format("§e⛓ Kelepçeleniyor... §f%.1f sn", (CUFF_TICKS - s.ticks) / 20.0F)), true);
         if (s.ticks >= CUFF_TICKS) {
             SESSIONS.remove(p.getUUID());
             cuff(target);
@@ -180,7 +180,7 @@ public class Cuffs {
                     uncuff(p, p);
                     continue;
                 }
-                p.displayClientMessage(Component.literal(String.format("§eKelepçe kırılıyor... %.1f", left)), true);
+                p.displayClientMessage(Component.literal(String.format("§e⛓ Kelepçeyi kırıyorsun... §f%.1f sn", left)), true);
                 if (t % 10 == 0) {
                     sound(p, true, 0.5F, 1.3F + p.getRandom().nextFloat() * 0.2F);
                     p.serverLevel().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.IRON_BLOCK.defaultBlockState()),
@@ -233,9 +233,9 @@ public class Cuffs {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
             if (isCuffed(target)) {
-                sp.displayClientMessage(Component.literal("§cZaten kelepçeli."), true);
+                sp.displayClientMessage(Component.literal("§c✖ Bu kişi zaten kelepçeli."), true);
             } else if (target instanceof Player tp && (tp.isCreative() || tp.isSpectator())) {
-                sp.displayClientMessage(Component.literal("§cBu oyuncu kelepçelenemez."), true);
+                sp.displayClientMessage(Component.literal("§c✖ Bu oyuncu kelepçelenemez."), true);
             } else {
                 beginSession(sp, target);
                 p.startUsingItem(event.getHand());
@@ -248,19 +248,19 @@ public class Cuffs {
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (held.getItem() instanceof HandcuffsKeyItem) {
             uncuff(target, p);
-            sp.displayClientMessage(Component.literal("§aKelepçeler çözüldü!"), true);
+            sp.displayClientMessage(Component.literal("§a✔ Kelepçeler çözüldü."), true);
         } else if (p.isShiftKeyDown() && !cooling(p)) {
             UUID carrier = CARRIED.get(target.getUUID());
             if (carrier != null && !carrier.equals(p.getUUID())) {
-                sp.displayClientMessage(Component.literal("§cMahkum zaten taşınıyor."), true);
+                sp.displayClientMessage(Component.literal("§c✖ Bu mahkumu zaten başkası taşıyor."), true);
             } else if (carrier != null) {
                 stopCarry(target.getUUID());
                 sp.displayClientMessage(Component.literal("§7Mahkumu bıraktın."), true);
             } else if (carriedBy(p.getUUID()) != null) {
-                sp.displayClientMessage(Component.literal("§cZaten birini taşıyorsun."), true);
+                sp.displayClientMessage(Component.literal("§c✖ Zaten bir mahkum taşıyorsun."), true);
             } else {
                 CARRIED.put(target.getUUID(), p.getUUID());
-                sp.displayClientMessage(Component.literal("§7Mahkum taşınıyor. Bırakmak için eğilip sağ tıkla."), true);
+                sp.displayClientMessage(Component.literal("§7⛓ Mahkumu taşıyorsun. Bırakmak için eğilip sağ tıkla."), true);
             }
         }
     }

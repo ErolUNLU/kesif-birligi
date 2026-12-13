@@ -57,7 +57,7 @@ public class CloakItem extends ArmorItem implements GeoItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
         if (gold) tip.add(Component.literal("§6§lAs Ymir Gave, So Shall We."));
-        tip.add(Component.literal("§7Emir çarkından (B) kapüşonu takıp indirebilirsin."));
+        tip.add(Component.literal("§7Kapüşonu emir çarkından (§eB§7) takıp indirebilirsin."));
         tip.add(Component.literal("§8Kapüşon takılıyken isim etiketin kimseye görünmez."));
     }
 }

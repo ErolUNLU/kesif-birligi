@@ -10,7 +10,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-/** /kan <oyuncu> ayar ... : Kraliyet nerfleri ve Ackerman buff seviyeleri. */
+/** /kb kanayar <oyuncu> ... : Kraliyet nerfleri ve Ackerman buff seviyeleri. */
 public class SettingsCommand {
     private static final String[] NAMES = {"Zayıflık", "Madenci Yorgunluğu", "Yavaşlık", "Hız", "Güç", "Dayanıklılık", "Kalp Artışı"};
 

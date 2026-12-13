@@ -20,8 +20,8 @@ public class Hood {
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER,
                 SoundSource.PLAYERS, 1.0F, up ? 1.0F : 0.8F);
         p.displayClientMessage(Component.literal(up
-                ? "§7Kapüşon takıldı. §8İsim etiketin gizli."
-                : "§7Kapüşon indirildi."), true);
+                ? "§7🧥 Kapüşon takıldı. §8İsim etiketin artık görünmüyor."
+                : "§7🧥 Kapüşon indirildi."), true);
         broadcast(p);
     }
 

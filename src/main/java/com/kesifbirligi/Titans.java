@@ -158,7 +158,7 @@ public class Titans {
                 SESSIONS.put(sp.getUUID(), new Session(titan.getUUID(), false));
                 sp.startUsingItem(event.getHand());
             } else if (target instanceof Villager && TitanPowers.get(sp.server).holds(target.getUUID())) {
-                sp.displayClientMessage(Component.literal("§cTitan gücü taşıyan bir köylüden sıvı alınamaz."), true);
+                sp.displayClientMessage(Component.literal("§c✖ Titan gücü taşıyan bir köylüden sıvı alınamaz."), true);
             } else {
                 sp.displayClientMessage(Component.literal("§7Sıvı çekmek için canlı bir titana tıkla."), true);
             }
@@ -167,7 +167,7 @@ public class Titans {
         if (!(target instanceof LivingEntity living)) return;
         String error = injectError(sp, living);
         if (error != null) {
-            sp.displayClientMessage(Component.literal("§c" + error), true);
+            sp.displayClientMessage(Component.literal("§c✖ " + error), true);
             return;
         }
         SESSIONS.put(sp.getUUID(), new Session(living.getUUID(), false));
@@ -200,7 +200,7 @@ public class Titans {
             }
         }
         int left = p.getUseItemRemainingTicks();
-        p.displayClientMessage(Component.literal(String.format("§e💉 %.1f", left / 20.0F)), true);
+        p.displayClientMessage(Component.literal(String.format("§e💉 İşlem sürüyor... §f%.1f sn", left / 20.0F)), true);
     }
 
     public static void cancelSyringe(ServerPlayer p) {
@@ -243,7 +243,7 @@ public class Titans {
         if (!(raw instanceof LivingEntity target)) return stack;
         String error = injectError(p, target);
         if (error != null) {
-            p.displayClientMessage(Component.literal("§c" + error), true);
+            p.displayClientMessage(Component.literal("§c✖ " + error), true);
             return stack;
         }
         SyringeItem.Fluid fluid = SyringeItem.fluid(stack);
@@ -372,6 +372,7 @@ public class Titans {
             return true;
         });
 
+        if (now % 20 == 0) tickAttacks(server);
         if (now % 10 != 0) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (!inTitanForm(p)) continue;
@@ -439,34 +440,104 @@ public class Titans {
                 t -> t.isAlive() && p.getUUID().equals(t.getOwner()));
     }
 
-    /** 8: takip et / bekle, 9: baktığın hedefe saldır, 10: saldırıyı durdur. */
+    /** Sahibi -> titanlarına verdiği saldırı hedefi. */
+    private static final Map<UUID, UUID> ATTACKS = new ConcurrentHashMap<>();
+
+    private static Component header() {
+        return Component.literal("§4§l⚔ Titanlar §8» ");
+    }
+
+    private static void tell(ServerPlayer p, String text) {
+        p.displayClientMessage(header().copy().append(Component.literal(text)), true);
+    }
+
+    /** 8: Dur, 9: Takip, 10: Saldır, 11: Serbest. */
     public static void order(ServerPlayer p, int id) {
         List<PureTitan> titans = owned(p);
         if (titans.isEmpty()) {
-            p.displayClientMessage(Component.literal("§cYakınında seni dinleyen bir titan yok."), true);
+            p.displayClientMessage(Component.literal("§c✖ Yakınında seni dinleyen bir titan yok."), true);
             return;
         }
-        if (id == 8) {
-            boolean anyFollow = titans.stream().anyMatch(t -> t.getMode() == PureTitan.FOLLOW);
-            int mode = anyFollow ? PureTitan.STAY : PureTitan.FOLLOW;
-            titans.forEach(t -> t.setMode(mode));
-            p.displayClientMessage(Component.literal(mode == PureTitan.FOLLOW ? "§6Titanlar: §fpeşimden gelin!" : "§6Titanlar: §fburada bekleyin!"), true);
-        } else if (id == 9) {
-            LivingEntity target = lookTarget(p, 96.0);
-            if (target == null) {
-                p.displayClientMessage(Component.literal("§cSaldırılacak bir hedefe bakmıyorsun."), true);
-                return;
+        switch (id) {
+            case 8 -> {
+                stopAttack(p, titans, false);
+                titans.forEach(t -> t.setMode(PureTitan.STAY));
+                tell(p, "§fOlduğunuz yerde durun!");
             }
-            if (target instanceof PureTitan) {
-                p.displayClientMessage(Component.literal("§cTitanlar birbirine saldırmaz."), true);
-                return;
+            case 9 -> {
+                stopAttack(p, titans, false);
+                titans.forEach(t -> t.setMode(PureTitan.FOLLOW));
+                tell(p, "§fPeşimden gelin!");
             }
-            titans.forEach(t -> t.orderAttack(target));
-            p.displayClientMessage(Component.literal("§6Titanlar: §fsaldırın! §7(" + target.getDisplayName().getString() + ")"), true);
-        } else if (id == 10) {
-            titans.forEach(t -> t.setTarget(null));
-            p.displayClientMessage(Component.literal("§6Titanlar: §fdurun!"), true);
+            case 10 -> attackOrder(p, titans);
+            case 11 -> {
+                stopAttack(p, titans, false);
+                titans.forEach(t -> t.setMode(PureTitan.FREE));
+                tell(p, "§fÖzgürsünüz, istediğinizi avlayın!");
+            }
+            default -> {
+            }
         }
+    }
+
+    private static void attackOrder(ServerPlayer p, List<PureTitan> titans) {
+        UUID current = ATTACKS.get(p.getUUID());
+        LivingEntity look = lookTarget(p, 96.0);
+        if (look != null && (look == p || (look instanceof PureTitan t && p.getUUID().equals(t.getOwner())))) look = null;
+
+        if (current == null) {
+            if (look == null) {
+                p.displayClientMessage(Component.literal("§c✖ Saldırılacak bir hedefe bakmıyorsun."), true);
+                return;
+            }
+            startAttack(p, titans, look);
+            return;
+        }
+        if (look != null && !look.getUUID().equals(current)) {
+            titans.forEach(PureTitan::releaseHeld);
+            startAttack(p, titans, look);
+            return;
+        }
+        stopAttack(p, titans, true);
+        tell(p, "§fSaldırıyı bırakın!");
+    }
+
+    private static void startAttack(ServerPlayer p, List<PureTitan> titans, LivingEntity target) {
+        ATTACKS.put(p.getUUID(), target.getUUID());
+        titans.forEach(t -> {
+            if (t.getMode() == PureTitan.STAY) t.setMode(PureTitan.FOLLOW);
+            t.orderAttack(target);
+        });
+        tell(p, "§fSaldırın! §8(§c" + target.getDisplayName().getString() + "§8)");
+    }
+
+    /** Saldırıyı bırakır. release ise ellerindekini yavaşça yere koyarlar. */
+    private static void stopAttack(ServerPlayer p, List<PureTitan> titans, boolean release) {
+        ATTACKS.remove(p.getUUID());
+        for (PureTitan t : titans) {
+            t.setTarget(null);
+            if (release) t.releaseHeld();
+        }
+    }
+
+    /** Saldırı emri sürerken hedef ölene kadar uyarı ekranda kalır. */
+    private static void tickAttacks(MinecraftServer server) {
+        ATTACKS.entrySet().removeIf(e -> {
+            ServerPlayer owner = server.getPlayerList().getPlayer(e.getKey());
+            if (owner == null) return true;
+            Entity target = owner.serverLevel().getEntity(e.getValue());
+            if (target == null || !target.isAlive()) {
+                owner.displayClientMessage(header().copy().append(Component.literal("§a✔ Hedef öldürüldü.")), true);
+                return true;
+            }
+            List<PureTitan> titans = owned(owner);
+            if (titans.isEmpty()) return true;
+            for (PureTitan t : titans) {
+                if (t.getTarget() == null && target instanceof LivingEntity l) t.orderAttack(l);
+            }
+            tell(owner, "§fSaldırın! §8(§c" + target.getDisplayName().getString() + "§8)");
+            return false;
+        });
     }
 
     @Nullable
@@ -484,9 +555,9 @@ public class Titans {
 
     // ---------- /titan komutları ----------
 
-    @SubscribeEvent
-    public static void commands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("titan").requires(s -> s.hasPermission(2))
+    /** /kb titan ... */
+    public static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> titan() {
+        return Commands.literal("titan").requires(s -> s.hasPermission(2))
                 .then(Commands.literal("ekle")
                         .then(Commands.literal("köylü")
                                 .then(Commands.argument("titan", StringArgumentType.word()).suggests(Titans::suggestPowers)
@@ -506,7 +577,7 @@ public class Titans {
                 .then(Commands.literal("kontrol").executes(ctx -> list(ctx)))
                 .then(Commands.literal("insan")
                         .then(Commands.argument("isim", StringArgumentType.string()).suggests(PlayerArg::suggest)
-                                .executes(ctx -> release(ctx)))));
+                                .executes(ctx -> release(ctx))));
     }
 
     private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestPowers(
@@ -526,7 +597,7 @@ public class Titans {
         TitanPowers.Holder h = powers.map.get(power);
         if (h == null) return true;
         ctx.getSource().sendFailure(Component.literal(power.label + " zaten " + holderName(ctx.getSource().getServer(), h)
-                + " üzerinde. Önce /titan çıkar ile kaldır."));
+                + " üzerinde. Önce /kb titan çıkar ile kaldır."));
         return false;
     }
 

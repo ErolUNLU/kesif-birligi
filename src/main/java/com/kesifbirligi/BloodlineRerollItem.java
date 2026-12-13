@@ -68,7 +68,7 @@ public class BloodlineRerollItem extends Item {
         ItemStack stack = user.getItemInHand(hand);
         if (!(user instanceof ServerPlayer p)) return InteractionResultHolder.success(stack);
         if (ROLLS.containsKey(p.getUUID())) {
-            p.sendSystemMessage(Component.literal("§cZaten çekiliş yapılıyor!"));
+            p.sendSystemMessage(Component.literal("§c✖ Kanın zaten yenileniyor, biraz bekle."));
             return InteractionResultHolder.fail(stack);
         }
         int roll = p.getRandom().nextInt(100);
@@ -96,7 +96,7 @@ public class BloodlineRerollItem extends Item {
         p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("§l" + state.result.label)));
         IdentityData.Identity old = IdentityData.get(p.server).of(p.getUUID());
         if (old.blood() == state.result) {
-            p.sendSystemMessage(Component.literal("§7Kanın aynı kaldı: " + state.result.label));
+            p.sendSystemMessage(Component.literal("§7✦ Kanın değişmedi. Soyun hâlâ " + state.result.label + "§7."));
         } else {
             IdentityEvents.changeBlood(p, state.result);
         }
@@ -128,7 +128,7 @@ public class BloodlineRerollItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
-        tip.add(Component.literal("§7Kullanınca kanın rastgele yenilenir."));
+        tip.add(Component.literal("§7Sağ tık: Kanın rastgele yeniden belirlenir."));
         tip.add(Component.literal("§8Kraliyet %20 · Ackerman %20 · Eldian %60"));
     }
 }

@@ -160,5 +160,24 @@
       }
     ],
     "subtitle": "subtitles.kesif_birligi.titan.stomp"
+  },
+  "titan.punch": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:titan/punch",
+        "volume": 3.0,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.titan.punch"
+  },
+  "blade.unsheathe": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:titan/unsheathe",
+        "volume": 1.0
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.blade.unsheathe"
   }
 }

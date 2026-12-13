@@ -21,9 +21,6 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.AxeItem;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
@@ -56,7 +53,9 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<Boolean> EYE_HURT = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Optional<UUID>> HUMAN = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.OPTIONAL_UUID);
 
-    public static final int FOLLOW = 0, STAY = 1;
+    /** Sahibi olan titanların modları. */
+    public static final int FOLLOW = 0, STAY = 1, FREE = 2;
+    private static final int TITAN_HITS_TO_KILL = 5;
     private static final int EAT_TICKS = 70, EYE_HURT_TICKS = 240;
     private static final Map<String, RawAnimation> LOOPS = new HashMap<>();
 
@@ -66,7 +65,9 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
 
     @Nullable private UUID owner;
     private int mode = FOLLOW;
-    private int heldTicks, eyeTicks, grabCooldown, hintCooldown;
+    private int heldTicks, eyeTicks, grabCooldown, hintCooldown, punchCooldown;
+    /** Başka titanlardan yediği yumruk sayısı. */
+    private int titanHits;
     /** Yolcuyu bilerek indirirken true olur, yoksa yakalananlar ve içerideki insan inemez. */
     boolean allowDismount;
 
@@ -258,35 +259,67 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         part.setPos(getX() + fx * forward, getY() + up - half, getZ() + fz * forward);
     }
 
-    /** Parçalardan gelen hasar. Ense kılıç/baltayla kesilirse titan ölür. */
+    /** Parçalardan gelen hasar (DAoT mantığı): ense arkadan ya da yandan kesilir, sadece bıçaklı kabza keser. */
     public boolean hurtPart(TitanPart part, DamageSource source, float amount) {
         if (level().isClientSide() || isDeadOrDying()) return false;
-        Entity direct = source.getDirectEntity();
+        boolean explosion = source.is(DamageTypeTags.IS_EXPLOSION);
+        Entity attacker = source.getEntity();
+        if (attacker != null && hasPassenger(attacker)) return false;
+
         if (part.nape) {
-            if (direct instanceof LivingEntity attacker && isBlade(attacker.getMainHandItem())) {
-                level().playSound(null, part.getX(), part.getY(), part.getZ(), Titans.sound("titan.slash"), SoundSource.HOSTILE, 2.0F, 1.0F);
-                ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
-                        part.getX(), part.getY() + 0.5, part.getZ(), 40, 0.4, 0.4, 0.4, 0.15);
-                return super.hurt(source, 100000.0F);
-            }
-            if (direct instanceof ServerPlayer p) {
-                p.displayClientMessage(Component.literal("§cEnseyi kesmek için kılıç ya da balta kullan!"), true);
+            if (explosion) return cutNape(part, source);
+            if (!(attacker instanceof LivingEntity living) || source.getDirectEntity() != attacker) return false;
+            if (inFront(living)) return false;
+            if (BladeItem.isLoaded(living.getMainHandItem())) return cutNape(part, source);
+            if (attacker instanceof ServerPlayer p) {
+                p.displayClientMessage(Component.literal("§c✖ Enseyi kesmek için bıçaklı bir Manevra Kabzası gerekir."), true);
             }
             return false;
         }
-        if (!isEyeHurt()) {
-            eyeTicks = EYE_HURT_TICKS;
-            entityData.set(EYE_HURT, true);
-            getNavigation().stop();
-            ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
-                    part.getX(), part.getY() + 0.3, part.getZ(), 25, 0.3, 0.3, 0.3, 0.1);
-            if (direct instanceof ServerPlayer p) p.displayClientMessage(Component.literal("§eTitanın gözleri kör oldu!"), true);
+
+        if (owner != null || isEyeHurt()) return false;
+        if (!explosion) {
+            if (!(attacker instanceof LivingEntity living) || source.getDirectEntity() != attacker) return false;
+            if (!BladeItem.isLoaded(living.getMainHandItem())) {
+                if (attacker instanceof ServerPlayer p) {
+                    p.displayClientMessage(Component.literal("§c✖ Gözlere vurmak için bıçaklı bir Manevra Kabzası gerekir."), true);
+                }
+                return false;
+            }
         }
+        eyeTicks = EYE_HURT_TICKS;
+        entityData.set(EYE_HURT, true);
+        getNavigation().stop();
+        blood(part.getX(), part.getY() + 0.3, part.getZ(), 30);
+        level().playSound(null, part.getX(), part.getY(), part.getZ(), Titans.sound("titan.slash"), SoundSource.HOSTILE, 3.0F, 1.1F);
+        if (attacker instanceof ServerPlayer p) p.displayClientMessage(Component.literal("§e👁 Titanın gözleri kör oldu!"), true);
         return true;
     }
 
-    private static boolean isBlade(ItemStack stack) {
-        return stack.getItem() instanceof SwordItem || stack.getItem() instanceof AxeItem;
+    /** Saldıran titanın önündeyse ense kesilemez. */
+    private boolean inFront(LivingEntity attacker) {
+        double yaw = Math.toRadians(yBodyRot);
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        double dx = attacker.getX() - getX(), dz = attacker.getZ() - getZ();
+        double len = Math.sqrt(dx * dx + dz * dz);
+        return len > 0.01 && (fx * dx + fz * dz) / len > 0.5;
+    }
+
+    private boolean cutNape(TitanPart part, DamageSource source) {
+        level().playSound(null, part.getX(), part.getY(), part.getZ(), Titans.sound("titan.slash"), SoundSource.HOSTILE, 4.0F,
+                0.9F + random.nextFloat() * 0.1F);
+        blood(part.getX(), part.getY() + 0.5, part.getZ(), 50);
+        return lethal(source);
+    }
+
+    private void blood(double x, double y, double z, int count) {
+        ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
+                x, y, z, count, 0.4, 0.4, 0.4, 0.15);
+    }
+
+    /** Titanı kesin olarak öldürür. */
+    boolean lethal(DamageSource source) {
+        return super.hurt(source, 100000.0F);
     }
 
     @Override
@@ -294,7 +327,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
         if (!level().isClientSide() && source.getDirectEntity() instanceof ServerPlayer p && hintCooldown <= 0) {
             hintCooldown = 40;
-            p.displayClientMessage(Component.literal("§7Titanı öldürmek için §censesini §7kesmelisin."), true);
+            p.displayClientMessage(Component.literal("§7Bir titanı öldürmenin tek yolu §censesini§7 kesmek."), true);
         }
         return false;
     }
@@ -308,7 +341,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     }
 
     private boolean canHunt(LivingEntity e) {
-        if (owner != null || e instanceof PureTitan) return false;
+        if ((owner != null && mode != FREE) || e instanceof PureTitan) return false;
         if (!(e instanceof Player || e instanceof Villager)) return false;
         if (e instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
         return validPrey(e);
@@ -329,6 +362,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     protected void customServerAiStep() {
         super.customServerAiStep();
         if (hintCooldown > 0) hintCooldown--;
+        if (punchCooldown > 0) punchCooldown--;
         if (grabCooldown > 0) grabCooldown--;
 
         if (eyeTicks > 0) {
@@ -342,6 +376,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             Entity held = level().getEntity(getHeld());
             if (held == null || !held.isAlive() || held.getVehicle() != this) {
                 setHeld(-1);
+            } else if (owner != null && mode == STAY) {
+                // Dur emri: elinde tutar, yemez
             } else if (--heldTicks <= 0) {
                 eat(held);
             }
@@ -358,7 +394,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
 
         if (target != null) {
             chase(target);
-        } else if (owner != null) {
+        } else if (owner != null && mode != FREE) {
             followOwner();
         } else if (getNavigation().isDone() && random.nextInt(160) == 0) {
             Vec3 pos = DefaultRandomPos.getPos(this, 16, 6);
@@ -374,6 +410,16 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     private void chase(LivingEntity target) {
         TitanKind k = kind();
         getLookControl().setLookAt(target, 30.0F, 30.0F);
+        if (target instanceof PureTitan other) {
+            double reach = (getBbWidth() + other.getBbWidth()) * 0.5 + k.height * 0.3 + 1.0;
+            if (distanceToSqr(other) <= reach * reach) {
+                getNavigation().stop();
+                if (punchCooldown <= 0) punch(other);
+            } else if (tickCount % 10 == 0 || getNavigation().isDone()) {
+                if (!getNavigation().moveTo(other, 1.0)) getMoveControl().setWantedPosition(other.getX(), other.getY(), other.getZ(), 1.0);
+            }
+            return;
+        }
         double reach = getBbWidth() * 0.5 + k.height * 0.3 + 1.0;
         double dx = target.getX() - getX(), dz = target.getZ() - getZ();
         double dy = target.getY() - getY();
@@ -431,10 +477,47 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         if (held instanceof LivingEntity l) l.hurt(damageSources().mobAttack(this), 10000.0F);
     }
 
+    /** Başka bir titana yumruk: 5 yumrukta ensesi parçalanır. */
+    private void punch(PureTitan other) {
+        punchCooldown = 20;
+        swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        level().playSound(null, other.getX(), other.getY() + other.getBbHeight() * 0.6, other.getZ(), Titans.sound("titan.punch"),
+                SoundSource.HOSTILE, 4.0F, 0.8F + random.nextFloat() * 0.2F);
+        other.blood(other.getX(), other.getY() + other.getBbHeight() * 0.7, other.getZ(), 40);
+        if (++other.titanHits >= TITAN_HITS_TO_KILL) {
+            other.lethal(damageSources().mobAttack(this));
+            setTarget(null);
+        }
+    }
+
     /** Sahibinin emri: hedefe saldır. */
     public void orderAttack(LivingEntity target) {
         setTarget(target);
     }
+
+    /** Elindekini hasar vermeden yere bırakır. */
+    public void releaseHeld() {
+        int id = getHeld();
+        if (id < 0) return;
+        Entity held = level().getEntity(id);
+        setHeld(-1);
+        heldTicks = 0;
+        grabCooldown = 60;
+        if (held == null) return;
+        allowDismount = true;
+        held.stopRiding();
+        allowDismount = false;
+        double yaw = Math.toRadians(yBodyRot);
+        double forward = getBbWidth() * 0.5 + 1.5;
+        double x = getX() - Math.sin(yaw) * forward, z = getZ() + Math.cos(yaw) * forward;
+        held.fallDistance = 0.0F;
+        held.setDeltaMovement(Vec3.ZERO);
+        held.teleportTo(x, getY(), z);
+        if (held instanceof ServerPlayer sp) {
+            sp.displayClientMessage(Component.literal("§a✔ Titan seni yavaşça yere bıraktı."), true);
+        }
+    }
+
 
     // ---------- Yolcular ----------
 
@@ -461,6 +544,12 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             double y = getY() + k.eyeY / 16.0 - 0.6 - passenger.getBbHeight() * 0.5;
             move.accept(passenger, getX() + fx * forward, y, getZ() + fz * forward);
         }
+    }
+
+    /** Yakalanan kişi titanın elinde ayakta durur. */
+    @Override
+    public boolean shouldRiderSit() {
+        return false;
     }
 
     @Override

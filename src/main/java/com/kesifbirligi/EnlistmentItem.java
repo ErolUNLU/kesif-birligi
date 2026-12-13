@@ -46,7 +46,7 @@ public class EnlistmentItem extends Item {
         Pending pending = PENDING.get(player.getUUID());
         if (pending == null || pending.item() != this || now - pending.time() > 10_000L) {
             PENDING.put(player.getUUID(), new Pending(this, now));
-            player.sendSystemMessage(Component.literal("§e" + job.regiment.label + " birliğine katılmak için tekrar sağ tıkla."));
+            player.sendSystemMessage(Component.literal("§e✦ " + job.regiment.label + "§e birliğine katılmak için 10 saniye içinde tekrar sağ tıkla."));
             player.getCooldowns().addCooldown(this, 10);
             return InteractionResultHolder.success(stack);
         }

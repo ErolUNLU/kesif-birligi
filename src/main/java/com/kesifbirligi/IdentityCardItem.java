@@ -63,7 +63,7 @@ public class IdentityCardItem extends Item {
         if (user instanceof ServerPlayer holder && target instanceof ServerPlayer viewer) {
             UUID owner = owner(stack);
             show(viewer, owner != null ? owner : holder.getUUID());
-            holder.sendSystemMessage(Component.literal("§7Kimliğini ").append(viewer.getDisplayName())
+            holder.sendSystemMessage(Component.literal("§7🪪 Kimliğini ").append(viewer.getDisplayName())
                     .append(Component.literal(" §7adlı kişiye gösterdin.")));
             viewer.sendSystemMessage(holder.getDisplayName().copy()
                     .append(Component.literal(" §7sana kimliğini gösterdi.")));
@@ -76,6 +76,6 @@ public class IdentityCardItem extends Item {
         UUID owner = owner(stack);
         IdentityData.Identity id = owner == null ? IdentityData.Identity.NONE : Net.own(owner);
         tip.add(Component.literal("§7Sahibi: ").append(id.registered() ? NameStyle.of(id) : Component.literal("§8Bilinmiyor")));
-        tip.add(Component.literal("§8Sağ tık: kendi dosyan. Bir oyuncuya sağ tık: kartı ona göster."));
+        tip.add(Component.literal("§8Sağ tık: Kendi dosyanı açar. Bir oyuncuya sağ tık: Kartı ona gösterir."));
     }
 }

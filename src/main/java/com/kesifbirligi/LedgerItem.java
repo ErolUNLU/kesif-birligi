@@ -27,7 +27,7 @@ public class LedgerItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player user, InteractionHand hand) {
         ItemStack stack = user.getItemInHand(hand);
         if (user instanceof ServerPlayer player) {
-            player.sendSystemMessage(Component.literal("§6§l=== " + regiment.label + " Kayıtları ==="));
+            player.sendSystemMessage(Component.literal("§6§l📜 " + regiment.label + " §6§lKayıtları"));
             int count = 0;
             IdentityData ids = IdentityData.get(player.server);
             for (var entry : JobData.get(player.server).map().entrySet()) {
@@ -40,7 +40,7 @@ public class LedgerItem extends Item {
                     count++;
                 }
             }
-            player.sendSystemMessage(Component.literal(count == 0 ? "§7Henüz kayıtlı asker yok." : "§7Toplam: " + count));
+            player.sendSystemMessage(Component.literal(count == 0 ? "§7Henüz kayıtlı asker yok." : "§7Toplam §f" + count + "§7 asker."));
             level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 1.0F);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());

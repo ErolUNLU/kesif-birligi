@@ -13,8 +13,8 @@ import java.util.UUID;
 public class TitanPowers extends SavedData {
     public enum Power {
         KURUCU("kurucu", "Kurucu Titan"),
-        SALDIRAN("saldiran", "Saldıran Titan"),
-        DEVASA("devasa", "Devasa Titan"),
+        SALDIRI("saldiri", "Saldırı Titanı"),
+        MUAZZAM("muazzam", "Muazzam Titan"),
         ZIRHLI("zirhli", "Zırhlı Titan"),
         DISI("disi", "Dişi Titan"),
         CANAVAR("canavar", "Canavar Titan"),

@@ -19,10 +19,12 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientSetup {
     public static final KeyMapping WHEEL = new KeyMapping("Emir Çarkı", GLFW.GLFW_KEY_B, "key.categories.kesif_birligi");
+    public static final KeyMapping RELOAD = new KeyMapping("Bıçak Tak / Çıkar", GLFW.GLFW_KEY_R, "key.categories.kesif_birligi");
 
     @SubscribeEvent
     public static void keys(RegisterKeyMappingsEvent event) {
         event.register(WHEEL);
+        event.register(RELOAD);
     }
 
     @SubscribeEvent

@@ -49,6 +49,9 @@ public class Net {
 
     public record OpenCard(UUID owner) {}
 
+    /** R tuşu: bıçak tak / çıkar. */
+    public record Reload() {}
+
     /** Kelepçeli oyuncular (istemci tarafı). */
     public static final java.util.Set<UUID> CUFFED = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
@@ -56,6 +59,10 @@ public class Net {
     public static final java.util.Set<UUID> HOODED = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
     public static void register() {
+        CHANNEL.registerMessage(13, Reload.class, (m, buf) -> {}, buf -> new Reload(), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> BladeItem.handleReload(ctx.get().getSender()));
+            ctx.get().setPacketHandled(true);
+        });
         CHANNEL.registerMessage(3, OpenSurname.class, (m, buf) -> {}, buf -> new OpenSurname(), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientIdentity.openSurname()));
             ctx.get().setPacketHandled(true);

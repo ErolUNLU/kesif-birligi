@@ -54,6 +54,10 @@ public class KesifBirligi {
             () -> new SyringeItem(new Item.Properties().stacksTo(16), false));
     public static final RegistryObject<Item> SYRINGE = ITEMS.register("syringe",
             () -> new SyringeItem(new Item.Properties().stacksTo(1), true));
+    public static final RegistryObject<Item> ODM_GRIP = ITEMS.register("odm_grip",
+            () -> new BladeItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> ULTRAHARD_BLADE = ITEMS.register("ultrahard_blade",
+            () -> new UltrahardBladeItem(new Item.Properties().stacksTo(4)));
     public static final RegistryObject<Item> PURE_TITAN_EGG = ITEMS.register("pure_titan_spawn_egg",
             () -> new ForgeSpawnEggItem(PURE_TITAN, 0xD9A27E, 0x6B3A2A, new Item.Properties()));
 
@@ -79,7 +83,7 @@ public class KesifBirligi {
         for (String name : new String[]{"commander.sasageyo", "commander.susume", "commander.erwin_speech",
                 "commander.erwin_speech_ost", "commander.kenny_scream", "commander.royal_scream",
                 "horse.whistle.1", "horse.whistle.2", "horse.whistle.3",
-                "titan.shift", "titan.bite", "titan.steam", "titan.slash", "titan.stomp"}) {
+                "titan.shift", "titan.bite", "titan.steam", "titan.slash", "titan.stomp", "titan.punch", "blade.unsheathe"}) {
             sound(name);
         }
 

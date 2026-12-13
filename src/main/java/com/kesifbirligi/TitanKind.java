@@ -24,8 +24,6 @@ public enum TitanKind {
             "idle", "walk", "run", "eat", "death", 74.8F, 4.5F, 85.8F, 15.5F),
     FATAHH("Şişko Titan", "fatahh", "fatahh", new String[]{"fatahh", "fatahh_blackhair"}, 2.2F, 9.0F,
             "idle", "walk", "walk", "eat", null, 118.2F, 9.2F, 125.2F, 24.8F),
-    OGRE("Dev Titan", "ogre", "ogre", new String[]{"ogre"}, 1.7F, 10.0F,
-            "idle", "walk", "run", "eat", null, 141.9F, 12.5F, 155.9F, 7.5F),
     ABNORMAL("Anormal Titan", "abnormal", "abnormal", new String[]{"abnormal"}, 1.5F, 11.0F,
             "idle", "walk", "run", "eat", "death", 169.3F, 9.5F, 180.3F, 9.5F),
     TROPICAL("Tropikal Titan", "tropical", "tropical", new String[]{"tropical"}, 2.0F, 12.0F,

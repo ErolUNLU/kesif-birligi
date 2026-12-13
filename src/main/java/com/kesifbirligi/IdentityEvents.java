@@ -1,5 +1,7 @@
 package com.kesifbirligi;
 
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -79,8 +81,8 @@ public class IdentityEvents {
                 Component.translatable("chat.type.text", NameStyle.of(i), event.getMessage()), false);
     }
 
-    @SubscribeEvent
-    public static void commands(RegisterCommandsEvent event) {
+    /** /kb kan <oyuncu> düzenle|cd */
+    public static LiteralArgumentBuilder<CommandSourceStack> kan() {
         var edit = Commands.literal("düzenle");
         for (Bloodline blood : Bloodline.values()) {
             String word = blood == Bloodline.ROYAL ? "Kraliyet" : blood == Bloodline.ACKERMAN ? "Ackerman" : "Eldian";
@@ -90,21 +92,28 @@ public class IdentityEvents {
                 .suggests(PlayerArg::suggest)
                 .then(edit)
                 .then(Commands.literal("cd").executes(IdentityEvents::resetCooldowns));
-        event.getDispatcher().register(Commands.literal("kan").requires(s -> s.hasPermission(2)).then(target));
-        event.getDispatcher().register(SettingsCommand.root());
-        event.getDispatcher().register(Commands.literal("kimlik").then(Commands.literal("kart").requires(s -> s.hasPermission(2)).then(Commands.argument("oyuncu", StringArgumentType.string()).suggests(PlayerArg::suggest).executes(IdentityEvents::giveCard))).executes(ctx -> {
-            ServerPlayer p = ctx.getSource().getPlayerOrException();
-            IdentityData.Identity i = IdentityData.get(p.server).of(p.getUUID());
-            if (i.registered() && !i.surname().isEmpty()) open(p, true);
-            else prompt(p);
-            return 1;
-        }));
+        return Commands.literal("kan").requires(s -> s.hasPermission(2)).then(target);
+    }
+
+    /** /kb kimlik [kart <oyuncu>] */
+    public static LiteralArgumentBuilder<CommandSourceStack> kimlik() {
+        return Commands.literal("kimlik")
+                .then(Commands.literal("kart").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("oyuncu", StringArgumentType.string()).suggests(PlayerArg::suggest)
+                                .executes(IdentityEvents::giveCard)))
+                .executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    IdentityData.Identity i = IdentityData.get(p.server).of(p.getUUID());
+                    if (i.registered() && !i.surname().isEmpty()) open(p, true);
+                    else prompt(p);
+                    return 1;
+                });
     }
 
     private static int giveCard(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer p = PlayerArg.resolve(ctx, "oyuncu");
         IdentityCardItem.give(p);
-        ctx.getSource().sendSuccess(() -> Component.literal("§aKimlik kartı verildi: ").append(p.getDisplayName()), true);
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ Kimlik kartı verildi: ").append(p.getDisplayName()), true);
         return 1;
     }
 
@@ -120,7 +129,7 @@ public class IdentityEvents {
     private static int setBlood(CommandContext<CommandSourceStack> ctx, Bloodline blood) throws CommandSyntaxException {
         ServerPlayer p = PlayerArg.resolve(ctx, "oyuncu");
         changeBlood(p, blood);
-        ctx.getSource().sendSuccess(() -> p.getDisplayName().copy().append(Component.literal(" -> " + blood.label)), true);
+        ctx.getSource().sendSuccess(() -> p.getDisplayName().copy().append(Component.literal("§7 kanı artık: " + blood.label)), true);
         return 1;
     }
 

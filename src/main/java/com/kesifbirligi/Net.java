@@ -52,6 +52,34 @@ public class Net {
     /** R tuşu: bıçak tak / çıkar. */
     public record Reload() {}
 
+    /** ODM: istemcinin kanca durumu (sunucu diğer oyunculara iletir). */
+    public record HookUpdate(boolean leftActive, boolean leftExtending, boolean leftRetracting, double lx, double ly, double lz,
+                             double lsx, double lsy, double lsz, boolean rightActive, boolean rightExtending, boolean rightRetracting,
+                             double rx, double ry, double rz, double rsx, double rsy, double rsz, boolean boosting,
+                             int leftEntity, int rightEntity) {
+        void write(net.minecraft.network.FriendlyByteBuf b) {
+            b.writeBoolean(leftActive); b.writeBoolean(leftExtending); b.writeBoolean(leftRetracting);
+            b.writeDouble(lx); b.writeDouble(ly); b.writeDouble(lz); b.writeDouble(lsx); b.writeDouble(lsy); b.writeDouble(lsz);
+            b.writeBoolean(rightActive); b.writeBoolean(rightExtending); b.writeBoolean(rightRetracting);
+            b.writeDouble(rx); b.writeDouble(ry); b.writeDouble(rz); b.writeDouble(rsx); b.writeDouble(rsy); b.writeDouble(rsz);
+            b.writeBoolean(boosting); b.writeInt(leftEntity); b.writeInt(rightEntity);
+        }
+
+        static HookUpdate read(net.minecraft.network.FriendlyByteBuf b) {
+            return new HookUpdate(b.readBoolean(), b.readBoolean(), b.readBoolean(),
+                    b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(),
+                    b.readBoolean(), b.readBoolean(), b.readBoolean(),
+                    b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(),
+                    b.readBoolean(), b.readInt(), b.readInt());
+        }
+    }
+
+    /** ODM: bir oyuncunun kanca durumu (diğer oyuncuların ekranında tel çizmek için). */
+    public record HookSync(int playerId, HookUpdate data) {}
+
+    /** ODM: istemcide harcanan gaz. */
+    public record GasSync(int gas) {}
+
     /** Kelepçeli oyuncular (istemci tarafı). */
     public static final java.util.Set<UUID> CUFFED = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
@@ -59,6 +87,21 @@ public class Net {
     public static final java.util.Set<UUID> HOODED = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
     public static void register() {
+        CHANNEL.registerMessage(14, HookUpdate.class, HookUpdate::write, HookUpdate::read, (m, ctx) -> {
+            ctx.get().enqueueWork(() -> Odm.onHookUpdate(ctx.get().getSender(), m));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(15, HookSync.class, (m, buf) -> {
+            buf.writeInt(m.playerId());
+            m.data().write(buf);
+        }, buf -> new HookSync(buf.readInt(), HookUpdate.read(buf)), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> OdmClient.remoteSync(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(16, GasSync.class, (m, buf) -> buf.writeInt(m.gas()), buf -> new GasSync(buf.readInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> Odm.onGasSync(ctx.get().getSender(), m.gas()));
+            ctx.get().setPacketHandled(true);
+        });
         CHANNEL.registerMessage(13, Reload.class, (m, buf) -> {}, buf -> new Reload(), (m, ctx) -> {
             ctx.get().enqueueWork(() -> BladeItem.handleReload(ctx.get().getSender()));
             ctx.get().setPacketHandled(true);

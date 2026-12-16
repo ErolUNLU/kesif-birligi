@@ -58,6 +58,19 @@ public class KesifBirligi {
             () -> new BladeItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> ULTRAHARD_BLADE = ITEMS.register("ultrahard_blade",
             () -> new UltrahardBladeItem(new Item.Properties().stacksTo(4)));
+    public static final RegistryObject<Item> ODM_HARNESS = ITEMS.register("odm_harness",
+            () -> new OdmHarnessItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> ODM_GEAR = ITEMS.register("odm_gear",
+            () -> new OdmGearItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> GAS_CANISTER = ITEMS.register("gas_canister",
+            () -> new GasCanisterItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> ICE_BURST = ITEMS.register("ice_burst_cluster",
+            () -> new Item(new Item.Properties().stacksTo(64)) {
+                @Override
+                public net.minecraft.network.chat.Component getName(ItemStack stack) {
+                    return net.minecraft.network.chat.Component.literal("Buz Patlaması Kristali");
+                }
+            });
     public static final RegistryObject<Item> PURE_TITAN_EGG = ITEMS.register("pure_titan_spawn_egg",
             () -> new ForgeSpawnEggItem(PURE_TITAN, 0xD9A27E, 0x6B3A2A, new Item.Properties()));
 
@@ -83,7 +96,9 @@ public class KesifBirligi {
         for (String name : new String[]{"commander.sasageyo", "commander.susume", "commander.erwin_speech",
                 "commander.erwin_speech_ost", "commander.kenny_scream", "commander.royal_scream",
                 "horse.whistle.1", "horse.whistle.2", "horse.whistle.3",
-                "titan.shift", "titan.bite", "titan.steam", "titan.slash", "titan.stomp", "titan.punch", "blade.unsheathe", "command.stop", "command.continue", "titan.sad"}) {
+                "titan.shift", "titan.bite", "titan.steam", "titan.slash", "titan.stomp", "titan.punch", "blade.unsheathe", "command.stop", "command.continue", "titan.sad",
+                "odm.trigger", "odm.hook_shoot_1", "odm.hook_shoot_2", "odm.hook_impact", "odm.retract",
+                "odm.gas_boost", "odm.flight", "odm.reeling"}) {
             sound(name);
         }
 

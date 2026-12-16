@@ -220,5 +220,71 @@
       }
     ],
     "subtitle": "subtitles.kesif_birligi.titan.sad"
+  },
+  "odm.trigger": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:odm/trigger"
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.odm.trigger"
+  },
+  "odm.hook_shoot_1": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:odm/hook_shoot_1"
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.odm.hook_shoot_1"
+  },
+  "odm.hook_shoot_2": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:odm/hook_shoot_2"
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.odm.hook_shoot_2"
+  },
+  "odm.hook_impact": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:odm/hook_impact"
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.odm.hook_impact"
+  },
+  "odm.retract": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:odm/retract"
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.odm.retract"
+  },
+  "odm.gas_boost": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:odm/gas_boost",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.odm.gas_boost"
+  },
+  "odm.flight": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:odm/odm_flight",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.odm.flight"
+  },
+  "odm.reeling": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:odm/odm_reeling"
+      }
+    ],
+    "subtitle": "subtitles.kesif_birligi.odm.reeling"
   }
 }

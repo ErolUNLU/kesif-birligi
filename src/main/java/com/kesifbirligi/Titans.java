@@ -348,6 +348,52 @@ public class Titans {
         if (die) p.kill();
     }
 
+    /**
+     * Saf titan, titan gücü taşıyan birini yedi. İçinde insan varsa insan haline döner ve gücü alır (Ymir, Falco gibi).
+     * İçinde insan yoksa titan gücü taşıyan bir köylüye dönüşür.
+     */
+    public static void inherit(PureTitan titan, LivingEntity eaten) {
+        MinecraftServer server = titan.getServer();
+        if (server == null || !(titan.level() instanceof ServerLevel level)) return;
+        TitanPowers powers = TitanPowers.get(server);
+        List<TitanPowers.Power> taken = new ArrayList<>();
+        for (Map.Entry<TitanPowers.Power, TitanPowers.Holder> e : powers.map.entrySet()) {
+            if (e.getValue().id().equals(eaten.getUUID())) taken.add(e.getKey());
+        }
+        if (taken.isEmpty()) return;
+        String names = String.join(", ", taken.stream().map(p -> p.label).toList());
+
+        level.sendParticles(ParticleTypes.CLOUD, titan.getX(), titan.getY() + titan.getBbHeight() * 0.5, titan.getZ(),
+                120, titan.getBbWidth(), titan.getBbHeight() * 0.4, titan.getBbWidth(), 0.05);
+        level.playSound(null, titan.getX(), titan.getY(), titan.getZ(), sound("titan.steam"), SoundSource.HOSTILE, 4.0F, 0.8F);
+
+        UUID humanId = titan.getHuman();
+        ServerPlayer human = humanId != null ? server.getPlayerList().getPlayer(humanId) : null;
+        if (human != null && inTitanForm(human)) {
+            for (TitanPowers.Power p : taken) powers.set(p, new TitanPowers.Holder(human.getUUID(), false));
+            leaveForm(human, false);
+            titan.setHuman(null);
+            titan.discard();
+            human.teleportTo(titan.getX(), titan.getY(), titan.getZ());
+            server.getPlayerList().broadcastSystemMessage(Component.literal("§6§l⚡ " + rpName(server, human.getUUID())
+                    + " §6bir titan kullanıcısını yiyerek insan haline döndü! §e(" + names + ")"), false);
+            return;
+        }
+
+        Villager villager = EntityType.VILLAGER.create(level);
+        titan.discard();
+        if (villager == null) {
+            for (TitanPowers.Power p : taken) powers.set(p, null);
+            return;
+        }
+        villager.moveTo(titan.getX(), titan.getY(), titan.getZ(), titan.getYRot(), 0.0F);
+        villager.setPersistenceRequired();
+        level.addFreshEntity(villager);
+        for (TitanPowers.Power p : taken) powers.set(p, new TitanPowers.Holder(villager.getUUID(), true));
+        server.getPlayerList().broadcastSystemMessage(Component.literal(
+                "§6§l⚡ Bir saf titan, titan gücü taşıyan birini yiyerek insana dönüştü! §e(" + names + ")"), false);
+    }
+
     /** Titan ölünce içindeki insan da ölür. */
     public static void titanDied(PureTitan titan) {
         UUID human = titan.getHuman();

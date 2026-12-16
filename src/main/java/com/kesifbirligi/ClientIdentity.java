@@ -32,6 +32,11 @@ public class ClientIdentity {
 
     private static Net.Power power = new Net.Power(-1, false);
 
+    /** Ackerman gücü şu an açık mı (ODM'de hız bonusu için). */
+    public static boolean powerActive() {
+        return power.active();
+    }
+
     public static void power(Net.Power p) {
         power = p;
     }

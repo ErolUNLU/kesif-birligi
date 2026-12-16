@@ -46,5 +46,17 @@
   "subtitles.kesif_birligi.blade.unsheathe": "Bıçak takıldı",
   "subtitles.kesif_birligi.command.stop": "Bekleyin!",
   "subtitles.kesif_birligi.command.continue": "Hareket edin!",
-  "subtitles.kesif_birligi.titan.sad": "Hüzünlü titan inliyor"
+  "subtitles.kesif_birligi.titan.sad": "Hüzünlü titan inliyor",
+  "item.kesif_birligi.odm_harness": "ODM Koşum Takımı",
+  "item.kesif_birligi.odm_gear": "ODM Teçhizatı",
+  "item.kesif_birligi.gas_canister": "Gaz Tüpü",
+  "item.kesif_birligi.ice_burst_cluster": "Buz Patlaması Kristali",
+  "subtitles.kesif_birligi.odm.trigger": "ODM tetiği",
+  "subtitles.kesif_birligi.odm.hook_shoot_1": "Kanca atıldı",
+  "subtitles.kesif_birligi.odm.hook_shoot_2": "Kanca atıldı",
+  "subtitles.kesif_birligi.odm.hook_impact": "Kanca takıldı",
+  "subtitles.kesif_birligi.odm.retract": "Tel sarılıyor",
+  "subtitles.kesif_birligi.odm.gas_boost": "Gaz püskürmesi",
+  "subtitles.kesif_birligi.odm.flight": "Rüzgâr",
+  "subtitles.kesif_birligi.odm.reeling": "Makara dönüyor"
 }

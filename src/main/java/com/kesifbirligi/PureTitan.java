@@ -511,8 +511,11 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         setHeld(-1);
         grabCooldown = 60;
         setTarget(null);
+        boolean holder = getServer() != null && TitanPowers.get(getServer()).holds(victim.getUUID());
         victim.invulnerableTime = 0;
         victim.hurt(damageSources().mobAttack(this), 10000.0F);
+        // Titan gücü taşıyan birini yedi: güç bu titana geçer
+        if (holder && !victim.isAlive()) Titans.inherit(this, victim);
     }
 
     /** Elinde tutması gerekmeyen (emirsiz kalmış) yolcuları yavaşça yere bırakır. */

@@ -10,28 +10,28 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-/** /kb kanayar <oyuncu> ... : Kraliyet nerfleri ve Ackerman buff seviyeleri. */
+/** /kb kan ayar <oyuncu> ... : Kraliyet nerfleri ve Ackerman buff seviyeleri. */
 public class SettingsCommand {
     private static final String[] NAMES = {"Zayıflık", "Madenci Yorgunluğu", "Yavaşlık", "Hız", "Güç", "Dayanıklılık", "Kalp Artışı"};
 
-    public static LiteralArgumentBuilder<CommandSourceStack> root() {
+    /** /kb kan ayar <oyuncu> [kraliyet|ackerman] [ayar] [değer] alt komutlarını oyuncu argümanına ekler. */
+    public static com.mojang.brigadier.builder.ArgumentBuilder<CommandSourceStack, ?> fill(
+            com.mojang.brigadier.builder.ArgumentBuilder<CommandSourceStack, ?> target) {
         var royal = Commands.literal("kraliyet").executes(ctx -> show(ctx, 0, 2));
         royal.then(Commands.literal("hepsi").executes(ctx -> show(ctx, 0, 2))
                 .then(Commands.argument("deger", IntegerArgumentType.integer(0, 60)).executes(ctx ->
                         set(ctx, 0, 2, IntegerArgumentType.getInteger(ctx, "deger")))));
-        royal.then(leaf("zayiflik", 0)).then(leaf("madenci", 1)).then(leaf("yavaslik", 2));
+        royal.then(leaf("zayiflik", 0)).then(leaf("zayıflık", 0)).then(leaf("madenci", 1))
+                .then(leaf("yavaslik", 2)).then(leaf("yavaşlık", 2));
 
         var ackerman = Commands.literal("ackerman").executes(ctx -> show(ctx, 3, 6));
         ackerman.then(Commands.literal("hepsi").executes(ctx -> show(ctx, 3, 6))
                 .then(Commands.argument("deger", IntegerArgumentType.integer(0, 10)).executes(ctx ->
                         set(ctx, 3, 6, IntegerArgumentType.getInteger(ctx, "deger")))));
-        ackerman.then(leaf("hiz", 3)).then(leaf("guc", 4)).then(leaf("dayaniklilik", 5)).then(leaf("kalp", 6));
+        ackerman.then(leaf("hiz", 3)).then(leaf("hız", 3)).then(leaf("guc", 4)).then(leaf("güç", 4))
+                .then(leaf("dayaniklilik", 5)).then(leaf("dayanıklılık", 5)).then(leaf("kalp", 6));
 
-        var target = Commands.argument("oyuncu", StringArgumentType.string())
-                .suggests(PlayerArg::suggest)
-                .executes(ctx -> show(ctx, 0, 6))
-                .then(royal).then(ackerman);
-        return Commands.literal("kanayar").requires(s -> s.hasPermission(2)).then(target);
+        return target.executes(ctx -> show(ctx, 0, 6)).then(royal).then(ackerman);
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> leaf(String name, int index) {

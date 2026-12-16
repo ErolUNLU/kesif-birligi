@@ -27,7 +27,8 @@ import java.util.UUID;
 public class Orders {
     public static final String[] NAMES = {"Sasageyo!", "Hücum!", "Erwin'in Konuşması", "Kraliyet Çığlığı",
             "Fişek Rengi", "Savaş İçgüdüsü", "Adrenalin Patlaması", "Kapüşon",
-            "Titan: Dur", "Titan: Takip", "Titan: Saldır", "Titan: Serbest"};
+            "Titan: Dur", "Titan: Takip", "Titan: Saldır", "Titan: Serbest",
+            "Titan: Beni Koru", "Titan: Omzuna Al", "Titan: İsim Ver", "Titan: Seç", "Titan: Nöbet"};
     // Erwin'in konuşması sırasında zamanlı bildirimler (tick cinsinden)
     private static final int[] LINE_TICKS = {0, 80, 160, 240, 320, 380, 440, 560};
     private static final String[] LINES = {
@@ -39,7 +40,7 @@ public class Orders {
             "Askerlerim, haykırın!",
             "Askerlerim, İleri!!",
             "§lİleriiiiiiiiiiiiii!!!"};
-    private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1, 0, 0, 0, 0};
+    private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     private static final int MAX_POWER = 600; // 30 saniyelik güç
 
     private static final Map<String, Long> COOLDOWN = new HashMap<>();
@@ -75,7 +76,7 @@ public class Orders {
         if (blood == Bloodline.ACKERMAN) mask |= 0b1100000;
         if (p.getMainHandItem().getItem() instanceof FlareGunItem) mask |= 0b10000;
         if (p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof CloakItem) mask |= 1 << 7;
-        if (!Titans.owned(p).isEmpty()) mask |= 0b1111 << 8;
+        if (!Titans.owned(p).isEmpty()) mask |= 0b111111111 << 8;
         return mask;
     }
 
@@ -90,7 +91,7 @@ public class Orders {
                 for (int i = 0; i < cd.length; i++) cd[i] = secondsLeft(p, i);
                 Instinct instinct = INSTINCTS.get(p.getUUID());
                 Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
-                        new Net.Wheel(mask, cd, instinct != null && instinct.active, Titans.anyFollowing(p)));
+                        new Net.Wheel(mask, cd, instinct != null && instinct.active, Titans.anyFollowing(p), TitanControl.wheelState(p)));
             }
             return;
         }

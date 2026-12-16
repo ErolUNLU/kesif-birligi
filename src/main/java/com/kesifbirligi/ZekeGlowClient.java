@@ -19,6 +19,14 @@ import java.util.Set;
 public class ZekeGlowClient {
     private static final int GLOW_BIT = 1 << 6;
     private static Set<Integer> ids = new HashSet<>();
+    /** Seçili titan (sadece sahibinin ekranında parlar). */
+    private static int selected = -1;
+
+    public static void selected(int id) {
+        Level level = Minecraft.getInstance().level;
+        if (level != null && selected >= 0 && selected != id && !ids.contains(selected)) setGlow(level.getEntity(selected), false);
+        selected = id;
+    }
 
     public static void receive(int[] list) {
         Set<Integer> next = new HashSet<>();
@@ -34,15 +42,17 @@ public class ZekeGlowClient {
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || ids.isEmpty()) return;
+        if (event.phase != TickEvent.Phase.END || (ids.isEmpty() && selected < 0)) return;
         Level level = Minecraft.getInstance().level;
         if (level == null) return;
         for (int id : ids) setGlow(level.getEntity(id), true);
+        if (selected >= 0) setGlow(level.getEntity(selected), true);
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         ids = new HashSet<>();
+        selected = -1;
     }
 
     private static void setGlow(Entity e, boolean on) {

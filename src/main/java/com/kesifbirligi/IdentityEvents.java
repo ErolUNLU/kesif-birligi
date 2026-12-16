@@ -81,26 +81,35 @@ public class IdentityEvents {
                 Component.translatable("chat.type.text", NameStyle.of(i), event.getMessage()), false);
     }
 
-    /** /kb kan <oyuncu> düzenle|cd */
+    /** /kb kan ver|sıfırla|ayar <oyuncu> ... */
     public static LiteralArgumentBuilder<CommandSourceStack> kan() {
-        var edit = Commands.literal("düzenle");
-        for (Bloodline blood : Bloodline.values()) {
-            String word = blood == Bloodline.ROYAL ? "Kraliyet" : blood == Bloodline.ACKERMAN ? "Ackerman" : "Eldian";
-            edit.then(Commands.literal(word).executes(ctx -> setBlood(ctx, blood)));
-        }
-        var target = Commands.argument("oyuncu", StringArgumentType.string())
-                .suggests(PlayerArg::suggest)
-                .then(edit)
-                .then(Commands.literal("cd").executes(IdentityEvents::resetCooldowns));
-        return Commands.literal("kan").requires(s -> s.hasPermission(2)).then(target);
+        var root = Commands.literal("kan").requires(s -> s.hasPermission(2)).executes(ctx -> KbCommands.help(ctx, "kan"));
+        var ver = Commands.literal("ver");
+        PlayerArg.player(ver, "oyuncu", target -> {
+            for (Bloodline blood : Bloodline.values()) {
+                String word = blood == Bloodline.ROYAL ? "Kraliyet" : blood == Bloodline.ACKERMAN ? "Ackerman" : "Eldian";
+                target.then(Commands.literal(word).executes(ctx -> setBlood(ctx, blood)));
+                target.then(Commands.literal(word.toLowerCase(java.util.Locale.ROOT)).executes(ctx -> setBlood(ctx, blood)));
+            }
+            return target;
+        });
+        root.then(ver);
+        PlayerArg.literal(root, lit -> {
+            PlayerArg.player(lit, "oyuncu", target -> target.executes(IdentityEvents::resetCooldowns));
+            return lit;
+        }, "sıfırla", "sifirla");
+        var ayar = Commands.literal("ayar");
+        PlayerArg.player(ayar, "oyuncu", SettingsCommand::fill);
+        root.then(ayar);
+        return root;
     }
 
     /** /kb kimlik [kart <oyuncu>] */
     public static LiteralArgumentBuilder<CommandSourceStack> kimlik() {
+        var kart = Commands.literal("kart").requires(s -> s.hasPermission(2));
+        PlayerArg.player(kart, "oyuncu", target -> target.executes(IdentityEvents::giveCard));
         return Commands.literal("kimlik")
-                .then(Commands.literal("kart").requires(s -> s.hasPermission(2))
-                        .then(Commands.argument("oyuncu", StringArgumentType.string()).suggests(PlayerArg::suggest)
-                                .executes(IdentityEvents::giveCard)))
+                .then(kart)
                 .executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     IdentityData.Identity i = IdentityData.get(p.server).of(p.getUUID());

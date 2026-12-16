@@ -22,6 +22,7 @@ public class ClientSetup {
     public static final KeyMapping RELOAD = new KeyMapping("Bıçak Tak / Çıkar", GLFW.GLFW_KEY_R, "key.categories.kesif_birligi");
     public static final KeyMapping LEFT_HOOK = new KeyMapping("ODM: Sol Kanca", GLFW.GLFW_KEY_G, "key.categories.kesif_birligi");
     public static final KeyMapping RIGHT_HOOK = new KeyMapping("ODM: Sağ Kanca", GLFW.GLFW_KEY_H, "key.categories.kesif_birligi");
+    public static final KeyMapping TITAN_LIST = new KeyMapping("Titan Listesi", GLFW.GLFW_KEY_K, "key.categories.kesif_birligi");
 
     @SubscribeEvent
     public static void keys(RegisterKeyMappingsEvent event) {
@@ -29,6 +30,7 @@ public class ClientSetup {
         event.register(RELOAD);
         event.register(LEFT_HOOK);
         event.register(RIGHT_HOOK);
+        event.register(TITAN_LIST);
     }
 
     @SubscribeEvent

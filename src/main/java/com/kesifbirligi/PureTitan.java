@@ -38,6 +38,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -52,6 +53,16 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<Integer> HELD = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> EYE_HURT = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Optional<UUID>> HUMAN = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.OPTIONAL_UUID);
+    /** Kolların uzandığı canlı ve kol durumu: 0 yok, 1 iki kol öne, 2 sol kolla kapma, 3 sağ kolla kapma, 4 avuçta tutma. */
+    private static final EntityDataAccessor<Integer> REACH_TARGET = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Byte> REACH_MODE = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.BYTE);
+    /** Bit 0: uyuyor, bit 1: anormal koşu. */
+    private static final EntityDataAccessor<Byte> STATE = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.BYTE);
+    /** Sahibini taşıma: 0 yok, 1 avucunda (Beni Koru), 2 omzunda. */
+    private static final EntityDataAccessor<Byte> CARRY = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Integer> CARRIED = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.INT);
+    public static final int GUARD = 3;
+    private static final double GESTURE_RADIUS = 30.0;
 
     /** Sahibi olan titanların modları. */
     public static final int FOLLOW = 0, STAY = 1, FREE = 2;
@@ -79,6 +90,16 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     private final Map<UUID, Long> ignored = new HashMap<>();
     /** Yolcuyu bilerek indirirken true olur, yoksa yakalananlar ve içerideki insan inemez. */
     boolean allowDismount;
+    /** Nöbet tuttuğu yer. */
+    @Nullable private net.minecraft.core.BlockPos guardPos;
+    private int abnormalRunTicks, wakeTicks, carryWaitTicks;
+    /** Taşımak için gidip alacağı oyuncu ve taşıma şekli. */
+    @Nullable private UUID carryFor;
+    private int carryWant;
+    /** Taşınan oyuncu inmek istedi: sonraki tick yere bırakılır. */
+    boolean releaseCarry;
+    /** İstemci: kolların ağırlıkları (önceki ve şimdiki tick). */
+    public float armL, armR, armLO, armRO;
 
     public PureTitan(EntityType<? extends PureTitan> type, Level level) {
         super(type, level);
@@ -109,6 +130,11 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         entityData.define(HELD, -1);
         entityData.define(EYE_HURT, false);
         entityData.define(HUMAN, Optional.empty());
+        entityData.define(REACH_TARGET, -1);
+        entityData.define(REACH_MODE, (byte) 0);
+        entityData.define(STATE, (byte) 0);
+        entityData.define(CARRY, (byte) 0);
+        entityData.define(CARRIED, -1);
     }
 
     public TitanKind kind() {
@@ -138,6 +164,93 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
 
     public boolean isEyeHurt() {
         return entityData.get(EYE_HURT);
+    }
+
+    public int reachTarget() {
+        return entityData.get(REACH_TARGET);
+    }
+
+    public int reachMode() {
+        return entityData.get(REACH_MODE);
+    }
+
+    private void setReach(int target, int mode) {
+        entityData.set(REACH_TARGET, target);
+        entityData.set(REACH_MODE, (byte) mode);
+    }
+
+    private boolean stateBit(int bit) {
+        return (entityData.get(STATE) & bit) != 0;
+    }
+
+    private void setStateBit(int bit, boolean on) {
+        byte b = entityData.get(STATE);
+        entityData.set(STATE, (byte) (on ? b | bit : b & ~bit));
+    }
+
+    public boolean isSleeping() {
+        return stateBit(1);
+    }
+
+    public boolean isAbnormalRunning() {
+        return stateBit(2);
+    }
+
+    public int carryMode() {
+        return entityData.get(CARRY);
+    }
+
+    public int getCarried() {
+        return entityData.get(CARRIED);
+    }
+
+    public boolean isCarrying(Entity e) {
+        return carryMode() != 0 && getCarried() == e.getId();
+    }
+
+    /** Sahibini almaya git: 1 avucuna (Beni Koru), 2 omzuna. */
+    public void requestCarry(ServerPlayer p, int how) {
+        releaseHeld();
+        setTarget(null);
+        carryFor = p.getUUID();
+        carryWant = how;
+        carryWaitTicks = 600;
+    }
+
+    public boolean wantsToCarry() {
+        return carryFor != null;
+    }
+
+    private boolean startCarry(ServerPlayer p, int how) {
+        carryFor = null;
+        if (p.isPassenger()) p.stopRiding();
+        if (!p.startRiding(this, true)) return false;
+        entityData.set(CARRY, (byte) how);
+        entityData.set(CARRIED, p.getId());
+        getNavigation().stop();
+        p.displayClientMessage(Keys.line(how == 1 ? "§a✔ Titanın seni avucuna aldı. §7W/A/S/D ile yönet, inmek için: "
+                : "§a✔ Titanın seni omzuna aldı. §7W/A/S/D ile yönet, inmek için: ", Keys.SNEAK, ""), true);
+        return true;
+    }
+
+    /** Taşıdığı sahibini yere bırakır. */
+    public void stopCarry() {
+        carryFor = null;
+        releaseCarry = false;
+        int id = getCarried();
+        entityData.set(CARRY, (byte) 0);
+        entityData.set(CARRIED, -1);
+        Entity e = id >= 0 ? level().getEntity(id) : null;
+        if (e != null && e.getVehicle() == this) setDown(e);
+    }
+
+    @Nullable
+    public net.minecraft.core.BlockPos getGuardPos() {
+        return guardPos;
+    }
+
+    public void setGuard(@Nullable net.minecraft.core.BlockPos pos) {
+        guardPos = pos;
     }
 
     @Nullable
@@ -209,6 +322,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         tag.putInt("Mode", mode);
         if (owner != null) tag.putUUID("Owner", owner);
         if (getHuman() != null) tag.putUUID("Human", getHuman());
+        if (guardPos != null) tag.putLong("Guard", guardPos.asLong());
     }
 
     @Override
@@ -219,6 +333,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         mode = tag.getInt("Mode");
         owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
         setHuman(tag.hasUUID("Human") ? tag.getUUID("Human") : null);
+        guardPos = tag.contains("Guard") ? net.minecraft.core.BlockPos.of(tag.getLong("Guard")) : null;
+        if (mode == GUARD && guardPos == null) mode = STAY;
     }
 
     @Nullable
@@ -273,6 +389,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     /** Parçalardan gelen hasar (DAoT mantığı): ense arkadan ya da yandan kesilir, sadece bıçaklı kabza keser. */
     public boolean hurtPart(TitanPart part, DamageSource source, float amount) {
         if (level().isClientSide() || isDeadOrDying()) return false;
+        wakeUp();
         boolean explosion = source.is(DamageTypeTags.IS_EXPLOSION);
         Entity attacker = source.getEntity();
         if (attacker != null && hasPassenger(attacker)) return false;
@@ -336,6 +453,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
+        if (!level().isClientSide() && source.getEntity() != null && !hasPassenger(source.getEntity())) wakeUp();
         if (!level().isClientSide() && source.getDirectEntity() instanceof ServerPlayer p && hintCooldown <= 0) {
             hintCooldown = 40;
             String where = inFront(p) ? "Ense arkada! Titanın arkasına geç." : p.getY() + 1.0 < nape.getY() ? "Ense yukarıda!" : "Enseye nişan al!";
@@ -376,11 +494,11 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
 
     /** Dur emri: hedefi yoksa tamamen donar. */
     private boolean frozen() {
-        return isEyeHurt() || (owner != null && mode == STAY && getTarget() == null);
+        return isEyeHurt() || isSleeping() || carryMode() != 0 || (owner != null && mode == STAY && getTarget() == null);
     }
 
     private boolean canHunt(LivingEntity e) {
-        if ((owner != null && mode != FREE) || e instanceof PureTitan) return false;
+        if ((owner != null && mode != FREE) || e instanceof PureTitan || isSleeping() || carryMode() != 0 || carryFor != null) return false;
         Long until = ignored.get(e.getUUID());
         if (until != null) {
             if (level().getGameTime() < until) return false;
@@ -416,14 +534,23 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             setXRot(0.0F);
             setYHeadRot(getYRot());
             yBodyRot = getYRot();
+            setReach(-1, 0);
+            if (eyeTicks % 6 == 0 && level() instanceof ServerLevel sl) {
+                // Gözler buhar çıkararak iyileşir
+                sl.sendParticles(ParticleTypes.CLOUD, eye.getX(), eye.getY() + eye.getBbHeight() * 0.5, eye.getZ(),
+                        3, eye.getBbWidth() * 0.3, 0.1, eye.getBbWidth() * 0.3, 0.02);
+            }
             if (--eyeTicks == 0) entityData.set(EYE_HURT, false);
             return;
         }
 
         tickDrops();
         dropStrayPassengers();
+        if (tickCarry()) return;
+        if (wakeTicks > 0) wakeTicks--;
 
         if (Titans.isCondemned(this)) {
+            setReach(-1, 0);
             releaseHeld();
             getNavigation().stop();
             setTarget(null);
@@ -432,6 +559,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
 
         if (getHeld() >= 0) {
             getNavigation().stop();
+            setReach(-1, 0);
             Entity held = level().getEntity(getHeld());
             if (!(held instanceof LivingEntity victim) || !held.isAlive() || victim.isDeadOrDying() || held.getVehicle() != this) {
                 setHeld(-1);
@@ -452,9 +580,17 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             setTarget(null);
             target = null;
         }
+        if (mode == GUARD && owner != null) target = tickGuard(target);
+        tickSleep(target);
+        if (isSleeping()) {
+            setTarget(null);
+            target = null;
+        }
         setAggressive(target != null);
         prevTargetPos = lastTargetPos;
         lastTargetPos = target != null ? target.position() : null;
+        applySpeed(target);
+        if (target == null || target instanceof PureTitan) setReach(-1, 0);
 
         if (frozen()) {
             // Dur: yerinden, gövdesinden ve başından hiç kıpırdamaz
@@ -464,12 +600,14 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             yBodyRot = getYRot();
         } else if (target != null) {
             chase(target);
+        } else if (mode == GUARD && guardPos != null) {
+            returnToGuard();
         } else if (owner != null && mode != FREE) {
             followOwner();
         } else if (getNavigation().isDone() && random.nextInt(240) == 0) {
             // Ara ara kısa yürüyüşler, aralarda durup etrafa bakınır
             Vec3 pos = DefaultRandomPos.getPos(this, 12, 5);
-            if (pos != null) getNavigation().moveTo(pos.x, pos.y, pos.z, 0.5);
+            if (pos != null) getNavigation().moveTo(pos.x, pos.y, pos.z, 1.0);
         }
 
         if (getNavigation().isInProgress() && kind().height >= 9.0F && tickCount % 16 == 0) {
@@ -490,6 +628,14 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
                 if (!getNavigation().moveTo(other, 1.0)) getMoveControl().setWantedPosition(other.getX(), other.getY(), other.getZ(), 1.0);
             }
             return;
+        }
+        // Kollar: av 30 blok içinde görünüyorsa iki kol öne uzanır, yakalarken yakın taraftaki kol kapar
+        if (reachTicks > 0) {
+            setReach(target.getId(), leftSide(target) ? 2 : 3);
+        } else if (distanceToSqr(target) < GESTURE_RADIUS * GESTURE_RADIUS && hasLineOfSight(target)) {
+            setReach(target.getId(), 1);
+        } else {
+            setReach(-1, 0);
         }
         if (reachTicks > 0) {
             // El uzanıyor: süre dolunca hâlâ yakalanabiliyorsa kapar, kaçtıysa ıskalar
@@ -512,6 +658,219 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             if (!getNavigation().moveTo(target, 1.0)) {
                 getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.0);
             }
+        }
+    }
+
+    /** Hedef titanın sol tarafında mı. */
+    private boolean leftSide(Entity target) {
+        double yaw = Math.toRadians(yBodyRot);
+        return (target.getX() - getX()) * Math.cos(yaw) + (target.getZ() - getZ()) * Math.sin(yaw) > 0.0;
+    }
+
+    /** Hız DAoT'taki gibi: dolaşırken yavaş, kovalarken hızlı; emirle saldırırken ve anormal koşuda 2 kat. */
+    private void applySpeed(@Nullable LivingEntity target) {
+        TitanKind k = kind();
+        boolean running = false;
+        if (target != null && k.canAbnormalRun()) {
+            if (abnormalRunTicks > 0) {
+                abnormalRunTicks--;
+                running = true;
+            } else if (random.nextInt(300) == 0) {
+                abnormalRunTicks = 100 + random.nextInt(100);
+            }
+        } else {
+            abnormalRunTicks = 0;
+        }
+        setStateBit(2, running);
+        double speed;
+        if (target != null) {
+            speed = k.chaseSpeed();
+            if (ordered) speed *= 2.0;
+            if (running) speed *= 2.0;
+        } else if (owner != null && mode == FOLLOW && level() instanceof ServerLevel sl
+                && sl.getServer().getPlayerList().getPlayer(owner) instanceof ServerPlayer o && distanceToSqr(o) > 16 * 16) {
+            speed = k.chaseSpeed();
+        } else if (mode == GUARD && guardPos != null && guardPos.distToCenterSqr(position()) > 36) {
+            speed = k.chaseSpeed();
+        } else {
+            speed = k.wanderSpeed();
+        }
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(speed);
+    }
+
+    /** Gece uykusu: saf titanlar güneş batınca uyur (anormaller ve emir altındakiler hariç). Vurulunca uyanır. */
+    private void tickSleep(@Nullable LivingEntity target) {
+        boolean night = level().dimensionType().hasSkyLight() && level().isNight();
+        boolean sleepy = night && kind() != TitanKind.ABNORMAL && wakeTicks <= 0 && target == null && getHeld() < 0
+                && getHuman() == null && !ordered && (owner == null || mode == FREE);
+        if (sleepy != isSleeping()) setStateBit(1, sleepy);
+        if (sleepy) {
+            getNavigation().stop();
+            setXRot(0.0F);
+            setYHeadRot(getYRot());
+            yBodyRot = getYRot();
+        }
+    }
+
+    /** Uyuyan titan saldırıya uğrayınca uyanır. */
+    void wakeUp() {
+        wakeTicks = 600;
+        if (isSleeping()) setStateBit(1, false);
+    }
+
+    /** Nöbet: belli alana giren yabancılara saldırır (sahibi, onun titanları, köylüler ve hayvanlar hariç). */
+    @Nullable
+    private LivingEntity tickGuard(@Nullable LivingEntity target) {
+        if (guardPos == null) return target;
+        double r = 12.0 + kind().height;
+        Vec3 center = net.minecraft.world.phys.Vec3.atBottomCenterOf(guardPos);
+        if (target != null && target.position().distanceToSqr(center) > r * r * 2.25 && !ordered) {
+            setTarget(null);
+            target = null;
+        }
+        if (target == null && tickCount % 10 == 0) {
+            LivingEntity found = null;
+            double best = Double.MAX_VALUE;
+            for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(guardPos).inflate(r),
+                    e -> e.isAlive() && e != this && intruder(e))) {
+                double d = e.position().distanceToSqr(center);
+                if (d < r * r && d < best) {
+                    best = d;
+                    found = e;
+                }
+            }
+            if (found != null) {
+                setTarget(found);
+                target = found;
+            }
+        }
+        return target;
+    }
+
+    private boolean intruder(LivingEntity e) {
+        if (e instanceof Player p) return !p.isCreative() && !p.isSpectator() && validPrey(p);
+        if (e instanceof PureTitan t) return !Objects.equals(t.getOwner(), owner) && !Objects.equals(t.getHuman(), owner);
+        return e instanceof net.minecraft.world.entity.monster.Enemy && validPrey(e);
+    }
+
+    private void returnToGuard() {
+        Vec3 c = Vec3.atBottomCenterOf(guardPos);
+        if (c.distanceToSqr(position()) > 9.0) {
+            if (tickCount % 10 == 0 || getNavigation().isDone()) {
+                if (!getNavigation().moveTo(c.x, c.y, c.z, 1.0)) getMoveControl().setWantedPosition(c.x, c.y, c.z, 1.0);
+            }
+        } else {
+            getNavigation().stop();
+        }
+    }
+
+    /** Sahibini almaya gitme ve taşıma. true dönerse bu tick başka bir şey yapmaz. */
+    private boolean tickCarry() {
+        if (carryMode() != 0) {
+            Entity e = level().getEntity(getCarried());
+            if (releaseCarry || e == null || !e.isAlive() || e.getVehicle() != this) {
+                stopCarry();
+                return false;
+            }
+            setTarget(null);
+            setAggressive(false);
+            setReach(carryMode() == 1 ? e.getId() : -1, carryMode() == 1 ? 4 : 0);
+            getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(kind().chaseSpeed());
+            return true;
+        }
+        if (carryFor == null) return false;
+        ServerPlayer p = level() instanceof ServerLevel sl ? sl.getServer().getPlayerList().getPlayer(carryFor) : null;
+        if (p == null || p.level() != level() || !p.isAlive() || --carryWaitTicks <= 0 || distanceToSqr(p) > 128 * 128) {
+            carryFor = null;
+            return false;
+        }
+        setTarget(null);
+        getLookControl().setLookAt(p, 30.0F, 30.0F);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(kind().chaseSpeed());
+        double reach = getBbWidth() * 0.5 + kind().height * 0.3 + 2.0;
+        double dx = p.getX() - getX(), dz = p.getZ() - getZ();
+        if (dx * dx + dz * dz <= reach * reach) {
+            setReach(p.getId(), 4);
+            if (!startCarry(p, carryWant)) carryFor = null;
+        } else if (tickCount % 10 == 0 || getNavigation().isDone()) {
+            setReach(p.getId(), 1);
+            if (!getNavigation().moveTo(p, 1.0)) getMoveControl().setWantedPosition(p.getX(), p.getY(), p.getZ(), 1.0);
+        }
+        return true;
+    }
+
+    // ---------- Taşıma: sahibi W/A/S/D ile yönetir ----------
+
+    @Nullable
+    @Override
+    public LivingEntity getControllingPassenger() {
+        if (carryMode() != 0) {
+            Entity e = level().getEntity(getCarried());
+            if (e instanceof Player p && p.getVehicle() == this) return p;
+        }
+        return super.getControllingPassenger();
+    }
+
+    @Override
+    protected void tickRidden(Player player, Vec3 input) {
+        super.tickRidden(player, input);
+        setYRot(player.getYRot());
+        yRotO = getYRot();
+        setXRot(0.0F);
+        yBodyRot = getYRot();
+        yHeadRot = getYRot();
+    }
+
+    @Override
+    protected Vec3 getRiddenInput(Player player, Vec3 input) {
+        float forward = player.zza;
+        if (forward < 0.0F) forward *= 0.5F;
+        return new Vec3(player.xxa * 0.5F, 0.0, forward);
+    }
+
+    @Override
+    protected float getRiddenSpeed(Player player) {
+        boolean sprint = level().isClientSide() && CarryClient.sprinting();
+        return (float) (kind().chaseSpeed() * (sprint ? 1.5 : 0.8));
+    }
+
+    @Override
+    protected void positionRider(Entity passenger, Entity.MoveFunction move) {
+        if (isCarrying(passenger)) {
+            TitanKind k = kind();
+            double yaw = Math.toRadians(yBodyRot);
+            double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+            double lx = Math.cos(yaw), lz = Math.sin(yaw);
+            double forward, side, up;
+            if (carryMode() == 1) {
+                // Avuçta, göğüs hizasında önünde (sağ el)
+                forward = getBbWidth() * 0.5 + 0.9;
+                side = -k.height * 0.08;
+                up = k.height * 0.5;
+            } else {
+                // Sağ omzunda
+                forward = 0.0;
+                side = -(getBbWidth() * 0.5 + k.height * 0.05);
+                up = k.height * 0.8;
+            }
+            move.accept(passenger, getX() + fx * forward + lx * side, getY() + up, getZ() + fz * forward + lz * side);
+            return;
+        }
+        super.positionRider(passenger, move);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide()) {
+            // Kolların ağırlığı yumuşakça değişir (DAoT: kalkarken hızlı, inerken yavaş)
+            armLO = armL;
+            armRO = armR;
+            int m = reachMode();
+            float tl = m == 1 ? 0.55F : m == 2 ? 1.0F : m == 3 ? 0.25F : 0.0F;
+            float tr = m == 1 ? 0.55F : m == 3 || m == 4 ? 1.0F : m == 2 ? 0.25F : 0.0F;
+            armL += (tl - armL) * (tl > armL ? 0.35F : 0.08F);
+            armR += (tr - armR) * (tr > armR ? 0.35F : 0.08F);
         }
     }
 
@@ -546,7 +905,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         double near = 5.0 + kind().height * 0.5;
         if (distanceToSqr(o) > near * near) {
             if (tickCount % 10 == 0) {
-                if (!getNavigation().moveTo(o, 0.9)) getMoveControl().setWantedPosition(o.getX(), o.getY(), o.getZ(), 0.9);
+                if (!getNavigation().moveTo(o, 1.0)) getMoveControl().setWantedPosition(o.getX(), o.getY(), o.getZ(), 1.0);
             }
         } else {
             getNavigation().stop();
@@ -595,7 +954,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     /** Elinde tutması gerekmeyen (emirsiz kalmış) yolcuları yavaşça yere bırakır. */
     private void dropStrayPassengers() {
         for (Entity e : new java.util.ArrayList<>(getPassengers())) {
-            if (isHuman(e)) continue;
+            if (isHuman(e) || isCarrying(e)) continue;
             if (e.getId() == getHeld() && e.isAlive() && !(e instanceof LivingEntity l && l.isDeadOrDying())) continue;
             setDown(e);
         }
@@ -660,6 +1019,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     /** Başka bir titan vurunca karşılık verir (en son vuranla dövüşür). */
     private void defendAgainst(PureTitan attacker) {
         if (Titans.isCondemned(this) || !isAlive()) return;
+        wakeUp();
+        if (carryMode() != 0) stopCarry();
         releaseHeld();
         setTarget(attacker);
     }
@@ -699,6 +1060,10 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         if (held instanceof ServerPlayer sp) {
             sp.displayClientMessage(Component.literal("§a✔ Titan seni yavaşça yere bıraktı."), true);
         }
+    }
+
+    public boolean isOrdered() {
+        return ordered;
     }
 
     public void setOrdered(boolean ordered) {
@@ -777,17 +1142,27 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     @Override
     protected void tickDeath() {
         ++deathTime;
-        if (level() instanceof ServerLevel sl && deathTime % 4 == 0) {
-            sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + getBbHeight() * 0.5, getZ(),
-                    12, getBbWidth(), getBbHeight() * 0.4, getBbWidth(), 0.05);
+        // Buharlaşma: titan buhar çıkararak yavaş yavaş erir
+        if (level() instanceof ServerLevel sl && deathTime % 3 == 0) {
+            float t = Math.min(1.0F, deathTime / (float) STEAM_TICKS);
+            sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + getBbHeight() * (0.6F - 0.4F * t), getZ(),
+                    6 + (int) (14 * t), getBbWidth() * 0.6, getBbHeight() * 0.3 * (1.0F - t * 0.6F), getBbWidth() * 0.6, 0.04);
+            sl.sendParticles(ParticleTypes.WHITE_ASH, getX(), getY() + getBbHeight() * 0.5, getZ(),
+                    10, getBbWidth(), getBbHeight() * 0.4, getBbWidth(), 0.02);
+            if (deathTime % 30 == 0) {
+                sl.playSound(null, getX(), getY(), getZ(), net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH, SoundSource.HOSTILE, 2.0F, 0.6F);
+            }
         }
-        if (deathTime >= 60 && !level().isClientSide() && !isRemoved()) {
+        if (deathTime >= STEAM_TICKS && !level().isClientSide() && !isRemoved()) {
             level().broadcastEntityEvent(this, (byte) 60);
             remove(Entity.RemovalReason.KILLED);
         }
     }
 
     // ---------- Animasyon ----------
+
+    /** Ölünce buharlaşarak kaybolma süresi (tick). */
+    public static final int STEAM_TICKS = 120;
 
     private static RawAnimation loop(String name) {
         return LOOPS.computeIfAbsent(name, n -> RawAnimation.begin().thenLoop(n));
@@ -799,9 +1174,19 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             if (k.death == null) return PlayState.STOP;
             return state.setAndContinue(RawAnimation.begin().thenPlayAndHold(k.death));
         }
+        state.getController().setAnimationSpeed(1.0);
         if (getHeld() >= 0) return state.setAndContinue(loop(k.eat));
         if (isEyeHurt()) return state.setAndContinue(loop(k.hasEyeHurt() ? "eyehurt" : k.idle));
-        if (state.isMoving()) return state.setAndContinue(loop(isAggressive() ? k.run : k.walk));
+        if (isSleeping()) {
+            if (k.sleepAnim() != null) return state.setAndContinue(loop(k.sleepAnim()));
+            state.getController().setAnimationSpeed(0.35);
+            return state.setAndContinue(loop(k.idle));
+        }
+        if (state.isMoving()) {
+            if (isAbnormalRunning()) return state.setAndContinue(loop("run_abnormal"));
+            return state.setAndContinue(loop(isAggressive() || carryMode() != 0 && CarryClient.sprinting() ? k.run : k.walk));
+        }
+        if (carryMode() == 1 && k.holdAnim() != null) return state.setAndContinue(loop(k.holdAnim()));
         return state.setAndContinue(loop(k.idle));
     }
 

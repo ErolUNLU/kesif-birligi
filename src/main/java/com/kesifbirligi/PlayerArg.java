@@ -28,8 +28,49 @@ public class PlayerArg {
         return SharedSuggestionProvider.suggest(names, b);
     }
 
+    /** Seçici (@s, @p ...) için ikinci dalın adı. */
+    public static final String SELECTOR = "_secici";
+
+    /**
+     * Oyuncu argümanı iki dal olarak eklenir: RP ismi ya da Minecraft ismi (yazı) ve @s/@p gibi seçiciler.
+     * body her dala aynı alt komutları ekler.
+     */
+    public static void player(com.mojang.brigadier.builder.ArgumentBuilder<CommandSourceStack, ?> parent, String name,
+                              java.util.function.Function<com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, ?>,
+                                      com.mojang.brigadier.builder.ArgumentBuilder<CommandSourceStack, ?>> body) {
+        parent.then(body.apply(net.minecraft.commands.Commands.argument(name, StringArgumentType.string()).suggests(PlayerArg::suggest)));
+        parent.then(body.apply(net.minecraft.commands.Commands.argument(name + SELECTOR, net.minecraft.commands.arguments.EntityArgument.player())));
+    }
+
+    /** Aynı alt komutları birden çok yazımla ekler (örn. "çıkar" ve "cikar"). */
+    public static void literal(com.mojang.brigadier.builder.ArgumentBuilder<CommandSourceStack, ?> parent,
+                               java.util.function.UnaryOperator<com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack>> body,
+                               String... names) {
+        for (String n : names) parent.then(body.apply(net.minecraft.commands.Commands.literal(n)));
+    }
+
+    /** Bu argüman yazıldı mı (yazı ya da seçici olarak). */
+    public static boolean present(CommandContext<CommandSourceStack> ctx, String arg) {
+        try {
+            ctx.getArgument(arg, Object.class);
+            return true;
+        } catch (IllegalArgumentException e) {
+            try {
+                ctx.getArgument(arg + SELECTOR, Object.class);
+                return true;
+            } catch (IllegalArgumentException e2) {
+                return false;
+            }
+        }
+    }
+
     public static ServerPlayer resolve(CommandContext<CommandSourceStack> ctx, String arg) throws CommandSyntaxException {
-        String name = StringArgumentType.getString(ctx, arg);
+        String name;
+        try {
+            name = StringArgumentType.getString(ctx, arg);
+        } catch (IllegalArgumentException e) {
+            return net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, arg + SELECTOR);
+        }
         IdentityData data = IdentityData.get(ctx.getSource().getServer());
         for (ServerPlayer p : ctx.getSource().getServer().getPlayerList().getPlayers()) {
             IdentityData.Identity i = data.of(p.getUUID());

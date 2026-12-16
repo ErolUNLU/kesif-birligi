@@ -12,6 +12,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -35,7 +36,23 @@ public class Net {
     /** -1: çarkı iste, diğerleri: çarktan seçilen emir. */
     public record Action(int id) {}
 
-    public record Wheel(int mask, int[] cooldowns, boolean awake, boolean following) {}
+    public record Wheel(int mask, int[] cooldowns, boolean awake, boolean following, int titanState) {}
+
+    /** Titana isim verme ekranını aç (sunucu -> istemci) ve girilen ismi gönder (istemci -> sunucu). */
+    public record NameOpen(int id, String name) {}
+
+    public record NameSet(int id, String name) {}
+
+    /** Seçili titan (istemcide hafifçe parlar), -1 seçim yok. */
+    public record Selected(int id) {}
+
+    public record ListRequest() {}
+
+    public record TitanEntry(int id, String name, String kind, String state, int x, int y, int z, String dim, boolean selected, boolean here) {}
+
+    public record TitanList(List<TitanEntry> entries) {}
+
+    public record SelectTitan(int id) {}
 
     public record Power(int percent, boolean active) {}
 
@@ -109,6 +126,52 @@ public class Net {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ZekeGlowClient.receive(m.ids())));
             ctx.get().setPacketHandled(true);
         });
+        CHANNEL.registerMessage(18, NameOpen.class, (m, buf) -> {
+            buf.writeVarInt(m.id());
+            buf.writeUtf(m.name());
+        }, buf -> new NameOpen(buf.readVarInt(), buf.readUtf()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> TitanScreens.openName(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(19, NameSet.class, (m, buf) -> {
+            buf.writeVarInt(m.id());
+            buf.writeUtf(m.name(), 64);
+        }, buf -> new NameSet(buf.readVarInt(), buf.readUtf(64)), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> TitanControl.setName(p, m.id(), m.name()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(20, Selected.class, (m, buf) -> buf.writeVarInt(m.id()), buf -> new Selected(buf.readVarInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ZekeGlowClient.selected(m.id())));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(21, ListRequest.class, (m, buf) -> {
+        }, buf -> new ListRequest(), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> TitanControl.sendList(p));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(22, TitanList.class, (m, buf) -> buf.writeCollection(m.entries(), (b, e) -> {
+            b.writeVarInt(e.id());
+            b.writeUtf(e.name());
+            b.writeUtf(e.kind());
+            b.writeUtf(e.state());
+            b.writeVarInt(e.x());
+            b.writeVarInt(e.y());
+            b.writeVarInt(e.z());
+            b.writeUtf(e.dim());
+            b.writeBoolean(e.selected());
+            b.writeBoolean(e.here());
+        }), buf -> new TitanList(buf.readList(b -> new TitanEntry(b.readVarInt(), b.readUtf(), b.readUtf(), b.readUtf(),
+                b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean()))), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> TitanScreens.openList(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(23, SelectTitan.class, (m, buf) -> buf.writeVarInt(m.id()), buf -> new SelectTitan(buf.readVarInt()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> TitanControl.selectById(p, m.id()));
+            ctx.get().setPacketHandled(true);
+        });
         CHANNEL.registerMessage(13, Reload.class, (m, buf) -> {}, buf -> new Reload(), (m, ctx) -> {
             ctx.get().enqueueWork(() -> BladeItem.handleReload(ctx.get().getSender()));
             ctx.get().setPacketHandled(true);
@@ -175,7 +238,8 @@ public class Net {
             buf.writeVarIntArray(m.cooldowns());
             buf.writeBoolean(m.awake());
             buf.writeBoolean(m.following());
-        }, buf -> new Wheel(buf.readInt(), buf.readVarIntArray(), buf.readBoolean(), buf.readBoolean()), (m, ctx) -> {
+            buf.writeVarInt(m.titanState());
+        }, buf -> new Wheel(buf.readInt(), buf.readVarIntArray(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientIdentity.openWheel(m)));
             ctx.get().setPacketHandled(true);
         });

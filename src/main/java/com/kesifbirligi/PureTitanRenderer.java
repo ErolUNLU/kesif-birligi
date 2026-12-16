@@ -13,6 +13,16 @@ public class PureTitanRenderer extends GeoEntityRenderer<PureTitan> {
     @Override
     public void render(PureTitan titan, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffer, int light) {
         shadowRadius = titan.getBbWidth() * 0.8F;
+        if (titan.deathTime > 0) {
+            // Buharlaşma: ölünce yavaşça küçülüp yere çöker
+            float t = Math.min(1.0F, (titan.deathTime + partialTick) / PureTitan.STEAM_TICKS);
+            float scale = 1.0F - 0.45F * t * t;
+            pose.pushPose();
+            pose.scale(scale, scale, scale);
+            super.render(titan, yaw, partialTick, pose, buffer, light);
+            pose.popPose();
+            return;
+        }
         super.render(titan, yaw, partialTick, pose, buffer, light);
     }
 

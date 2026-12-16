@@ -1,0 +1,147 @@
+package com.kesifbirligi;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.List;
+
+/** İstemci: titana isim verme kutusu ve titan listesi ekranı. */
+public final class TitanScreens {
+    private TitanScreens() {
+    }
+
+    public static void openName(Net.NameOpen m) {
+        Minecraft.getInstance().setScreen(new NameScreen(m.id(), m.name()));
+    }
+
+    public static void openList(Net.TitanList m) {
+        Minecraft.getInstance().setScreen(new ListScreen(m.entries()));
+    }
+
+    private static class NameScreen extends Screen {
+        private final int id;
+        private final String current;
+        private EditBox box;
+
+        NameScreen(int id, String current) {
+            super(Component.literal("Titana İsim Ver"));
+            this.id = id;
+            this.current = current;
+        }
+
+        @Override
+        protected void init() {
+            box = new EditBox(font, width / 2 - 100, height / 2 - 10, 200, 20, Component.literal("İsim"));
+            box.setMaxLength(24);
+            box.setValue(current);
+            addRenderableWidget(box);
+            setInitialFocus(box);
+            addRenderableWidget(Button.builder(Component.literal("Onayla"), b -> confirm())
+                    .bounds(width / 2 - 100, height / 2 + 16, 98, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("Vazgeç"), b -> onClose())
+                    .bounds(width / 2 + 2, height / 2 + 16, 98, 20).build());
+        }
+
+        private void confirm() {
+            Net.CHANNEL.sendToServer(new Net.NameSet(id, box.getValue()));
+            onClose();
+        }
+
+        @Override
+        public boolean keyPressed(int key, int scan, int mods) {
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                confirm();
+                return true;
+            }
+            return super.keyPressed(key, scan, mods);
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            renderBackground(g);
+            g.drawCenteredString(font, "§6§lTitana İsim Ver", width / 2, height / 2 - 40, 0xFFFFFF);
+            g.drawCenteredString(font, "§7Boş bırakırsan isim silinir.", width / 2, height / 2 - 26, 0xFFFFFF);
+            super.render(g, mouseX, mouseY, delta);
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
+    }
+
+    private static class ListScreen extends Screen {
+        private static final int ROW = 22;
+        private final List<Net.TitanEntry> entries;
+        private int scroll;
+
+        ListScreen(List<Net.TitanEntry> entries) {
+            super(Component.literal("Titanların"));
+            this.entries = entries;
+        }
+
+        private int left() {
+            return width / 2 - 170;
+        }
+
+        private int top() {
+            return 46;
+        }
+
+        private int visible() {
+            return Math.max(1, (height - top() - 30) / ROW);
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            renderBackground(g);
+            g.drawCenteredString(font, "§6§l⚔ Titanların §8(" + entries.size() + ")", width / 2, 16, 0xFFFFFF);
+            g.drawCenteredString(font, "§7Seçmek için tıkla. Seçili titan varken emirler sadece ona gider.", width / 2, 30, 0xFFFFFF);
+            if (entries.isEmpty()) {
+                g.drawCenteredString(font, "§8Hiç titanın yok.", width / 2, height / 2, 0xFFFFFF);
+            }
+            int x = left(), y = top();
+            for (int i = scroll; i < entries.size() && i < scroll + visible(); i++) {
+                Net.TitanEntry e = entries.get(i);
+                boolean hover = mouseX >= x && mouseX < x + 340 && mouseY >= y && mouseY < y + ROW - 2;
+                g.fill(x, y, x + 340, y + ROW - 2, e.selected() ? 0xA0305A30 : hover ? 0x80404040 : 0x80101010);
+                String name = e.name().isEmpty() ? "§f" + e.kind() : "§e" + e.name() + " §8(" + e.kind() + ")";
+                g.drawString(font, (e.selected() ? "§a◎ " : "") + name, x + 6, y + 2, 0xFFFFFF);
+                String where = e.here() ? e.x() + " " + e.y() + " " + e.z() : e.dim() + " • " + e.x() + " " + e.z();
+                g.drawString(font, e.state() + " §8• §7" + where, x + 6, y + 11, 0xFFFFFF);
+                y += ROW;
+            }
+            super.render(g, mouseX, mouseY, delta);
+        }
+
+        @Override
+        public boolean mouseClicked(double mx, double my, int button) {
+            int x = left(), y = top();
+            for (int i = scroll; i < entries.size() && i < scroll + visible(); i++) {
+                if (mx >= x && mx < x + 340 && my >= y && my < y + ROW - 2) {
+                    Net.TitanEntry e = entries.get(i);
+                    if (e.here()) Net.CHANNEL.sendToServer(new Net.SelectTitan(e.id()));
+                    return true;
+                }
+                y += ROW;
+            }
+            return super.mouseClicked(mx, my, button);
+        }
+
+        @Override
+        public boolean mouseScrolled(double mx, double my, double delta) {
+            scroll = Math.max(0, Math.min(Math.max(0, entries.size() - visible()), scroll - (int) Math.signum(delta)));
+            return true;
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
+    }
+}

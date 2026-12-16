@@ -35,6 +35,81 @@ public enum TitanKind {
     FRITZ("Fritz Titanı", "titanfritz", "titanfritz", new String[]{"titanfritz"}, 2.0F, 15.0F,
             "idle", "walk", "run", "eat", "death", 203.1F, 8.9F, 224.1F, 25.1F);
 
+    /** DAoT'taki dolaşma hızı (hareket hızı özelliği). */
+    public double wanderSpeed() {
+        return switch (this) {
+            case CRAWLER -> 0.024;
+            case CONNIE_FATHER -> 0.08;
+            case SMALL, SAWNEY, MARIO -> 0.12;
+            case YELLOW, SMALL_2 -> 0.15;
+            case SAD -> 0.096;
+            default -> 0.09;
+        };
+    }
+
+    /** DAoT'taki kovalama hızı. */
+    public double chaseSpeed() {
+        return switch (this) {
+            case CRAWLER -> 0.024;
+            case CONNIE_FATHER -> 0.18;
+            case SMALL, SAWNEY, MARIO -> 0.27;
+            case YELLOW -> 0.32;
+            case SMALL_2 -> 0.34;
+            case SAD -> 0.3375;
+            case FATAHH -> 0.405;
+            case ABNORMAL -> 0.54;
+            default -> 0.27;
+        };
+    }
+
+    /** Sakallı ve Tropikal arada bir anormal koşuya geçer (DAoT). */
+    public boolean canAbnormalRun() {
+        return this == BEARD || this == TROPICAL;
+    }
+
+    /** Uyurken oynayan animasyon (yoksa yavaşlatılmış boşta animasyonu). */
+    public String sleepAnim() {
+        return switch (this) {
+            case CONNIE_FATHER, TITAN, SAD, SMALL, BEARD, FRITZ, TROPICAL -> "sleep";
+            case FATAHH, SMALL_2 -> "sit";
+            default -> null;
+        };
+    }
+
+    /** Birini avucunda taşırken oynayan animasyon. */
+    public String holdAnim() {
+        return switch (this) {
+            case ABNORMAL, CONNIE_FATHER, TITAN, SAD, BEARD, FRITZ, TROPICAL, YELLOW -> "hold";
+            default -> null;
+        };
+    }
+
+    /** Komutlarda kullanılan kısa ad. */
+    public String id() {
+        return switch (this) {
+            case CRAWLER -> "surungen";
+            case CONNIE_FATHER -> "connie";
+            case SMALL -> "kucuk";
+            case SAWNEY -> "sawney";
+            case MARIO -> "biyikli";
+            case YELLOW -> "sari";
+            case SMALL_2 -> "kucuk2";
+            case SAD -> "huzunlu";
+            case FATAHH -> "sisko";
+            case ABNORMAL -> "anormal";
+            case TROPICAL -> "tropikal";
+            case BEARD -> "sakalli";
+            case TITAN -> "saf";
+            case FRITZ -> "fritz";
+        };
+    }
+
+    @javax.annotation.Nullable
+    public static TitanKind byName(String id) {
+        for (TitanKind k : values()) if (k.id().equals(id)) return k;
+        return null;
+    }
+
     /** DAoT'ta Sürüngen ve Anormal titanların "elleri gözünde" animasyonu yok. */
     public boolean hasEyeHurt() {
         return this != CRAWLER && this != ABNORMAL;

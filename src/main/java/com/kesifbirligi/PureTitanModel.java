@@ -39,4 +39,12 @@ public class PureTitanModel extends GeoModel<PureTitan> {
     public ResourceLocation getAnimationResource(PureTitan titan) {
         return ANIM.get(titan.kind());
     }
+
+    /** Kollar avına uzanır (DAoT kol sistemi). */
+    @Override
+    public void setCustomAnimations(PureTitan titan, long instanceId,
+                                    software.bernie.geckolib.core.animation.AnimationState<PureTitan> state) {
+        super.setCustomAnimations(titan, instanceId, state);
+        TitanArms.apply(getAnimationProcessor(), titan, state.getPartialTick());
+    }
 }

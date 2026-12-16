@@ -16,10 +16,12 @@ import java.util.List;
 /** B basılıyken açık kalan, imleçsiz halka çark. */
 public class WheelScreen extends Screen {
     private static final int INNER = 46, OUTER = 114, ICON = 80;
-    private static final String[] ICONS = {"§a💚", "§6⚔", "§e👑", "§6👑", "§c🔫", "§c⚡", "§4🔥", "§2🧥", "§4✋", "§4👣", "§4⚔", "§4☠"};
+    private static final String[] ICONS = {"§a💚", "§6⚔", "§e👑", "§6👑", "§c🔫", "§c⚡", "§4🔥", "§2🧥", "§4✋", "§4👣", "§4⚔", "§4☠",
+            "§4🛡", "§4⛰", "§4✎", "§4◎", "§4⚑"};
     private static final String[][] LABELS = {{"Sasageyo!"}, {"Hücum!"}, {"Erwin'in", "Sözü"}, {"Kraliyet", "Çığlığı"},
             {"Fişek", "Rengi"}, {"Savaş", "İçgüdüsü"}, {"Adrenalin"}, {"Kapüşon"},
-            {"Titan:", "Dur"}, {"Titan:", "Takip"}, {"Titan:", "Saldır"}, {"Titan:", "Serbest"}};
+            {"Titan:", "Dur"}, {"Titan:", "Takip"}, {"Titan:", "Saldır"}, {"Titan:", "Serbest"},
+            {"Titan:", "Beni Koru"}, {"Titan:", "Omzuna Al"}, {"Titan:", "İsim Ver"}, {"Titan:", "Seç"}, {"Titan:", "Nöbet"}};
 
     private final Net.Wheel data;
     private final List<Integer> ids = new ArrayList<>();
@@ -87,6 +89,9 @@ public class WheelScreen extends Screen {
             String second = LABELS[id].length > 1 ? color + LABELS[id][1] : id == 6 ? color + "Patlaması" : "";
             if (id == 5 && data.awake()) second = "§aAktif";
             if (id == 9 && data.following()) second = color + "Takibi Bırak";
+            if (id == 12 && (data.titanState() & 1) != 0) second = color + "Beni İndir";
+            if (id == 13 && (data.titanState() & 2) != 0) second = color + "Beni İndir";
+            if (id == 15 && (data.titanState() & 4) != 0) second = color + "Seç / Bırak";
             if (cooldown(id) > 0) {
                 int s = cooldown(id);
                 second = "§cCD " + (s >= 60 ? s / 60 + ":" + String.format("%02d", s % 60) : s + "s");

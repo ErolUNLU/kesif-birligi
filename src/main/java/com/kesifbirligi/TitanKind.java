@@ -35,6 +35,11 @@ public enum TitanKind {
     FRITZ("Fritz Titanı", "titanfritz", "titanfritz", new String[]{"titanfritz"}, 2.0F, 15.0F,
             "idle", "walk", "run", "eat", "death", 203.1F, 8.9F, 224.1F, 25.1F);
 
+    /** DAoT'ta Sürüngen ve Anormal titanların "elleri gözünde" animasyonu yok. */
+    public boolean hasEyeHurt() {
+        return this != CRAWLER && this != ABNORMAL;
+    }
+
     public final String display;
     public final String geo, animation;
     public final String[] textures;

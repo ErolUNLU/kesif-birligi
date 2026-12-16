@@ -76,7 +76,7 @@ public class KesifBirligi {
                 }
             });
     public static final RegistryObject<Item> PURE_TITAN_EGG = ITEMS.register("pure_titan_spawn_egg",
-            () -> new ForgeSpawnEggItem(PURE_TITAN, 0xD9A27E, 0x6B3A2A, new Item.Properties()));
+            () -> new ForgeSpawnEggItem(PURE_TITAN, 0xFFFFFF, 0xFFFFFF, new Item.Properties()) /* beyaz = DAoT resmi boyanmaz */);
 
     public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, MODID);
     public static final RegistryObject<SimpleParticleType> SIGNAL_SMOKE = PARTICLES.register("signal_smoke",

@@ -32,7 +32,7 @@ public class UltrahardBladeItem extends Item implements GeoItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
         tip.add(Component.literal("§8Bir titanın etini kesecek kadar sağlam."));
-        tip.add(Component.literal("§7Elinde Manevra Kabzası varken §eR§7'ye basınca takılır."));
+        tip.add(Keys.line("§7Elinde Manevra Kabzası varken ", Keys.RELOAD, " §7tuşuyla takılır."));
     }
 
     @Override

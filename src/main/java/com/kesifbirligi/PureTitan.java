@@ -64,7 +64,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     private final TitanPart[] parts;
 
     @Nullable private UUID owner;
-    private int mode = FOLLOW;
+    /** Yeni doğan her titan serbest başlar; takip için emir verilir. */
+    private int mode = FREE;
     private int heldTicks, eyeTicks, grabCooldown, hintCooldown, punchCooldown, reachTicks;
     /** Hedefin bir önceki tickteki konumu (hızını ölçmek için). */
     @Nullable private Vec3 lastTargetPos, prevTargetPos;
@@ -375,7 +376,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
 
     /** Dur emri: hedefi yoksa tamamen donar. */
     private boolean frozen() {
-        return owner != null && mode == STAY && getTarget() == null;
+        return isEyeHurt() || (owner != null && mode == STAY && getTarget() == null);
     }
 
     private boolean canHunt(LivingEntity e) {
@@ -409,7 +410,12 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         if (grabCooldown > 0) grabCooldown--;
 
         if (eyeTicks > 0) {
+            // Kör: elleri gözünde, hiç kıpırdamaz
             getNavigation().stop();
+            reachTicks = 0;
+            setXRot(0.0F);
+            setYHeadRot(getYRot());
+            yBodyRot = getYRot();
             if (--eyeTicks == 0) entityData.set(EYE_HURT, false);
             return;
         }
@@ -565,7 +571,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         level().playSound(null, victim.getX(), victim.getY(), victim.getZ(), Titans.sound("titan.bite"), SoundSource.HOSTILE, 1.5F,
                 0.9F + random.nextFloat() * 0.2F);
         blood(victim.getX(), victim.getY() + victim.getBbHeight() * 0.5, victim.getZ(), 25);
-        float bite = kind().chew();
+        // Hangi titan olursa olsun 7 ısırıkta yer (güç sıralaması sadece titanlar arasında)
+        float bite = victim.getMaxHealth() / 7.0F + 0.01F;
         if (victim.getHealth() > bite) {
             victim.invulnerableTime = 0;
             victim.hurt(damageSources().generic(), bite);
@@ -582,7 +589,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         victim.invulnerableTime = 0;
         victim.hurt(damageSources().mobAttack(this), 10000.0F);
         // Titan gücü taşıyan birini yedi: güç bu titana geçer (köylünün ölümüyle silinmeden önce ayrıldı)
-        if (!taken.isEmpty() && !victim.isAlive()) Titans.inherit(this, taken);
+        if (!taken.isEmpty() && !victim.isAlive()) Titans.inherit(this, taken, victim.getType());
     }
 
     /** Elinde tutması gerekmeyen (emirsiz kalmış) yolcuları yavaşça yere bırakır. */
@@ -793,7 +800,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             return state.setAndContinue(RawAnimation.begin().thenPlayAndHold(k.death));
         }
         if (getHeld() >= 0) return state.setAndContinue(loop(k.eat));
-        if (!isEyeHurt() && state.isMoving()) return state.setAndContinue(loop(isAggressive() ? k.run : k.walk));
+        if (isEyeHurt()) return state.setAndContinue(loop(k.hasEyeHurt() ? "eyehurt" : k.idle));
+        if (state.isMoving()) return state.setAndContinue(loop(isAggressive() ? k.run : k.walk));
         return state.setAndContinue(loop(k.idle));
     }
 

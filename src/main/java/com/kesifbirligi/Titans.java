@@ -288,7 +288,64 @@ public class Titans {
             transform(e, tagUuid(e, OWNER));
             return;
         }
-        if (e instanceof Villager && e.getServer() != null) TitanPowers.get(e.getServer()).removeAll(e.getUUID());
+        // Saf titan olan oyuncu öldü (/kill vb.): titan bedeni de ölür
+        if (e instanceof ServerPlayer p && inTitanForm(p)) {
+            Entity body = p.getVehicle();
+            leaveForm(p, false);
+            if (body instanceof PureTitan t && t.isHuman(p) && t.isAlive()) {
+                t.setHuman(null);
+                t.kill();
+            }
+            DEATH_HOLD.remove(p.getUUID());
+            return;
+        }
+        if (isVillagerLike(e) && e.getServer() != null) TitanPowers.get(e.getServer()).removeAll(e.getUUID());
+    }
+
+    /** Vanilla ya da MCA köylüsü. */
+    public static boolean isVillagerLike(Entity e) {
+        if (e instanceof Villager) return true;
+        net.minecraft.resources.ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
+        return id != null && id.getNamespace().equals("mca") && id.getPath().startsWith("male_villager")
+                || id != null && id.getNamespace().equals("mca") && id.getPath().startsWith("female_villager");
+    }
+
+    /** Saf titan oyuncunun eğilme tuşunu basılı tuttuğu süre (tick). */
+    private static final Map<UUID, Integer> DEATH_HOLD = new HashMap<>();
+    private static final int DEATH_HOLD_TICKS = 100;
+
+    /** Tick başında çalışır: binerken eğilme tuşu, oyuncu tick'inde sıfırlanmadan önce okunur. */
+    @SubscribeEvent
+    public static void tickStart(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) tickDeathHold(event.getServer());
+    }
+
+    private static void tickDeathHold(MinecraftServer server) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (!inTitanForm(p) || !p.isShiftKeyDown() || !(p.getVehicle() instanceof PureTitan t) || !t.isHuman(p)) {
+                if (DEATH_HOLD.remove(p.getUUID()) != null && inTitanForm(p)) {
+                    p.displayClientMessage(Component.literal("§7Vazgeçtin."), true);
+                }
+                continue;
+            }
+            int held = DEATH_HOLD.merge(p.getUUID(), 1, Integer::sum);
+            if (held >= DEATH_HOLD_TICKS) {
+                DEATH_HOLD.remove(p.getUUID());
+                server.getPlayerList().broadcastSystemMessage(Component.literal(
+                        "§8☠ " + rpName(server, p.getUUID()) + " titan bedeninde can verdi."), false);
+                t.kill();
+                if (p.isAlive()) {
+                    leaveForm(p, true);
+                }
+                continue;
+            }
+            if (held % 5 == 0) {
+                int left = (DEATH_HOLD_TICKS - held + 19) / 20;
+                int bars = held * 20 / DEATH_HOLD_TICKS;
+                p.displayClientMessage(Keys.line("§4☠ Ölmek için basılı tut ", Keys.SNEAK, " §c" + "▮".repeat(bars) + "§8" + "▮".repeat(20 - bars)
+                        + " §f" + left), true);
+            }
+        }
     }
 
     /** Kraliyet çığlığı: çığlık atanın özel sıvısı enjekte edilmiş olanlar dönüşür. */
@@ -380,7 +437,7 @@ public class Titans {
         return list;
     }
 
-    public static void inherit(PureTitan titan, List<TitanPowers.Power> taken) {
+    public static void inherit(PureTitan titan, List<TitanPowers.Power> taken, @Nullable EntityType<?> eatenType) {
         MinecraftServer server = titan.getServer();
         if (server == null || !(titan.level() instanceof ServerLevel level)) return;
         TitanPowers powers = TitanPowers.get(server);
@@ -404,14 +461,19 @@ public class Titans {
             return;
         }
 
-        Villager villager = EntityType.VILLAGER.create(level);
+        // Yenen köylü hangi türdense (MCA köylüsü dahil) o türde biri doğar
+        Entity made = eatenType != null && eatenType != EntityType.VILLAGER ? eatenType.create(level) : null;
+        LivingEntity villager = made instanceof LivingEntity l && isVillagerLike(l) ? l : EntityType.VILLAGER.create(level);
         titan.discard();
         if (villager == null) {
             for (TitanPowers.Power p : taken) powers.set(p, null);
             return;
         }
         villager.moveTo(titan.getX(), titan.getY(), titan.getZ(), titan.getYRot(), 0.0F);
-        villager.setPersistenceRequired();
+        if (villager instanceof net.minecraft.world.entity.Mob mob) {
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), net.minecraft.world.entity.MobSpawnType.CONVERSION, null, null);
+            mob.setPersistenceRequired();
+        }
         level.addFreshEntity(villager);
         for (TitanPowers.Power p : taken) powers.set(p, new TitanPowers.Holder(villager.getUUID(), true));
         server.getPlayerList().broadcastSystemMessage(Component.literal(
@@ -442,6 +504,7 @@ public class Titans {
             return true;
         });
 
+        tickPowerMoves(server, now);
         if (now % 20 == 0) tickAttacks(server);
         if (now % 10 != 0) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
@@ -822,7 +885,35 @@ public class Titans {
         Entity.RemovalReason reason = e.getRemovalReason();
         if (reason == null || !reason.shouldDestroy()) return;
         TitanPowers powers = TitanPowers.get(e.getServer());
-        if (powers.holds(e.getUUID())) powers.removeAll(e.getUUID());
+        if (!powers.holds(e.getUUID())) return;
+        if (reason == Entity.RemovalReason.KILLED || !(e.level() instanceof ServerLevel level)) {
+            powers.removeAll(e.getUUID());
+            return;
+        }
+        // Ölmeden silindi (MCA köylüyü kendi köylüsüyle değiştirirken böyle yapar): güç, yerine gelen köylüye geçer
+        MOVES.add(new PowerMove(e.getUUID(), level, e.position(), e.getServer().getTickCount() + 10));
+    }
+
+    private record PowerMove(UUID from, ServerLevel level, net.minecraft.world.phys.Vec3 pos, int until) {}
+
+    private static final List<PowerMove> MOVES = new ArrayList<>();
+
+    private static void tickPowerMoves(MinecraftServer server, int now) {
+        if (MOVES.isEmpty()) return;
+        TitanPowers powers = TitanPowers.get(server);
+        MOVES.removeIf(m -> {
+            if (!powers.holds(m.from())) return true;
+            AABB box = new AABB(m.pos(), m.pos()).inflate(2.0);
+            for (LivingEntity c : m.level().getEntitiesOfClass(LivingEntity.class, box,
+                    c -> c.isAlive() && isVillagerLike(c) && !c.getUUID().equals(m.from()) && !powers.holds(c.getUUID()))) {
+                for (TitanPowers.Power p : powersOf(server, m.from())) powers.set(p, new TitanPowers.Holder(c.getUUID(), true));
+                if (c instanceof net.minecraft.world.entity.Mob mob) mob.setPersistenceRequired();
+                return true;
+            }
+            if (now < m.until()) return false;
+            powers.removeAll(m.from());
+            return true;
+        });
     }
 
     private static int list(CommandContext<CommandSourceStack> ctx) {

@@ -65,7 +65,9 @@ public class OdmGearItem extends Item implements GeoItem {
         tip.add(Component.literal("§7Gaz: " + color + gas + "§7/" + Odm.MAX_GAS));
         tip.add(Component.literal("§7Koşum takımını giyip bununla sağ tıkla: Teçhizatı takar."));
         tip.add(Component.literal("§c İki elinde de Manevra Kabzası olmalı."));
-        tip.add(Component.literal("§eG §7/ §eH§7: Sol / sağ kanca. §eBoşluk§7: Gaz (hızlanma)."));
+        tip.add(Keys.key(Keys.LEFT_HOOK).append(Component.literal(" §7/ ")).append(Keys.key(Keys.RIGHT_HOOK)).append(Component.literal("§7: Sol / sağ kanca")));
+        tip.add(Keys.line("§7Gaz (hızlanma): ", Keys.JUMP, ""));
+        tip.add(Keys.key(Keys.FORWARD).append(Component.literal(" §7/ ")).append(Keys.key(Keys.BACK)).append(Component.literal("§7: Yüksel / alçal  ")).append(Keys.key(Keys.LEFT)).append(Component.literal(" §7/ ")).append(Keys.key(Keys.RIGHT)).append(Component.literal("§7: Etrafında dön")));
     }
 
     @Override

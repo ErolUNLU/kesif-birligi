@@ -73,7 +73,7 @@ public class ZekesGlassesItem extends ArmorItem implements GeoItem {
             AABB box = p.getBoundingBox().inflate(RADIUS);
             List<Integer> ids = new ArrayList<>();
             for (LivingEntity e : p.serverLevel().getEntitiesOfClass(LivingEntity.class, box,
-                    e -> e != p && e.isAlive() && (e instanceof Player || e instanceof Villager) && powers.holds(e.getUUID()))) {
+                    e -> e != p && e.isAlive() && (e instanceof Player || Titans.isVillagerLike(e)) && powers.holds(e.getUUID()))) {
                 ids.add(e.getId());
             }
             if (ids.isEmpty() && !SENT.remove(p.getUUID())) continue;

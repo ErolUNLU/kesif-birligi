@@ -113,7 +113,7 @@ public class BladeItem extends Item implements GeoItem {
         if (wear >= MAX_WEAR) {
             InteractionHand hand = holder.getMainHandItem() == stack ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
             eject(stack, holder, hand);
-            if (holder instanceof ServerPlayer p) p.displayClientMessage(Component.literal("§c✖ Bıçağın kırıldı! §7Yenisini takmak için §fR§7'ye bas."), true);
+            if (holder instanceof ServerPlayer p) p.displayClientMessage(Keys.line("§c✖ Bıçağın kırıldı! §7Yenisini tak: ", Keys.RELOAD, ""), true);
         } else {
             State next = wear >= 30 ? State.CHIPPED_3 : wear >= 20 ? State.CHIPPED_2 : wear >= 10 ? State.CHIPPED_1 : State.FRESH;
             CompoundTag tag = stack.getOrCreateTag();
@@ -199,9 +199,9 @@ public class BladeItem extends Item implements GeoItem {
         tip.add(Component.literal("§8Bir titanın etini kesecek kadar sağlam."));
         if (isLoaded(stack)) {
             tip.add(Component.literal("§7Keskinlik: §f" + (MAX_WEAR - wear(stack)) + "§7/" + MAX_WEAR));
-            tip.add(Component.literal("§7Bıçağı çıkarmak için §eR§7'ye bas."));
+            tip.add(Keys.line("§7Bıçağı çıkar: ", Keys.RELOAD, ""));
         } else {
-            tip.add(Component.literal("§7Bıçak takmak için §eR§7'ye bas."));
+            tip.add(Keys.line("§7Bıçak tak: ", Keys.RELOAD, ""));
         }
     }
 
@@ -222,7 +222,7 @@ public class BladeItem extends Item implements GeoItem {
     public void inventoryTick(ItemStack stack, Level level, net.minecraft.world.entity.Entity entity, int slot, boolean selected) {
         if (level.isClientSide() && selected && !isLoaded(stack) && entity instanceof Player p && p.tickCount % 60 == 0
                 && visualState(stack, level.getGameTime()) == State.EMPTY) {
-            p.displayClientMessage(Component.literal("§7Bıçak takılı değil. §eR§7 ile tak."), true);
+            p.displayClientMessage(Keys.line("§7Bıçak takılı değil. Takmak için: ", Keys.RELOAD, ""), true);
         }
     }
 

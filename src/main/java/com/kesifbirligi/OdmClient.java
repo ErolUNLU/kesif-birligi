@@ -127,6 +127,7 @@ public class OdmClient {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         tickRemoteSounds(mc);
+        tickFov(player);
         if (player == null || mc.isPaused()) return;
 
         if (!Odm.wearsGear(player) || player.isSpectator()) {
@@ -900,5 +901,27 @@ public class OdmClient {
         Component l = Component.literal("§f§l⋘ "), r = Component.literal(" §f§l⋙");
         if (LEFT.active) g.drawString(mc.font, l, x - 4 - mc.font.width(l), y - 1, 0xFFFFFF, true);
         if (RIGHT.active) g.drawString(mc.font, r, x + barW + 13, y - 1, 0xFFFFFF, true);
+    }
+
+    // ---------- Boost FOV efekti (DAoT BoostFovHandler) ----------
+
+    private static final float FOV_BOOST_AMOUNT = 20.0F, FOV_CHANGE_SPEED = 0.15F;
+    private static float fov, prevFov;
+
+    private static void tickFov(@javax.annotation.Nullable LocalPlayer player) {
+        prevFov = fov;
+        float target = 0.0F;
+        if (player != null && Odm.wearsGear(player) && (LEFT.latched() || RIGHT.latched())
+                && Minecraft.getInstance().options.keyJump.isDown()) {
+            target = FOV_BOOST_AMOUNT;
+        }
+        fov += (target - fov) * FOV_CHANGE_SPEED;
+        if (Math.abs(fov) < 0.01F) fov = 0.0F;
+    }
+
+    @SubscribeEvent
+    public static void computeFov(net.minecraftforge.client.event.ViewportEvent.ComputeFov event) {
+        if (!event.usedConfiguredFov() || (fov == 0.0F && prevFov == 0.0F)) return;
+        event.setFOV(event.getFOV() + Mth.lerp((float) event.getPartialTick(), prevFov, fov));
     }
 }

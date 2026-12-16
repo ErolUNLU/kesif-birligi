@@ -9,8 +9,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Gradle, Forge ve Minecraft dosyaları önbellekte tutulur: her build'de baştan indirilmez
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('build.gradle', 'settings.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - run: bash gradlew build
       - uses: actions/upload-artifact@v4
         with:
-          name: stronger_scouts
+          name: kesif_birligi
           path: build/libs/*.jar

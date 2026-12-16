@@ -904,10 +904,10 @@ public class OdmClient {
         net.minecraft.world.item.ItemStack grip = mc.player.getMainHandItem();
         if (!(grip.getItem() instanceof BladeItem) || !BladeItem.isLoaded(grip)) grip = mc.player.getOffhandItem();
         if (grip.getItem() instanceof BladeItem && BladeItem.isLoaded(grip)) {
-            float left = 1.0F - BladeItem.wear(grip) / (float) BladeItem.MAX_WEAR;
-            int bw = Math.round(barW * left);
+            float sharp = 1.0F - BladeItem.wear(grip) / (float) BladeItem.MAX_WEAR;
+            int bw = Math.round(barW * sharp);
             g.fill(x, y - 3, x + barW, y - 1, 0xA0000000);
-            g.fill(x, y - 3, x + bw, y - 1, left > 0.5F ? 0xFFC8D0D8 : left > 0.25F ? 0xFFE0C060 : 0xFFE05050);
+            g.fill(x, y - 3, x + bw, y - 1, sharp > 0.5F ? 0xFFC8D0D8 : sharp > 0.25F ? 0xFFE0C060 : 0xFFE05050);
         }
         RenderSystem.disableBlend();
         Component l = Component.literal("§f§l⋘ "), r = Component.literal(" §f§l⋙");

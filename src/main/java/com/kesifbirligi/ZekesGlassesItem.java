@@ -1,0 +1,118 @@
+package com.kesifbirligi;
+
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.PacketDistributor;
+import software.bernie.geckolib.animatable.GeoItem;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.util.GeckoLibUtil;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/** Zeke'nin Gözlüğü (DAoT): takan kişi, yakındaki titan gücü taşıyan oyuncu ve köylüleri duvar arkasından parlıyor görür. */
+@Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
+public class ZekesGlassesItem extends ArmorItem implements GeoItem {
+    private static final double RADIUS = 64.0;
+    /** En son boş olmayan liste gönderilen oyuncular (boş listeyi bir kez göndermek için). */
+    private static final Set<UUID> SENT = new HashSet<>();
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+
+    public ZekesGlassesItem(Properties properties) {
+        super(CloakMaterial.GLASSES, Type.HELMET, properties);
+    }
+
+    @Override
+    public Component getName(ItemStack stack) {
+        return Component.literal("Zeke'nin Gözlüğü");
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
+        tip.add(Component.literal("§7Takınca yakındaki titan gücü taşıyanları"));
+        tip.add(Component.literal("§7duvarların arkasından bile parlıyor görürsün."));
+    }
+
+    public static boolean wears(Player p) {
+        return p.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof ZekesGlassesItem;
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = event.getServer();
+        if (server.getTickCount() % 10 != 0) return;
+        TitanPowers powers = TitanPowers.get(server);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (!wears(p)) {
+                if (SENT.remove(p.getUUID())) send(p, new int[0]);
+                continue;
+            }
+            AABB box = p.getBoundingBox().inflate(RADIUS);
+            List<Integer> ids = new ArrayList<>();
+            for (LivingEntity e : p.serverLevel().getEntitiesOfClass(LivingEntity.class, box,
+                    e -> e != p && e.isAlive() && (e instanceof Player || e instanceof Villager) && powers.holds(e.getUUID()))) {
+                ids.add(e.getId());
+            }
+            if (ids.isEmpty() && !SENT.remove(p.getUUID())) continue;
+            if (!ids.isEmpty()) SENT.add(p.getUUID());
+            send(p, ids.stream().mapToInt(Integer::intValue).toArray());
+        }
+    }
+
+    private static void send(ServerPlayer p, int[] ids) {
+        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.ZekeGlow(ids));
+    }
+
+    @Override
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        consumer.accept(new IClientItemExtensions() {
+            private KbArmorRenderer<ZekesGlassesItem> armor;
+            private ZekesGlassesRenderer item;
+
+            @Override
+            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> original) {
+                if (armor == null) armor = new KbArmorRenderer<>("geo/odm/zeke_glasses_armor.geo.json", "textures/armor/zeke_glasses.png");
+                armor.prepForRender(entity, stack, slot, original);
+                return armor;
+            }
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (item == null) item = new ZekesGlassesRenderer();
+                return item;
+            }
+        });
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return cache;
+    }
+}

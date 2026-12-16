@@ -53,8 +53,8 @@ public class BladeItem extends Item implements GeoItem {
         super(properties);
         SingletonGeoAnimatable.registerSyncedAnimatable(this);
         loadedModifiers = ImmutableMultimap.<Attribute, AttributeModifier>builder()
-                .put(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_UUID, "Bıçak", 5.0, AttributeModifier.Operation.ADDITION))
-                .put(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_UUID, "Bıçak", -2.2, AttributeModifier.Operation.ADDITION))
+                .put(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_UUID, "Bıçak", 7.0, AttributeModifier.Operation.ADDITION))
+                .put(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_UUID, "Bıçak", -2.0, AttributeModifier.Operation.ADDITION))
                 .build();
     }
 
@@ -215,6 +215,15 @@ public class BladeItem extends Item implements GeoItem {
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         addWear(stack, 1, attacker);
         return true;
+    }
+
+    /** Elinde bıçaksız kabza varsa ara ara hatırlatır. */
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, net.minecraft.world.entity.Entity entity, int slot, boolean selected) {
+        if (level.isClientSide() && selected && !isLoaded(stack) && entity instanceof Player p && p.tickCount % 60 == 0
+                && visualState(stack, level.getGameTime()) == State.EMPTY) {
+            p.displayClientMessage(Component.literal("§7Bıçak takılı değil. §eR§7 ile tak."), true);
+        }
     }
 
     @Override

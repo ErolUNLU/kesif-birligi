@@ -60,6 +60,10 @@ public class KesifBirligi {
             () -> new UltrahardBladeItem(new Item.Properties().stacksTo(4)));
     public static final RegistryObject<Item> ODM_HARNESS = ITEMS.register("odm_harness",
             () -> new OdmHarnessItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> ODM_BOOTS = ITEMS.register("odm_boots",
+            () -> new OdmBootsItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> ZEKES_GLASSES = ITEMS.register("zekes_glasses",
+            () -> new ZekesGlassesItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> ODM_GEAR = ITEMS.register("odm_gear",
             () -> new OdmGearItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> GAS_CANISTER = ITEMS.register("gas_canister",

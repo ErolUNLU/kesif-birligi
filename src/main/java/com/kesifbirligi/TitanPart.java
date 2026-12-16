@@ -56,6 +56,12 @@ public class TitanPart extends PartEntity<PureTitan> {
         return size;
     }
 
+    @javax.annotation.Nullable
+    @Override
+    public net.minecraft.world.item.ItemStack getPickResult() {
+        return null;
+    }
+
     @Override
     public boolean shouldBeSaved() {
         return false;

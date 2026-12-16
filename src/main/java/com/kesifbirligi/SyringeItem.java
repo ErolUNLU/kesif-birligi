@@ -81,7 +81,8 @@ public class SyringeItem extends Item {
         }
         Fluid f = fluid(stack);
         if (f.special()) tip.add(Component.literal("§6👑 Kraliyet kanı ve titan gücü taşıyor."));
-        tip.add(Component.literal("§7Bir oyuncuya veya köylüye sağ tık basılı tut: enjekte eder."));
+        tip.add(Component.literal("§7Bir oyuncuya veya köylüye sağ tık basılı tut: Enjekte eder."));
+        tip.add(Component.literal("§7Eğilip havaya sağ tık basılı tut: Kendine enjekte eder."));
         tip.add(Component.literal("§8Enjekte edilen, ölümcül hasar alınca saf titana dönüşür."));
     }
 
@@ -100,9 +101,11 @@ public class SyringeItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        // Havaya sağ tık: sadece boş şırıngayla eğilerek kendi sıvını çekmek
-        if (filled || !player.isShiftKeyDown()) return InteractionResultHolder.pass(stack);
-        if (player instanceof ServerPlayer sp && !Titans.beginSelfDraw(sp)) return InteractionResultHolder.fail(stack);
+        // Havaya eğilerek sağ tık: boşsa kendi sıvını çeker, doluysa kendine enjekte eder
+        if (!player.isShiftKeyDown()) return InteractionResultHolder.pass(stack);
+        if (player instanceof ServerPlayer sp && !(filled ? Titans.beginSelfInject(sp) : Titans.beginSelfDraw(sp))) {
+            return InteractionResultHolder.fail(stack);
+        }
         player.startUsingItem(hand);
         return InteractionResultHolder.consume(stack);
     }

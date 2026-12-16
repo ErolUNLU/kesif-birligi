@@ -57,6 +57,8 @@ public class OdmClient {
     private static final double BASE_PULL = 0.12, DUAL_PULL_MULT = 2.4, DUAL_BOOST_PULL_MULT = 1.5, ORBIT_PULL_MULT = 1.8;
     private static final double BASE_ORBIT = 0.08, DUAL_ORBIT_MULT = 0.4, UPWARD_LIFT = 0.05, BOOST_PULL_MULT = 1.0, BOOST_ORBIT_MULT = 2.5;
     private static final double BOOST_RAMP = 0.0588, BOOST_DECAY = 0.0125, MAX_HOOK_DISTANCE = 250.0;
+    /** İpin dikey çekiş payı, yerçekimi dengesi ve W/S ile yükselme/alçalma gücü. */
+    private static final double VERTICAL_PULL = 0.35, GRAVITY_COMP = 0.072, STEER = 0.06;
 
     private static final HookPoint LEFT = new HookPoint(), RIGHT = new HookPoint();
     private static boolean leftWasLatched, rightWasLatched, wasHooked, wasDual, perching, lastHookSide = true;
@@ -296,7 +298,7 @@ public class OdmClient {
 
         // Gaz: durup asılı kalırken harcanmaz
         double exit = perching ? 0.3 : 0.08;
-        perching = !boostKey && !orbiting && !player.onGround() && player.getDeltaMovement().length() < exit;
+        perching = !boostKey && !orbiting && !mc.options.keyUp.isDown() && !mc.options.keyDown.isDown() && !player.onGround() && player.getDeltaMovement().length() < exit;
         if (perching) {
             gasTicks = 0;
         } else if (++gasTicks >= GAS_INTERVAL) {
@@ -339,11 +341,14 @@ public class OdmClient {
             orbit *= 1.0 + bonus;
         }
 
-        double lift = UPWARD_LIFT;
-        if (boostLevel > 0.01) lift *= 1.0 + boostLevel;
+        // Aynı hizada uçuş: ipin dikey çekişi yumuşatılır, yerçekimi dengelenir. W yükseltir, S alçaltır.
         Vec3 cur = player.getDeltaMovement();
-        Vec3 pullForce = dir.scale(pull);
-        if (pos.y < target.y) pullForce = pullForce.add(0, lift, 0);
+        Vec3 pullForce = new Vec3(dir.x * pull, dir.y * pull * VERTICAL_PULL, dir.z * pull);
+        double vertical = player.onGround() ? 0.0 : GRAVITY_COMP;
+        double steer = STEER * (1.0 + boostLevel);
+        if (mc.options.keyUp.isDown()) vertical += steer;
+        if (mc.options.keyDown.isDown()) vertical -= steer;
+        pullForce = pullForce.add(0, vertical, 0);
         Vec3 orbitForce = Vec3.ZERO;
         if (orbiting) {
             Vec3 right = dir.cross(new Vec3(0, 1, 0)).normalize();
@@ -369,10 +374,9 @@ public class OdmClient {
         } else {
             next = cur.scale(drag).add(pullForce).add(orbitForce);
         }
-        double speed = next.length();
-        if (!player.onGround() && !boostKey && !orbiting && speed < 0.3) {
-            double t = speed / 0.3;
-            next = new Vec3(next.x, next.y * (0.3 + 0.7 * t), next.z);
+        // Dikey hız sınırlanır ki W/S olmadan hizadan kayılmasın
+        if (!mc.options.keyUp.isDown() && !mc.options.keyDown.isDown()) {
+            next = new Vec3(next.x, next.y * 0.85, next.z);
         }
         storedMomentum = next;
         player.setDeltaMovement(next);
@@ -845,6 +849,23 @@ public class OdmClient {
 
     // ---------- Gaz göstergesi (DAoT ODMGasHUD) ----------
 
+    private static final net.minecraft.resources.ResourceLocation XP_ICONS = new net.minecraft.resources.ResourceLocation("textures/gui/icons.png");
+    private static final net.minecraft.resources.ResourceLocation GAS_FILL = new net.minecraft.resources.ResourceLocation(KesifBirligi.MODID, "textures/gui/hud/xp_bar_tan.png");
+    private static final net.minecraft.resources.ResourceLocation GAS_ICON = new net.minecraft.resources.ResourceLocation(KesifBirligi.MODID, "textures/gui/hud/gashudicon.png");
+
+    /** DAoT FancyBar.barRowY: hayatta kalmada kalp ve zırh sıralarının üstü, yaratıcıda hotbar'ın üstü. */
+    private static int barRowY(Minecraft mc, int bottom) {
+        if (mc.gameMode == null || !mc.gameMode.canHurtPlayer()) return bottom - 31;
+        LocalPlayer p = mc.player;
+        float maxHealth = Math.max((float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH), p.getHealth());
+        int absorption = Mth.ceil(p.getAbsorptionAmount());
+        int rows = Mth.ceil((maxHealth + absorption) / 2.0F / 10.0F);
+        int rowHeight = Math.max(10 - (rows - 2), 3);
+        int lift = Math.max(rows - 1, 0) * rowHeight;
+        if (p.getArmorValue() > 0) lift += 10;
+        return bottom - 47 - lift;
+    }
+
     @SubscribeEvent
     public static void hud(RenderGuiOverlayEvent.Post event) {
         if (event.getOverlay() != VanillaGuiOverlay.HOTBAR.type()) return;
@@ -858,16 +879,26 @@ public class OdmClient {
         } else {
             warning = null;
         }
+        // DAoT FancyBar: XP barı zemini, ten rengi dolgu, yanında gaz ikonu; kalplerin üstünde, solda
         int gas = Odm.gas(mc.player);
         float ratio = gas / (float) Odm.MAX_GAS;
-        int barW = 72, x = w / 2 - 91 - barW - 26, y = h - 12;
-        g.fill(x - 1, y - 1, x + barW + 1, y + 6, 0xC0000000);
-        int fill = (int) (barW * ratio);
-        int color = ratio > 0.5F ? 0xFFD2B48C : ratio > 0.2F ? 0xFFE0C060 : 0xFFE05050;
-        g.fill(x, y, x + fill, y + 5, color);
-        g.fill(x, y, x + fill, y + 1, 0x40FFFFFF);
-        g.drawString(mc.font, "§f⛽", x + barW + 3, y - 2, 0xFFFFFF, true);
-        if (LEFT.active) g.drawString(mc.font, "§e§l⋘", x - 12, y - 2, 0xFFFFFF, true);
-        if (RIGHT.active) g.drawString(mc.font, "§e§l⋙", x + barW + 13, y - 2, 0xFFFFFF, true);
+        int barW = 72, x = w / 2 - 91, y = barRowY(mc, h);
+        // Ackerman barıyla çakışmasın: üst üste gelirse onun üstüne çık
+        if (ClientIdentity.ackermanBarVisible() && x + barW > w / 2 - 45 && y + 5 > h - 80 && y < h - 61) y = h - 88;
+        RenderSystem.enableBlend();
+        int left = barW / 2, rightU = 182 - (barW - left);
+        g.blit(XP_ICONS, x, y, 0, 64, left, 5, 256, 256);
+        g.blit(XP_ICONS, x + left, y, rightU, 64, barW - left, 5, 256, 256);
+        int fill = Math.round(barW * Math.max(0.0F, Math.min(1.0F, ratio)));
+        if (fill > 0) {
+            int lw = Math.min(fill, left);
+            g.blit(GAS_FILL, x, y, 0, 0, lw, 5, 182, 5);
+            if (fill > left) g.blit(GAS_FILL, x + left, y, rightU, 0, fill - left, 5, 182, 5);
+        }
+        g.blit(GAS_ICON, x + barW + 2, y - 2, 0, 0, 7, 10, 7, 10);
+        RenderSystem.disableBlend();
+        Component l = Component.literal("§f§l⋘ "), r = Component.literal(" §f§l⋙");
+        if (LEFT.active) g.drawString(mc.font, l, x - 4 - mc.font.width(l), y - 1, 0xFFFFFF, true);
+        if (RIGHT.active) g.drawString(mc.font, r, x + barW + 13, y - 1, 0xFFFFFF, true);
     }
 }

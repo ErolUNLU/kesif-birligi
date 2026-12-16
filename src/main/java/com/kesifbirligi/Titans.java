@@ -120,8 +120,7 @@ public class Titans {
     @Nullable
     private static String injectError(ServerPlayer user, LivingEntity t) {
         if (!(t instanceof Player || t instanceof Villager)) return "Sadece oyunculara ve köylülere enjekte edilebilir.";
-        if (t == user) return "Kendine enjekte edemezsin.";
-        if (t instanceof Player tp && (tp.isCreative() || tp.isSpectator())) return "Bu oyuncuya enjekte edilemez.";
+        if (t != user && t instanceof Player tp && (tp.isCreative() || tp.isSpectator())) return "Bu oyuncuya enjekte edilemez.";
         if (TitanPowers.get(user.server).holds(t.getUUID())) return "Zaten titan gücüne sahip.";
         if (isInjected(t)) return "Zaten enjekte edilmiş.";
         if (inTitanForm(t)) return "Zaten bir titan.";
@@ -175,6 +174,17 @@ public class Titans {
     }
 
     /** Titan kullanıcısının eğilip kendi sıvısını çekmesi. */
+    /** Eğilip dolu şırıngayı kendine enjekte etmek. */
+    public static boolean beginSelfInject(ServerPlayer p) {
+        String error = injectError(p, p);
+        if (error != null) {
+            p.displayClientMessage(Component.literal("§c✖ " + error), true);
+            return false;
+        }
+        SESSIONS.put(p.getUUID(), new Session(p.getUUID(), true));
+        return true;
+    }
+
     public static boolean beginSelfDraw(ServerPlayer p) {
         if (!TitanPowers.get(p.server).holds(p.getUUID())) {
             p.displayClientMessage(Component.literal("§7Kendi sıvını çekmek için titan gücüne sahip olmalısın."), true);
@@ -209,7 +219,12 @@ public class Titans {
         }
     }
 
+    /** Kullanılan şırıngayı sonuçla değiştirir. Yaratıcı modda kullanılan şırınga harcanmaz. */
     private static ItemStack replaceOne(ServerPlayer p, ItemStack used, ItemStack result) {
+        if (p.isCreative()) {
+            if (!ItemStack.isSameItemSameTags(used, result) && !p.getInventory().add(result)) p.drop(result, false);
+            return used;
+        }
         if (used.getCount() <= 1) return result;
         used.shrink(1);
         if (!p.getInventory().add(result)) p.drop(result, false);
@@ -252,9 +267,12 @@ public class Titans {
         if (fluid.special()) target.addTag(OWNER + fluid.source());
         p.level().playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.BOTTLE_EMPTY, SoundSource.PLAYERS, 1.0F, 0.8F);
         p.displayClientMessage(Component.literal("§a✔ Omurilik sıvısı enjekte edildi."), true);
-        if (target instanceof ServerPlayer victim) {
+        if (target == p) {
+            p.sendSystemMessage(Component.literal("§4💉 Omurilik sıvısını kendine enjekte ettin. Ölümcül hasar aldığında saf titana dönüşeceksin..."));
+        } else if (target instanceof ServerPlayer victim) {
             victim.sendSystemMessage(Component.literal("§4💉 Sana omurilik sıvısı enjekte edildi..."));
         }
+        if (p.isCreative()) return stack;
         return replaceOne(p, stack, new ItemStack(KesifBirligi.EMPTY_SYRINGE.get()));
     }
 
@@ -352,14 +370,20 @@ public class Titans {
      * Saf titan, titan gücü taşıyan birini yedi. İçinde insan varsa insan haline döner ve gücü alır (Ymir, Falco gibi).
      * İçinde insan yoksa titan gücü taşıyan bir köylüye dönüşür.
      */
-    public static void inherit(PureTitan titan, LivingEntity eaten) {
+    /** Bu kişinin/köylünün taşıdığı güçler. */
+    public static List<TitanPowers.Power> powersOf(@Nullable MinecraftServer server, UUID id) {
+        List<TitanPowers.Power> list = new ArrayList<>();
+        if (server == null) return list;
+        for (Map.Entry<TitanPowers.Power, TitanPowers.Holder> e : TitanPowers.get(server).map.entrySet()) {
+            if (e.getValue().id().equals(id)) list.add(e.getKey());
+        }
+        return list;
+    }
+
+    public static void inherit(PureTitan titan, List<TitanPowers.Power> taken) {
         MinecraftServer server = titan.getServer();
         if (server == null || !(titan.level() instanceof ServerLevel level)) return;
         TitanPowers powers = TitanPowers.get(server);
-        List<TitanPowers.Power> taken = new ArrayList<>();
-        for (Map.Entry<TitanPowers.Power, TitanPowers.Holder> e : powers.map.entrySet()) {
-            if (e.getValue().id().equals(eaten.getUUID())) taken.add(e.getKey());
-        }
         if (taken.isEmpty()) return;
         String names = String.join(", ", taken.stream().map(p -> p.label).toList());
 
@@ -442,6 +466,8 @@ public class Titans {
 
     @SubscribeEvent
     public static void mount(EntityMountEvent event) {
+        // Sadece sunucuda: istemcide "eldeki" bilgisi gecikmeli gelir, inişi engellerse canlı ekranda havada/görünmez kalır
+        if (event.getLevel().isClientSide()) return;
         if (!event.isDismounting() || !(event.getEntityBeingMounted() instanceof PureTitan t)) return;
         if (t.allowDismount || !t.isAlive() || t.isRemoved()) return;
         Entity rider = event.getEntityMounting();
@@ -583,7 +609,6 @@ public class Titans {
 
     private static void startAttack(ServerPlayer p, List<PureTitan> titans, LivingEntity target) {
         ATTACKS.put(p.getUUID(), target.getUUID());
-        if (target instanceof PureTitan own && p.getUUID().equals(own.getOwner())) own.setCondemned(true);
         for (PureTitan t : titans) {
             if (t == target) continue;
             t.setOrdered(true);
@@ -596,13 +621,18 @@ public class Titans {
     /** Saldırıyı bırakır. release ise ellerindekini yavaşça yere koyarlar. Titanlar önceki modlarına döner. */
     private static void stopAttack(ServerPlayer p, List<PureTitan> titans, boolean release) {
         UUID target = ATTACKS.remove(p.getUUID());
-        if (target != null && p.serverLevel().getEntity(target) instanceof PureTitan own) own.setCondemned(false);
         for (PureTitan t : titans) {
             t.setOrdered(false);
             if (target != null && t.getTarget() != null && t.getTarget().getUUID().equals(target)) t.setTarget(null);
             if (target != null) t.ignore(target, IGNORE_TICKS);
             if (release) t.releaseHeld();
         }
+    }
+
+    /** Sahibi şu an bu titanı öldürtüyor mu: öyleyse olduğu yerde kalır, karşılık vermez. */
+    public static boolean isCondemned(PureTitan t) {
+        UUID owner = t.getOwner();
+        return owner != null && t.getUUID().equals(ATTACKS.get(owner));
     }
 
     /** Saldırı emri sürerken hedef ölene kadar uyarı ekranda kalır. */
@@ -773,7 +803,26 @@ public class Titans {
     }
 
     private static String holderName(MinecraftServer server, TitanPowers.Holder h) {
-        return h.villager() ? "bir köylüde" : rpName(server, h.id());
+        if (!h.villager()) return rpName(server, h.id());
+        for (ServerLevel level : server.getAllLevels()) {
+            Entity e = level.getEntity(h.id());
+            if (e != null) {
+                String name = e.hasCustomName() ? e.getCustomName().getString() + ", " : "";
+                return "bir köylüde (" + name + e.getBlockX() + " " + e.getBlockY() + " " + e.getBlockZ() + ")";
+            }
+        }
+        return "bir köylüde (uzakta)";
+    }
+
+    /** Güç sahibi köylü dünyadan kalıcı olarak kaybolursa (zombileşme, /kill, despawn) güç boşa düşer. */
+    @SubscribeEvent
+    public static void leave(net.minecraftforge.event.entity.EntityLeaveLevelEvent event) {
+        Entity e = event.getEntity();
+        if (event.getLevel().isClientSide() || e instanceof Player || e.getServer() == null) return;
+        Entity.RemovalReason reason = e.getRemovalReason();
+        if (reason == null || !reason.shouldDestroy()) return;
+        TitanPowers powers = TitanPowers.get(e.getServer());
+        if (powers.holds(e.getUUID())) powers.removeAll(e.getUUID());
     }
 
     private static int list(CommandContext<CommandSourceStack> ctx) {

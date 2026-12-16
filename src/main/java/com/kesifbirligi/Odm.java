@@ -138,7 +138,12 @@ public class Odm {
 
     @SubscribeEvent
     public static void fall(LivingFallEvent event) {
-        if (event.getEntity() instanceof Player p && wearsGear(p) && isHooked(p)) event.setCanceled(true);
+        if (event.getEntity() instanceof Player p && wearsGear(p) && isHooked(p)) {
+            event.setCanceled(true);
+            return;
+        }
+        // ODM Botları: düşme hasarı %70 azalır
+        if (OdmBootsItem.wears(event.getEntity())) event.setDistance(event.getDistance() * (1.0F - OdmBootsItem.FALL_DAMAGE_REDUCTION));
     }
 
     @SubscribeEvent

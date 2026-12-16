@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "U U",
+    "L L"
+  ],
+  "key": {
+    "U": {
+      "item": "kesif_birligi:ultrahard_blade"
+    },
+    "L": {
+      "item": "minecraft:leather"
+    }
+  },
+  "result": {
+    "item": "kesif_birligi:odm_boots",
+    "count": 1
+  }
+}

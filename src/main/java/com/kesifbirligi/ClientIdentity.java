@@ -32,6 +32,11 @@ public class ClientIdentity {
 
     private static Net.Power power = new Net.Power(-1, false);
 
+    /** Ackerman barı ekranda mı (gaz barı onunla çakışmasın diye). */
+    public static boolean ackermanBarVisible() {
+        return power.percent() >= 0;
+    }
+
     /** Ackerman gücü şu an açık mı (ODM'de hız bonusu için). */
     public static boolean powerActive() {
         return power.active();

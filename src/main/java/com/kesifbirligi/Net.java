@@ -80,6 +80,9 @@ public class Net {
     /** ODM: istemcide harcanan gaz. */
     public record GasSync(int gas) {}
 
+    /** Zeke'nin Gözlüğü: parlayacak varlık kimlikleri. */
+    public record ZekeGlow(int[] ids) {}
+
     /** Kelepçeli oyuncular (istemci tarafı). */
     public static final java.util.Set<UUID> CUFFED = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
@@ -100,6 +103,10 @@ public class Net {
         });
         CHANNEL.registerMessage(16, GasSync.class, (m, buf) -> buf.writeInt(m.gas()), buf -> new GasSync(buf.readInt()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> Odm.onGasSync(ctx.get().getSender(), m.gas()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(17, ZekeGlow.class, (m, buf) -> buf.writeVarIntArray(m.ids()), buf -> new ZekeGlow(buf.readVarIntArray()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ZekeGlowClient.receive(m.ids())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(13, Reload.class, (m, buf) -> {}, buf -> new Reload(), (m, ctx) -> {

@@ -32,7 +32,29 @@ public class KbCommands {
                 .then(IdentityEvents.kimlik())
                 .then(JobCommands.meslek())
                 .then(IdentityEvents.kan())
-                .then(Titans.titan());
+                .then(Titans.titan())
+                .then(Commands.literal("ense").executes(KbCommands::napes));
+    }
+
+    /** /kb ense: en çok titan ensesi kesenler. */
+    private static int napes(CommandContext<CommandSourceStack> ctx) {
+        var server = ctx.getSource().getServer();
+        var list = new java.util.ArrayList<>(NapeStats.get(server).map.entrySet());
+        list.sort((a, b) -> b.getValue() - a.getValue());
+        StringBuilder sb = new StringBuilder("§c§l⚔ Ense Sıralaması");
+        if (list.isEmpty()) sb.append("\n§8Henüz kimse titan ensesi kesmedi.");
+        for (int i = 0; i < list.size() && i < 10; i++) {
+            var e = list.get(i);
+            String medal = i == 0 ? "§6" : i == 1 ? "§7" : i == 2 ? "§c" : "§8";
+            sb.append("\n").append(medal).append(i + 1).append(". §f").append(Titans.rpName(server, e.getKey()))
+                    .append(" §8- §e").append(e.getValue()).append(" ense");
+        }
+        if (ctx.getSource().getEntity() instanceof net.minecraft.server.level.ServerPlayer p) {
+            sb.append("\n§7Senin: §f").append(NapeStats.get(server).of(p.getUUID())).append(" ense");
+        }
+        String text = sb.toString();
+        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
     }
 
     /** Tıklanabilir yardım: komuta tıklayınca sohbete yazılır. */
@@ -74,6 +96,7 @@ public class KbCommands {
             default -> {
                 line(text, "/kb kimlik", "Kimlik dosyanı açar.");
                 line(text, "/kb meslek", "Meslek komutları.");
+                line(text, "/kb ense", "En çok titan ensesi kesenlerin sıralaması.");
                 if (op) {
                     line(text, "/kb kimlik kart <oyuncu>", "Yeni kimlik kartı verir.");
                     line(text, "/kb kan", "Kan komutları.");

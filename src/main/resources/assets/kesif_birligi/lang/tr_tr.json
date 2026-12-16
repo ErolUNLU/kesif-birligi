@@ -60,5 +60,11 @@
   "subtitles.kesif_birligi.odm.flight": "Rüzgâr",
   "subtitles.kesif_birligi.odm.reeling": "Makara dönüyor",
   "item.kesif_birligi.odm_boots": "ODM Botları",
-  "item.kesif_birligi.zekes_glasses": "Zeke'nin Gözlüğü"
+  "item.kesif_birligi.zekes_glasses": "Zeke'nin Gözlüğü",
+  "death.attack.kesif_birligi.titan": "%1$s, bir %2$s tarafından yendi",
+  "death.attack.kesif_birligi.titan.item": "%1$s, bir %2$s tarafından yendi",
+  "death.attack.kesif_birligi.titan.player": "%1$s bir titan tarafından yendi",
+  "death.attack.kesif_birligi.titan_owned": "%1$s, %2$s komutasındaki bir titan tarafından yendi",
+  "death.attack.kesif_birligi.titan_owned.item": "%1$s, %2$s komutasındaki bir titan tarafından yendi",
+  "death.attack.kesif_birligi.titan_owned.player": "%1$s bir titan tarafından yendi"
 }

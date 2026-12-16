@@ -117,7 +117,6 @@ public class ClientIdentity {
         if (event.phase == TickEvent.Phase.END && Minecraft.getInstance().player != null) {
             while (ClientSetup.WHEEL.consumeClick()) Net.CHANNEL.sendToServer(new Net.Action(-1));
             while (ClientSetup.RELOAD.consumeClick()) Net.CHANNEL.sendToServer(new Net.Reload());
-            while (ClientSetup.TITAN_LIST.consumeClick()) Net.CHANNEL.sendToServer(new Net.ListRequest());
         }
     }
 

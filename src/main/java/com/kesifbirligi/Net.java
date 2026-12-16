@@ -48,11 +48,18 @@ public class Net {
 
     public record ListRequest() {}
 
-    public record TitanEntry(int id, String name, String kind, String state, int x, int y, int z, String dim, boolean selected, boolean here) {}
+    /** flags: 1 nöbette, 2 seni avucunda taşıyor, 4 seni omzunda taşıyor. */
+    public record TitanEntry(int id, String name, String kind, String state, int x, int y, int z, String dim, boolean selected, boolean here, int flags) {}
+
+    /** Titanlarım menüsündeki buton: 0 seç, 2 beni koru, 3 omzuna al, 4 nöbet. id -1: seçimi kaldır. */
+    public record TitanAction(int id, int action) {}
 
     public record TitanList(List<TitanEntry> entries) {}
 
     public record SelectTitan(int id) {}
+
+    /** Ense sayaçları (herkesinki). */
+    public record NapeSync(Map<UUID, Integer> map) {}
 
     public record Power(int percent, boolean active) {}
 
@@ -162,8 +169,9 @@ public class Net {
             b.writeUtf(e.dim());
             b.writeBoolean(e.selected());
             b.writeBoolean(e.here());
+            b.writeVarInt(e.flags());
         }), buf -> new TitanList(buf.readList(b -> new TitanEntry(b.readVarInt(), b.readUtf(), b.readUtf(), b.readUtf(),
-                b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean()))), (m, ctx) -> {
+                b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readVarInt()))), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> TitanScreens.openList(m)));
             ctx.get().setPacketHandled(true);
         });
@@ -172,6 +180,22 @@ public class Net {
             ctx.get().enqueueWork(() -> TitanControl.selectById(p, m.id()));
             ctx.get().setPacketHandled(true);
         });
+        CHANNEL.registerMessage(24, TitanAction.class, (m, buf) -> {
+            buf.writeVarInt(m.id());
+            buf.writeVarInt(m.action());
+        }, buf -> new TitanAction(buf.readVarInt(), buf.readVarInt()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> TitanControl.action(p, m.id(), m.action()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(25, NapeSync.class, (m, buf) -> buf.writeMap(m.map(), (b, id) -> b.writeUUID(id), (b, n) -> b.writeVarInt(n)),
+                buf -> new NapeSync(buf.readMap(b -> b.readUUID(), b -> b.readVarInt())), (m, ctx) -> {
+                    ctx.get().enqueueWork(() -> {
+                        NapeStats.CLIENT.clear();
+                        NapeStats.CLIENT.putAll(m.map());
+                    });
+                    ctx.get().setPacketHandled(true);
+                });
         CHANNEL.registerMessage(13, Reload.class, (m, buf) -> {}, buf -> new Reload(), (m, ctx) -> {
             ctx.get().enqueueWork(() -> BladeItem.handleReload(ctx.get().getSender()));
             ctx.get().setPacketHandled(true);

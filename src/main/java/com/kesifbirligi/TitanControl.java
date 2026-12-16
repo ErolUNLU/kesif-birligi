@@ -25,8 +25,11 @@ public class TitanControl {
     /** Oyuncu -> seçili titanı. Seçiliyken emirler sadece ona gider. */
     private static final Map<UUID, UUID> SELECTED = new HashMap<>();
 
-    /** Emirlerin gideceği titanlar: seçili titan varsa sadece o, yoksa yakındaki bütün titanlar. */
-    public static List<PureTitan> commanded(ServerPlayer p) {
+    /**
+     * Emirlerin gideceği titanlar: seçili titan varsa sadece o, yoksa yakındaki bütün titanlar (nöbettekiler hariç,
+     * nöbeti sadece seçiliyken verilen emir bozar). warn: kimse yoksa oyuncuya söyler.
+     */
+    public static List<PureTitan> commanded(ServerPlayer p, boolean warn) {
         List<PureTitan> all = Titans.owned(p);
         UUID sel = SELECTED.get(p.getUUID());
         if (sel != null) {
@@ -38,10 +41,21 @@ public class TitanControl {
                 SELECTED.remove(p.getUUID());
                 Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.Selected(-1));
             } else {
-                return new ArrayList<>(); // seçili titan çok uzakta
+                if (warn) p.displayClientMessage(Component.literal("§c✖ Seçili titanın (" + label(far) + ") çok uzakta."), true);
+                return new ArrayList<>();
             }
         }
-        return all;
+        List<PureTitan> list = new ArrayList<>();
+        for (PureTitan t : all) if (t.getMode() != PureTitan.GUARD) list.add(t);
+        if (list.isEmpty() && warn) {
+            p.displayClientMessage(Component.literal(all.isEmpty() ? "§c✖ Yakınında seni dinleyen bir titan yok."
+                    : "§c✖ Bütün titanların nöbette. Nöbeti bozmak için Titanlarım menüsünden seç."), true);
+        }
+        return list;
+    }
+
+    public static List<PureTitan> commanded(ServerPlayer p) {
+        return commanded(p, false);
     }
 
     /** Çarkta ikinci satır için: 1 avuçta, 2 omuzda taşınıyor, 4 seçili titan var. */
@@ -52,46 +66,57 @@ public class TitanControl {
         return state;
     }
 
+    /** 12: Titanlarım menüsü. */
     public static void order(ServerPlayer p, int id) {
-        switch (id) {
-            case 12 -> carry(p, 1);
-            case 13 -> carry(p, 2);
-            case 14 -> nameLooked(p);
-            case 15 -> selectLooked(p);
-            case 16 -> guard(p);
+        if (id == 12) sendList(p);
+    }
+
+    /** Titanlarım menüsündeki butonlar: 0 seç, 2 beni koru, 3 omzuna al, 4 nöbet; id -1 ve 0: seçimi kaldır. */
+    public static void action(@Nullable ServerPlayer p, int id, int action) {
+        if (p == null) return;
+        if (id < 0) {
+            if (SELECTED.containsKey(p.getUUID())) select(p, null);
+            sendList(p);
+            return;
+        }
+        Entity e = p.level().getEntity(id);
+        if (!(e instanceof PureTitan t) || !p.getUUID().equals(t.getOwner()) || !t.isAlive()) return;
+        switch (action) {
+            case 0 -> select(p, t.getUUID().equals(SELECTED.get(p.getUUID())) ? null : t);
+            case 2 -> carry(p, t, 1);
+            case 3 -> carry(p, t, 2);
+            case 4 -> guard(p, t);
             default -> {
             }
         }
+        sendList(p);
     }
 
     // ---------- Beni Koru / Omzuna Al ----------
 
-    private static void carry(ServerPlayer p, int how) {
-        if (p.getVehicle() instanceof PureTitan t && t.isCarrying(p)) {
-            boolean same = t.carryMode() == how;
-            t.stopCarry();
+    private static void carry(ServerPlayer p, PureTitan t, int how) {
+        if (p.getVehicle() instanceof PureTitan cur && cur.isCarrying(p)) {
+            boolean same = cur == t && cur.carryMode() == how;
+            cur.stopCarry();
             if (same) {
                 Titans.tell(p, "§fSeni yavaşça yere bıraktı.");
                 return;
             }
         }
-        List<PureTitan> titans = commanded(p);
-        PureTitan best = null;
-        double bestDist = Double.MAX_VALUE;
-        for (PureTitan t : titans) {
-            if (!t.isAlive() || t.getHuman() != null || Titans.isCondemned(t) || t.isEyeHurt()) continue;
-            double d = t.distanceToSqr(p);
-            if (d < bestDist) {
-                bestDist = d;
-                best = t;
-            }
-        }
-        if (best == null) {
-            p.displayClientMessage(Component.literal("§c✖ Seni taşıyabilecek bir titanın yok."), true);
+        if (t.isSleeping()) {
+            p.displayClientMessage(Component.literal("§c✖ " + label(t) + " uyuyor, sadece vurulunca uyanır."), true);
             return;
         }
-        for (PureTitan t : titans) if (t != best && t.wantsToCarry()) t.stopCarry();
-        best.requestCarry(p, how);
+        if (t.getHuman() != null || Titans.isCondemned(t) || t.isEyeHurt()) {
+            p.displayClientMessage(Component.literal("§c✖ " + label(t) + " şu an seni taşıyamaz."), true);
+            return;
+        }
+        if (t.distanceToSqr(p) > 128 * 128) {
+            p.displayClientMessage(Component.literal("§c✖ " + label(t) + " çok uzakta."), true);
+            return;
+        }
+        for (PureTitan o : Titans.owned(p)) if (o != t && o.wantsToCarry()) o.stopCarry();
+        t.requestCarry(p, how);
         Titans.command(p, SoundEvents.RAVAGER_STUNNED, 1.1F, how == 1 ? "Gel, beni koru." : "Gel, beni omzuna al.");
     }
 
@@ -101,16 +126,6 @@ public class TitanControl {
     private static PureTitan lookedOwn(ServerPlayer p) {
         LivingEntity e = Titans.rayTarget(p, 96.0, false);
         return e instanceof PureTitan t && p.getUUID().equals(t.getOwner()) ? t : null;
-    }
-
-    private static void nameLooked(ServerPlayer p) {
-        PureTitan t = lookedOwn(p);
-        if (t == null) {
-            p.displayClientMessage(Component.literal("§c✖ İsim vermek için titanlarından birine bak."), true);
-            return;
-        }
-        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
-                new Net.NameOpen(t.getId(), t.hasCustomName() ? t.getCustomName().getString() : ""));
     }
 
     public static void setName(@Nullable ServerPlayer p, int id, String raw) {
@@ -142,20 +157,6 @@ public class TitanControl {
 
     // ---------- Seç ----------
 
-    private static void selectLooked(ServerPlayer p) {
-        PureTitan t = lookedOwn(p);
-        UUID cur = SELECTED.get(p.getUUID());
-        if (t == null || t.getUUID().equals(cur)) {
-            if (cur == null && t == null) {
-                p.displayClientMessage(Component.literal("§c✖ Seçmek için titanlarından birine bak."), true);
-                return;
-            }
-            select(p, null);
-            return;
-        }
-        select(p, t);
-    }
-
     public static void selectById(@Nullable ServerPlayer p, int id) {
         if (p == null) return;
         Entity e = p.level().getEntity(id);
@@ -183,20 +184,19 @@ public class TitanControl {
 
     // ---------- Nöbet ----------
 
-    private static void guard(ServerPlayer p) {
-        List<PureTitan> titans = commanded(p);
-        if (titans.isEmpty()) {
-            p.displayClientMessage(Component.literal("§c✖ Yakınında seni dinleyen bir titan yok."), true);
+    private static void guard(ServerPlayer p, PureTitan t) {
+        if (t.getMode() == PureTitan.GUARD) {
+            t.setGuard(null);
+            t.setMode(PureTitan.STAY);
+            Titans.tell(p, "§f" + label(t) + " nöbeti bıraktı, bekliyor.");
             return;
         }
-        for (PureTitan t : titans) {
-            if (t.carryMode() != 0 || t.wantsToCarry()) continue;
-            t.setOrdered(false);
-            t.setTarget(null);
-            t.setGuard(t.blockPosition());
-            t.setMode(PureTitan.GUARD);
-        }
-        Titans.command(p, Titans.sound("command.stop"), 0.9F, "Burayı koruyun.");
+        if (t.carryMode() != 0 || t.wantsToCarry()) t.stopCarry();
+        t.setOrderTarget(null);
+        t.setTarget(null);
+        t.setGuard(t.blockPosition());
+        t.setMode(PureTitan.GUARD);
+        Titans.command(p, Titans.sound("command.stop"), 0.9F, label(t) + ", burayı koru.");
     }
 
     // ---------- Titan listesi ----------
@@ -228,7 +228,8 @@ public class TitanControl {
             String dim = level.dimension().location().getPath();
             for (PureTitan t : level.getEntities(KesifBirligi.PURE_TITAN.get(), t -> t.isAlive() && p.getUUID().equals(t.getOwner()))) {
                 entries.add(new Net.TitanEntry(t.getId(), t.hasCustomName() ? t.getCustomName().getString() : "", t.kind().display,
-                        state(t), t.getBlockX(), t.getBlockY(), t.getBlockZ(), dim, t.getUUID().equals(sel), level == p.level()));
+                        state(t), t.getBlockX(), t.getBlockY(), t.getBlockZ(), dim, t.getUUID().equals(sel), level == p.level(),
+                        (t.getMode() == PureTitan.GUARD ? 1 : 0) | (t.isCarrying(p) ? (t.carryMode() == 1 ? 2 : 4) : 0)));
             }
         }
         Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.TitanList(entries));

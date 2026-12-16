@@ -128,6 +128,7 @@ public class OdmClient {
         LocalPlayer player = mc.player;
         tickRemoteSounds(mc);
         tickFov(player);
+        tickGasWarning(player);
         if (player == null || mc.isPaused()) return;
 
         if (!Odm.wearsGear(player) || player.isSpectator()) {
@@ -896,11 +897,42 @@ public class OdmClient {
             g.blit(GAS_FILL, x, y, 0, 0, lw, 5, 182, 5);
             if (fill > left) g.blit(GAS_FILL, x + left, y, rightU, 0, fill - left, 5, 182, 5);
         }
+        // Gaz %20'nin altında: bar kırmızı yanıp söner
+        if (ratio < 0.2F && mc.level != null && (mc.level.getGameTime() / 5) % 2 == 0) g.fill(x, y, x + barW, y + 5, 0x90FF2020);
         g.blit(GAS_ICON, x + barW + 2, y - 2, 0, 0, 7, 10, 7, 10);
+        // Bıçak dayanıklılığı: gaz barının hemen üstünde ince çizgi (DAoT'taki 40 vuruş)
+        net.minecraft.world.item.ItemStack grip = mc.player.getMainHandItem();
+        if (!(grip.getItem() instanceof BladeItem) || !BladeItem.isLoaded(grip)) grip = mc.player.getOffhandItem();
+        if (grip.getItem() instanceof BladeItem && BladeItem.isLoaded(grip)) {
+            float left = 1.0F - BladeItem.wear(grip) / (float) BladeItem.MAX_WEAR;
+            int bw = Math.round(barW * left);
+            g.fill(x, y - 3, x + barW, y - 1, 0xA0000000);
+            g.fill(x, y - 3, x + bw, y - 1, left > 0.5F ? 0xFFC8D0D8 : left > 0.25F ? 0xFFE0C060 : 0xFFE05050);
+        }
         RenderSystem.disableBlend();
         Component l = Component.literal("§f§l⋘ "), r = Component.literal(" §f§l⋙");
         if (LEFT.active) g.drawString(mc.font, l, x - 4 - mc.font.width(l), y - 1, 0xFFFFFF, true);
         if (RIGHT.active) g.drawString(mc.font, r, x + barW + 13, y - 1, 0xFFFFFF, true);
+    }
+
+    // ---------- Gaz uyarısı ----------
+
+    private static int lastGas = -1;
+
+    /** Gaz azalınca ara ara uyarı sesi, bitince ekranda uyarı. */
+    private static void tickGasWarning(@javax.annotation.Nullable LocalPlayer player) {
+        if (player == null || !Odm.wearsGear(player)) {
+            lastGas = -1;
+            return;
+        }
+        int gas = Odm.gas(player);
+        if (gas <= 0 && lastGas > 0) {
+            warn("Gaz bitti!", 2500);
+            player.playSound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.get(), 0.8F, 0.6F);
+        } else if (gas > 0 && gas < Odm.MAX_GAS / 5 && player.tickCount % 40 == 0 && (LEFT.active || RIGHT.active)) {
+            player.playSound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING.get(), 0.5F, 0.6F);
+        }
+        lastGas = gas;
     }
 
     // ---------- Boost FOV efekti (DAoT BoostFovHandler) ----------

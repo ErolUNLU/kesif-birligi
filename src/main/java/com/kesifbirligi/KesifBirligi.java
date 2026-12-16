@@ -25,6 +25,13 @@ import java.util.List;
 @Mod(KesifBirligi.MODID)
 public class KesifBirligi {
     public static final String MODID = "kesif_birligi";
+    /** Titan ısırığı hasarı (ölüm mesajı için): sahipsiz ve birinin komutasındaki titan. */
+    public static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> TITAN_DAMAGE =
+            net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,
+                    new net.minecraft.resources.ResourceLocation(MODID, "titan"));
+    public static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> TITAN_OWNED_DAMAGE =
+            net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,
+                    new net.minecraft.resources.ResourceLocation(MODID, "titan_owned"));
 
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
     public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, MODID);

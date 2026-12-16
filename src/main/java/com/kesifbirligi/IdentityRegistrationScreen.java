@@ -99,6 +99,11 @@ public class IdentityRegistrationScreen extends Screen {
       String title = this.readOnly ? "§2⚔ §6§lPARADİS VATANDAŞ KİMLİK DOSYASI §r§2⚔" : "§2⚔ §6§lPARADİS VATANDAŞ KAYIT DEFTERİ §r§2⚔";
       int tw = this.font.width(title);
       context.drawString(this.font, title, this.left + (480 - tw) / 2, this.top + 10, 16777215, true);
+      if (this.readOnly) {
+         // Ense sayacı
+         String napes = "§c⚔ §7Kesilen ense: §f" + NapeStats.CLIENT.getOrDefault(this.subject(), 0);
+         context.drawString(this.font, napes, this.left + 480 - 14 - this.font.width(napes), this.top + 39, 16777215, true);
+      }
       String sub = this.readOnly
          ? "§7Resmi vatandaş kaydı - Mühürlü, sadece okunur."
          : "§7Paradis Duvarları için adını, soyunu ve boyunu bildir.";

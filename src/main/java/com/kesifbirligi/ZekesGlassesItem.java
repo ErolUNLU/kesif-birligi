@@ -49,8 +49,15 @@ public class ZekesGlassesItem extends ArmorItem implements GeoItem {
         return Component.literal("Zeke'nin Gözlüğü");
     }
 
+    /** Zeke'nin Gözlüğü asla kırılmaz. */
+    @Override
+    public boolean isDamageable(ItemStack stack) {
+        return false;
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
+        tip.add(Component.literal("§bKırılmaz"));
         tip.add(Component.literal("§7Takınca yakındaki titan gücü taşıyanları"));
         tip.add(Component.literal("§7duvarların arkasından bile parlıyor görürsün."));
     }

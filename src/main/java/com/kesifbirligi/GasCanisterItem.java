@@ -56,7 +56,7 @@ public class GasCanisterItem extends Item implements GeoItem {
                 int transfer = Math.min(canister, missing);
                 Odm.setGas(player, Odm.gas(Odm.gear(player)) + transfer);
                 setGas(stack, canister - transfer);
-                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1.0F, 2.0F);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BUCKET_FILL_LAVA, SoundSource.PLAYERS, 1.0F, 2.0F);
                 player.displayClientMessage(Component.literal("§a✔ ODM teçhizatına §f" + transfer + "§a gaz aktarıldı."), true);
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
@@ -72,7 +72,7 @@ public class GasCanisterItem extends Item implements GeoItem {
             if (!level.isClientSide()) {
                 if (!player.isCreative()) inv.shrink(1);
                 setGas(stack, Math.min(current + 25, MAX_GAS));
-                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1.0F, 2.0F);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BUCKET_FILL_LAVA, SoundSource.PLAYERS, 1.0F, 2.0F);
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }

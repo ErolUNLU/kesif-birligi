@@ -76,61 +76,115 @@ public final class TitanScreens {
     }
 
     private static class ListScreen extends Screen {
-        private static final int ROW = 22;
+        private static final int ROW = 26, W = 400;
+        private static final String[] BUTTONS = {"Seç", "İsim", "Koru", "Omuz", "Nöbet"};
+        private static final int[] ACTIONS = {0, 1, 2, 3, 4};
+        private static final int BW = 38;
         private final List<Net.TitanEntry> entries;
         private int scroll;
 
         ListScreen(List<Net.TitanEntry> entries) {
-            super(Component.literal("Titanların"));
+            super(Component.literal("Titanlarım"));
             this.entries = entries;
         }
 
         private int left() {
-            return width / 2 - 170;
+            return width / 2 - W / 2;
         }
 
         private int top() {
-            return 46;
+            return 52;
         }
 
         private int visible() {
-            return Math.max(1, (height - top() - 30) / ROW);
+            return Math.max(1, (height - top() - 20) / ROW);
+        }
+
+        @Override
+        protected void init() {
+            boolean anySelected = entries.stream().anyMatch(Net.TitanEntry::selected);
+            Button clear = Button.builder(Component.literal("Seçimi kaldır"), b -> Net.CHANNEL.sendToServer(new Net.TitanAction(-1, 0)))
+                    .bounds(width / 2 + W / 2 - 90, 24, 90, 18).build();
+            clear.active = anySelected;
+            addRenderableWidget(clear);
+        }
+
+        /** Satırın sağındaki butonun sol kenarı. */
+        private int buttonX(int i) {
+            return left() + W - (BUTTONS.length - i) * (BW + 2);
+        }
+
+        private boolean active(Net.TitanEntry e, int i) {
+            return e.here() || i == 1;
         }
 
         @Override
         public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
             renderBackground(g);
-            g.drawCenteredString(font, "§6§l⚔ Titanların §8(" + entries.size() + ")", width / 2, 16, 0xFFFFFF);
-            g.drawCenteredString(font, "§7Seçmek için tıkla. Seçili titan varken emirler sadece ona gider.", width / 2, 30, 0xFFFFFF);
-            if (entries.isEmpty()) {
-                g.drawCenteredString(font, "§8Hiç titanın yok.", width / 2, height / 2, 0xFFFFFF);
-            }
+            g.drawString(font, "§6§l⚔ Titanlarım §8(" + entries.size() + ")", left(), 22, 0xFFFFFF);
+            g.drawString(font, "§7Seçili titan varken emirler sadece ona gider.", left(), 34, 0xFFFFFF);
+            if (entries.isEmpty()) g.drawCenteredString(font, "§8Hiç titanın yok.", width / 2, height / 2, 0xFFFFFF);
             int x = left(), y = top();
             for (int i = scroll; i < entries.size() && i < scroll + visible(); i++) {
                 Net.TitanEntry e = entries.get(i);
-                boolean hover = mouseX >= x && mouseX < x + 340 && mouseY >= y && mouseY < y + ROW - 2;
-                g.fill(x, y, x + 340, y + ROW - 2, e.selected() ? 0xA0305A30 : hover ? 0x80404040 : 0x80101010);
+                g.fill(x, y, x + W, y + ROW - 2, e.selected() ? 0xA0305A30 : 0x80101010);
                 String name = e.name().isEmpty() ? "§f" + e.kind() : "§e" + e.name() + " §8(" + e.kind() + ")";
-                g.drawString(font, (e.selected() ? "§a◎ " : "") + name, x + 6, y + 2, 0xFFFFFF);
+                g.drawString(font, (e.selected() ? "§a◎ " : "") + name, x + 6, y + 3, 0xFFFFFF);
                 String where = e.here() ? e.x() + " " + e.y() + " " + e.z() : e.dim() + " • " + e.x() + " " + e.z();
-                g.drawString(font, e.state() + " §8• §7" + where, x + 6, y + 11, 0xFFFFFF);
+                g.drawString(font, e.state() + " §8• §7" + where, x + 6, y + 13, 0xFFFFFF);
+                for (int b = 0; b < BUTTONS.length; b++) {
+                    int bx = buttonX(b), by = y + 3;
+                    boolean on = (b == 0 && e.selected()) || (b == 2 && (e.flags() & 2) != 0)
+                            || (b == 3 && (e.flags() & 4) != 0) || (b == 4 && (e.flags() & 1) != 0);
+                    boolean hover = mouseX >= bx && mouseX < bx + BW && mouseY >= by && mouseY < by + 18;
+                    int color = !active(e, b) ? 0xFF202020 : on ? 0xFF2E7D4F : hover ? 0xFF505050 : 0xFF353535;
+                    g.fill(bx, by, bx + BW, by + 18, color);
+                    g.drawCenteredString(font, (active(e, b) ? "§f" : "§8") + BUTTONS[b], bx + BW / 2, by + 5, 0xFFFFFF);
+                }
                 y += ROW;
             }
             super.render(g, mouseX, mouseY, delta);
+            // Butonların açıklaması
+            y = top();
+            for (int i = scroll; i < entries.size() && i < scroll + visible(); i++) {
+                for (int b = 0; b < BUTTONS.length; b++) {
+                    int bx = buttonX(b), by = y + 3;
+                    if (mouseX >= bx && mouseX < bx + BW && mouseY >= by && mouseY < by + 18) {
+                        g.renderTooltip(font, Component.literal(switch (b) {
+                            case 0 -> "Emirler sadece bu titana gitsin (tekrar bas: kaldır)";
+                            case 1 -> "Bu titana isim ver";
+                            case 2 -> "Beni Koru: seni avucuna alır, titan ölmedikçe hasar almazsın";
+                            case 3 -> "Omzuna Al: seni omzuna alır, hasar alabilirsin";
+                            default -> "Nöbet: bulunduğu yeri korur (tekrar bas: bırak)";
+                        }), mouseX, mouseY);
+                    }
+                }
+                y += ROW;
+            }
         }
 
         @Override
         public boolean mouseClicked(double mx, double my, int button) {
-            int x = left(), y = top();
+            if (super.mouseClicked(mx, my, button)) return true;
+            int y = top();
             for (int i = scroll; i < entries.size() && i < scroll + visible(); i++) {
-                if (mx >= x && mx < x + 340 && my >= y && my < y + ROW - 2) {
-                    Net.TitanEntry e = entries.get(i);
-                    if (e.here()) Net.CHANNEL.sendToServer(new Net.SelectTitan(e.id()));
-                    return true;
+                Net.TitanEntry e = entries.get(i);
+                for (int b = 0; b < BUTTONS.length; b++) {
+                    int bx = buttonX(b), by = y + 3;
+                    if (mx >= bx && mx < bx + BW && my >= by && my < by + 18) {
+                        if (!active(e, b)) return true;
+                        if (ACTIONS[b] == 1) {
+                            Minecraft.getInstance().setScreen(new NameScreen(e.id(), e.name()));
+                        } else {
+                            Net.CHANNEL.sendToServer(new Net.TitanAction(e.id(), ACTIONS[b]));
+                            if (ACTIONS[b] == 2 || ACTIONS[b] == 3) onClose();
+                        }
+                        return true;
+                    }
                 }
                 y += ROW;
             }
-            return super.mouseClicked(mx, my, button);
+            return false;
         }
 
         @Override

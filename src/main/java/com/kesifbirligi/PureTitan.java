@@ -83,7 +83,9 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     /** Başka titanlardan yediği yumruk sayısı. */
     private int titanHits;
     /** Sahibinin saldırı emri sürüyor mu (Dur modunda bile saldırır ve yer). */
-    private boolean ordered;
+    @Nullable private UUID orderTarget;
+    /** Dondurulduğu anda baktığı yön (kör, uyku, Dur). NaN: donmuş değil. */
+    private float lockYaw = Float.NaN;
     /** Bırakılan canlılar: Minecraft'ın otomatik yerleştirmesini ezmek için birkaç tick yere konur. */
     private final Map<Integer, Integer> drops = new HashMap<>();
     /** Saldırısı iptal edilen hedefler: bu süre dolana kadar kendiliğinden avlanmaz. */
@@ -437,7 +439,9 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         level().playSound(null, part.getX(), part.getY(), part.getZ(), Titans.sound("titan.slash"), SoundSource.HOSTILE, 4.0F,
                 0.9F + random.nextFloat() * 0.1F);
         blood(part.getX(), part.getY() + 0.5, part.getZ(), 50);
-        return lethal(source);
+        boolean killed = lethal(source);
+        if (killed && source.getEntity() instanceof ServerPlayer p) NapeStats.add(p);
+        return killed;
     }
 
     private void blood(double x, double y, double z, int count) {
@@ -529,11 +533,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
 
         if (eyeTicks > 0) {
             // Kör: elleri gözünde, hiç kıpırdamaz
-            getNavigation().stop();
             reachTicks = 0;
-            setXRot(0.0F);
-            setYHeadRot(getYRot());
-            yBodyRot = getYRot();
+            lockRotation();
             setReach(-1, 0);
             if (eyeTicks % 6 == 0 && level() instanceof ServerLevel sl) {
                 // Gözler buhar çıkararak iyileşir
@@ -563,7 +564,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             Entity held = level().getEntity(getHeld());
             if (!(held instanceof LivingEntity victim) || !held.isAlive() || victim.isDeadOrDying() || held.getVehicle() != this) {
                 setHeld(-1);
-            } else if (owner != null && mode == STAY && !ordered) {
+            } else if (owner != null && mode == STAY && orderTarget == null) {
                 // Dur emri: elinde tutar, çiğnemez
             } else if (heldTicks > 0) {
                 heldTicks--;
@@ -593,16 +594,16 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         if (target == null || target instanceof PureTitan) setReach(-1, 0);
 
         if (frozen()) {
-            // Dur: yerinden, gövdesinden ve başından hiç kıpırdamaz
-            getNavigation().stop();
-            setXRot(0.0F);
-            setYHeadRot(getYRot());
-            yBodyRot = getYRot();
+            // Dur ve uyku: yerinden, gövdesinden ve başından hiç kıpırdamaz
+            lockRotation();
         } else if (target != null) {
+            lockYaw = Float.NaN;
             chase(target);
         } else if (mode == GUARD && guardPos != null) {
+            lockYaw = Float.NaN;
             returnToGuard();
         } else if (owner != null && mode != FREE) {
+            lockYaw = Float.NaN;
             followOwner();
         } else if (getNavigation().isDone() && random.nextInt(240) == 0) {
             // Ara ara kısa yürüyüşler, aralarda durup etrafa bakınır
@@ -685,7 +686,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         double speed;
         if (target != null) {
             speed = k.chaseSpeed();
-            if (ordered) speed *= 2.0;
+            if (orderTarget != null) speed *= 1.3;
             if (running) speed *= 2.0;
         } else if (owner != null && mode == FOLLOW && ownerFarAway()) {
             speed = k.chaseSpeed();
@@ -707,15 +708,10 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     /** Gece uykusu: saf titanlar güneş batınca uyur (anormaller ve emir altındakiler hariç). Vurulunca uyanır. */
     private void tickSleep(@Nullable LivingEntity target) {
         boolean night = level().dimensionType().hasSkyLight() && level().isNight();
-        boolean sleepy = night && kind() != TitanKind.ABNORMAL && wakeTicks <= 0 && target == null && getHeld() < 0
-                && getHuman() == null && !ordered && (owner == null || mode == FREE);
+        // Gece bütün titanlar uyur (sahipliler de); emir uyandırmaz, sadece vurulunca uyanırlar
+        boolean sleepy = night && kind() != TitanKind.ABNORMAL && wakeTicks <= 0 && getHeld() < 0 && getHuman() == null
+                && carryMode() == 0 && (isSleeping() || target == null);
         if (sleepy != isSleeping()) setStateBit(1, sleepy);
-        if (sleepy) {
-            getNavigation().stop();
-            setXRot(0.0F);
-            setYHeadRot(getYRot());
-            yBodyRot = getYRot();
-        }
     }
 
     /** Uyuyan titan saldırıya uğrayınca uyanır. */
@@ -730,7 +726,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         if (guardPos == null) return target;
         double r = 12.0 + kind().height;
         Vec3 center = net.minecraft.world.phys.Vec3.atBottomCenterOf(guardPos);
-        if (target != null && target.position().distanceToSqr(center) > r * r * 2.25 && !ordered) {
+        if (target != null && target.position().distanceToSqr(center) > r * r * 2.25 && orderTarget == null) {
             setTarget(null);
             target = null;
         }
@@ -759,6 +755,23 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         return e instanceof net.minecraft.world.entity.monster.Enemy && validPrey(e);
     }
 
+    /**
+     * Donan titanı dondurulduğu yöne kilitler. Minecraft'ın bakış ve yürüme kontrolleri bu tick'ten sonra çalıştığı için
+     * onların eski hedefleri de silinir, yoksa titanı yavaşça döndürürler.
+     */
+    private void lockRotation() {
+        if (Float.isNaN(lockYaw)) lockYaw = getYRot();
+        getNavigation().stop();
+        getMoveControl().setWantedPosition(getX(), getY(), getZ(), 0.0);
+        setYRot(lockYaw);
+        yRotO = lockYaw;
+        yBodyRot = lockYaw;
+        setYHeadRot(lockYaw);
+        setXRot(0.0F);
+        double yaw = Math.toRadians(lockYaw);
+        getLookControl().setLookAt(getX() - Math.sin(yaw) * 8.0, getEyeY(), getZ() + Math.cos(yaw) * 8.0, 360.0F, 360.0F);
+    }
+
     private void returnToGuard() {
         Vec3 c = Vec3.atBottomCenterOf(guardPos);
         if (c.distanceToSqr(position()) > 9.0) {
@@ -777,6 +790,34 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             if (releaseCarry || e == null || !e.isAlive() || e.getVehicle() != this) {
                 stopCarry();
                 return false;
+            }
+            lockYaw = Float.NaN;
+            LivingEntity target = getTarget();
+            if (orderTarget != null && target != null && target.isAlive() && validPrey(target)) {
+                // Taşırken saldırı: sahibini bırakmadan hedefe gider, diğer eliyle yakalar ya da yumruklar
+                setAggressive(true);
+                if (getHeld() >= 0) {
+                    getNavigation().stop();
+                    Entity held = level().getEntity(getHeld());
+                    if (!(held instanceof LivingEntity victim) || !held.isAlive() || held.getVehicle() != this) setHeld(-1);
+                    else if (heldTicks > 0) heldTicks--;
+                    else if (tickCount % CHEW_INTERVAL == 0) chew(victim);
+                    return true;
+                }
+                prevTargetPos = lastTargetPos;
+                lastTargetPos = target.position();
+                applySpeed(target);
+                chase(target);
+                return true;
+            }
+            if (getHeld() >= 0) {
+                Entity held = level().getEntity(getHeld());
+                if (held instanceof LivingEntity victim && held.isAlive() && held.getVehicle() == this) {
+                    if (heldTicks > 0) heldTicks--;
+                    else if (tickCount % CHEW_INTERVAL == 0) chew(victim);
+                    return true;
+                }
+                setHeld(-1);
             }
             setTarget(null);
             setAggressive(false);
@@ -811,8 +852,11 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     @Override
     public LivingEntity getControllingPassenger() {
         if (carryMode() != 0) {
+            // Saldırı emri sürerken yönetim titanda, bitince sahibine döner
+            if (isAggressive() || getHeld() >= 0) return null;
             Entity e = level().getEntity(getCarried());
             if (e instanceof Player p && p.getVehicle() == this) return p;
+            return null;
         }
         return super.getControllingPassenger();
     }
@@ -837,7 +881,28 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     @Override
     protected float getRiddenSpeed(Player player) {
         boolean sprint = level().isClientSide() && CarryClient.sprinting();
-        return (float) (kind().chaseSpeed() * (sprint ? 1.5 : 0.8));
+        return (float) (kind().chaseSpeed() * (sprint ? 1.5 : 1.0));
+    }
+
+    /**
+     * Minecraft mobları yürürken hızı kendisiyle çarpar (0.27 hız gerçekte çok yavaş olur). Titan kendi yürürken
+     * yön vektörü bire tamamlanır: hız değerleri DAoT'taki gibi doğrudan çalışır ve sürerkenki hızla aynı olur.
+     */
+    @Override
+    public void travel(Vec3 input) {
+        if (!level().isClientSide() && !(getControllingPassenger() instanceof Player) && onGround()) {
+            double len = Math.sqrt(input.x * input.x + input.z * input.z);
+            if (len > 1.0E-4 && len < 1.0) input = new Vec3(input.x / len, input.y, input.z / len);
+        }
+        super.travel(input);
+    }
+
+    /** Sahibini taşırken bir kişiyi de elinde tutabilir. */
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        int others = 0;
+        for (Entity e : getPassengers()) if (!isCarrying(e) && !isHuman(e)) others++;
+        return others == 0;
     }
 
     @Override
@@ -924,7 +989,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         target.stopRiding();
         if (!target.startRiding(this, true)) return;
         setHeld(target.getId());
-        heldTicks = HOLD_TICKS;
+        // Canavarlar beklemeden ezilir, insanlar ve köylüler 4 saniye elde tutulur
+        heldTicks = target instanceof net.minecraft.world.entity.monster.Enemy && !(target instanceof Player) ? 5 : HOLD_TICKS;
         getNavigation().stop();
         if (target instanceof ServerPlayer sp) {
             sp.displayClientMessage(Component.literal("§4§lBir titan seni yakaladı!"), true);
@@ -936,11 +1002,12 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         level().playSound(null, victim.getX(), victim.getY(), victim.getZ(), Titans.sound("titan.bite"), SoundSource.HOSTILE, 1.5F,
                 0.9F + random.nextFloat() * 0.2F);
         blood(victim.getX(), victim.getY() + victim.getBbHeight() * 0.5, victim.getZ(), 25);
-        // Hangi titan olursa olsun 7 ısırıkta yer (güç sıralaması sadece titanlar arasında)
+        // Hangi titan olursa olsun 7 ısırıkta yer (güç sıralaması sadece titanlar arasında); canavarları tek seferde ezer
         float bite = victim.getMaxHealth() / 7.0F + 0.01F;
-        if (victim.getHealth() > bite) {
+        boolean crush = victim instanceof net.minecraft.world.entity.monster.Enemy && !(victim instanceof Player);
+        if (!crush && victim.getHealth() > bite) {
             victim.invulnerableTime = 0;
-            victim.hurt(damageSources().generic(), bite);
+            victim.hurt(titanDamage(), bite);
             return;
         }
         // Son ısırık: yutar
@@ -952,9 +1019,17 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         setTarget(null);
         java.util.List<TitanPowers.Power> taken = Titans.powersOf(getServer(), victim.getUUID());
         victim.invulnerableTime = 0;
-        victim.hurt(damageSources().mobAttack(this), 10000.0F);
+        victim.hurt(titanDamage(), 10000.0F);
         // Titan gücü taşıyan birini yedi: güç bu titana geçer (köylünün ölümüyle silinmeden önce ayrıldı)
         if (!taken.isEmpty() && !victim.isAlive()) Titans.inherit(this, taken, victim.getType());
+    }
+
+    /** Titanın ısırığı: zırh korumaz, ölüm mesajı "bir titan tarafından yendi" ya da "X komutasındaki bir titan". */
+    private DamageSource titanDamage() {
+        var types = level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
+        ServerPlayer o = owner != null && level() instanceof ServerLevel sl ? sl.getServer().getPlayerList().getPlayer(owner) : null;
+        if (o != null) return new DamageSource(types.getHolderOrThrow(KesifBirligi.TITAN_OWNED_DAMAGE), this, o);
+        return new DamageSource(types.getHolderOrThrow(KesifBirligi.TITAN_DAMAGE), this, this);
     }
 
     /** Elinde tutması gerekmeyen (emirsiz kalmış) yolcuları yavaşça yere bırakır. */
@@ -1069,11 +1144,22 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     }
 
     public boolean isOrdered() {
-        return ordered;
+        return orderTarget != null;
     }
 
+    @Nullable
+    public UUID getOrderTarget() {
+        return orderTarget;
+    }
+
+    /** Sahibinin saldırı emri: bu titanın hedefi (null: emir yok). */
+    public void setOrderTarget(@Nullable UUID id) {
+        orderTarget = id;
+    }
+
+    /** Eski kullanım: emir kaldırılır. */
     public void setOrdered(boolean ordered) {
-        this.ordered = ordered;
+        if (!ordered) orderTarget = null;
     }
 
     /** İptal edilen hedefe bir süre kendiliğinden saldırmaz. */
@@ -1109,6 +1195,12 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     /** Yakalanan kişi titanın elinde ayakta durur. */
     @Override
     public boolean shouldRiderSit() {
+        return false;
+    }
+
+    /** Titanlara hiçbir efekt işlemez (kraliyet çığlığı, iksirler vb.). */
+    @Override
+    public boolean canBeAffected(net.minecraft.world.effect.MobEffectInstance effect) {
         return false;
     }
 

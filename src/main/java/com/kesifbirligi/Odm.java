@@ -142,7 +142,7 @@ public class Odm {
             event.setCanceled(true);
             return;
         }
-        // ODM Botları: düşme hasarı %70 azalır
+        // ODM Botları: düşme hasarı %90 azalır
         if (OdmBootsItem.wears(event.getEntity())) event.setDistance(event.getDistance() * (1.0F - OdmBootsItem.FALL_DAMAGE_REDUCTION));
     }
 

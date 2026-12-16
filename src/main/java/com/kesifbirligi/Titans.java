@@ -103,6 +103,18 @@ public class Titans {
         }
     }
 
+    /** Taşınan oyuncunun okları ve fırlattıkları, onu taşıyan titanın gövdesine, ensesine ve gözüne çarpmaz. */
+    @SubscribeEvent
+    public static void projectileImpact(net.minecraftforge.event.entity.ProjectileImpactEvent event) {
+        if (!(event.getRayTraceResult() instanceof net.minecraft.world.phys.EntityHitResult hit)) return;
+        Entity e = hit.getEntity();
+        Entity root = e instanceof TitanPart part ? part.getParent() : e;
+        Entity owner = event.getProjectile().getOwner();
+        if (owner != null && root instanceof PureTitan t && t.isCarrying(owner)) {
+            event.setCanceled(true); // iptal edilince ok uçmaya devam eder
+        }
+    }
+
     /** Dönüşen kişi hasar almaz. */
     @SubscribeEvent
     public static void transformingAttacked(net.minecraftforge.event.entity.living.LivingAttackEvent event) {
@@ -742,9 +754,17 @@ public class Titans {
             // Emir yokken titanların kendi yakaladıkları: Saldır ile bırakılır
             List<PureTitan> holding = titans.stream().filter(t -> t.getHeld() >= 0).toList();
             if (!holding.isEmpty()) {
-                boolean lookingAtHeld = look != null && holding.stream().anyMatch(t -> t.getHeld() == look.getId());
+                // Elindekine bakarak Saldır: kaldığı yerden yemeye devam eder; boşluğa bakarak: yere bırakır
+                List<PureTitan> onLook = look == null ? List.of() : holding.stream().filter(t -> t.getHeld() == look.getId()).toList();
+                if (!onLook.isEmpty()) {
+                    q.remove(look.getUUID());
+                    q.add(0, look.getUUID());
+                    onLook.forEach(t -> t.setOrderTarget(look.getUUID()));
+                    tell(p, "§fYiyin! §8(§c" + look.getDisplayName().getString() + "§8)");
+                    return;
+                }
                 holding.forEach(t -> t.releaseHeldAndIgnore(IGNORE_TICKS));
-                if (look == null || lookingAtHeld) {
+                if (look == null) {
                     tell(p, "§fBırakın!");
                     return;
                 }
@@ -935,23 +955,23 @@ public class Titans {
 
         // ver <oyuncu|köylü> <güç>
         var ver = Commands.literal("ver");
-        PlayerArg.player(ver, "isim", target -> target.then(Commands.argument("titan", StringArgumentType.word())
-                .suggests(Titans::suggestPowers).executes(Titans::addPlayer)));
-        PlayerArg.literal(ver, lit -> lit.then(Commands.argument("titan", StringArgumentType.word())
-                .suggests(Titans::suggestPowers).executes(Titans::addVillager)), "köylü", "koylu");
+        PlayerArg.player(ver, "isim", target -> {
+            for (TitanPowers.Power pw : TitanPowers.Power.values()) target.then(Commands.literal(pw.word()).executes(ctx -> addPlayer(ctx, pw)));
+            return target;
+        });
+        PlayerArg.literal(ver, lit -> {
+            for (TitanPowers.Power pw : TitanPowers.Power.values()) lit.then(Commands.literal(pw.word()).executes(ctx -> addVillager(ctx, pw)));
+            return lit;
+        }, "köylü");
         root.then(ver);
 
         // al <oyuncu|köylü|güç>
         var al = Commands.literal("al");
-        PlayerArg.literal(al, lit -> lit.executes(Titans::removeVillager), "köylü", "koylu");
-        al.then(Commands.argument("hedef", StringArgumentType.string())
-                .suggests((ctx, b) -> {
-                    PlayerArg.suggest(ctx, b);
-                    return SharedSuggestionProvider.suggest(Arrays.stream(TitanPowers.Power.values()).map(p -> p.id), b);
-                })
-                .executes(Titans::remove));
-        al.then(Commands.argument("hedef" + PlayerArg.SELECTOR, net.minecraft.commands.arguments.EntityArgument.player())
-                .executes(Titans::remove));
+        PlayerArg.literal(al, lit -> lit.executes(Titans::removeVillager), "köylü");
+        for (TitanPowers.Power pw : TitanPowers.Power.values()) al.then(Commands.literal(pw.word()).executes(ctx -> removePower(ctx, pw)));
+        al.then(Commands.argument("hedef", StringArgumentType.string()).suggests(PlayerArg::suggest).executes(Titans::remove));
+        al.then(Commands.literal("@s").executes(Titans::remove));
+        al.then(Commands.literal("@p").executes(Titans::remove));
         root.then(al);
 
         root.then(Commands.literal("kontrol").executes(Titans::list));
@@ -960,12 +980,13 @@ public class Titans {
         PlayerArg.literal(root, lit -> {
             PlayerArg.player(lit, "isim", target -> target.executes(Titans::release));
             return lit;
-        }, "geridönüştür", "geridonustur");
+        }, "geridönüştür");
 
         // çağır <tür>
-        PlayerArg.literal(root, lit -> lit.then(Commands.argument("tur", StringArgumentType.word())
-                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(Arrays.stream(TitanKind.values()).map(TitanKind::id), b))
-                .executes(Titans::summon)), "çağır", "cagir");
+        PlayerArg.literal(root, lit -> {
+            for (TitanKind k : TitanKind.values()) lit.then(Commands.literal(k.id()).executes(ctx -> summon(ctx, k)));
+            return lit;
+        }, "çağır");
 
         // enjekte <hedef|köylü> [kaynak]
         var enjekte = Commands.literal("enjekte");
@@ -984,7 +1005,7 @@ public class Titans {
                 return v == null ? 0 : inject(ctx, v, true);
             }));
             return lit;
-        }, "köylü", "koylu");
+        }, "köylü");
         root.then(enjekte);
 
         // temizle <hedef|köylü>
@@ -993,7 +1014,7 @@ public class Titans {
         PlayerArg.literal(temizle, lit -> lit.executes(ctx -> {
             LivingEntity v = lookedVillager(ctx);
             return v == null ? 0 : clean(ctx, v);
-        }), "köylü", "koylu");
+        }), "köylü");
         root.then(temizle);
 
         // isim [yeni isim]: baktığın titana
@@ -1004,13 +1025,7 @@ public class Titans {
         return root;
     }
 
-    private static int summon(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        TitanKind kind = TitanKind.byName(StringArgumentType.getString(ctx, "tur"));
-        if (kind == null) {
-            ctx.getSource().sendFailure(Component.literal("Böyle bir titan türü yok. Seçenekler: "
-                    + String.join(", ", Arrays.stream(TitanKind.values()).map(TitanKind::id).toList())));
-            return 0;
-        }
+    private static int summon(CommandContext<CommandSourceStack> ctx, TitanKind kind) throws CommandSyntaxException {
         ServerLevel level = ctx.getSource().getLevel();
         Vec3 at = ctx.getSource().getPosition();
         if (ctx.getSource().getEntity() instanceof ServerPlayer p) {
@@ -1111,9 +1126,7 @@ public class Titans {
         return false;
     }
 
-    private static int addPlayer(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        TitanPowers.Power power = power(ctx);
-        if (power == null) return 0;
+    private static int addPlayer(CommandContext<CommandSourceStack> ctx, TitanPowers.Power power) throws CommandSyntaxException {
         ServerPlayer target = PlayerArg.resolve(ctx, "isim");
         TitanPowers powers = TitanPowers.get(ctx.getSource().getServer());
         if (!free(ctx, powers, power)) return 0;
@@ -1133,9 +1146,7 @@ public class Titans {
         return null;
     }
 
-    private static int addVillager(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        TitanPowers.Power power = power(ctx);
-        if (power == null) return 0;
+    private static int addVillager(CommandContext<CommandSourceStack> ctx, TitanPowers.Power power) throws CommandSyntaxException {
         LivingEntity v = lookedVillager(ctx);
         if (v == null) return 0;
         TitanPowers powers = TitanPowers.get(ctx.getSource().getServer());
@@ -1158,24 +1169,19 @@ public class Titans {
         return n;
     }
 
+    private static int removePower(CommandContext<CommandSourceStack> ctx, TitanPowers.Power power) {
+        TitanPowers powers = TitanPowers.get(ctx.getSource().getServer());
+        if (powers.map.get(power) == null) {
+            ctx.getSource().sendFailure(Component.literal(power.label + " zaten kimsede değil."));
+            return 0;
+        }
+        powers.set(power, null);
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + power.label + " gücü kaldırıldı."), true);
+        return 1;
+    }
+
     private static int remove(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         TitanPowers powers = TitanPowers.get(ctx.getSource().getServer());
-        String arg;
-        try {
-            arg = StringArgumentType.getString(ctx, "hedef");
-        } catch (IllegalArgumentException e) {
-            arg = "";
-        }
-        TitanPowers.Power power = TitanPowers.Power.byId(arg);
-        if (power != null) {
-            if (powers.map.get(power) == null) {
-                ctx.getSource().sendFailure(Component.literal(power.label + " zaten kimsede değil."));
-                return 0;
-            }
-            powers.set(power, null);
-            ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + power.label + " gücü kaldırıldı."), true);
-            return 1;
-        }
         ServerPlayer target = PlayerArg.resolve(ctx, "hedef");
         int n = powers.removeAll(target.getUUID());
         if (n == 0) {

@@ -813,6 +813,10 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             if (getHeld() >= 0) {
                 Entity held = level().getEntity(getHeld());
                 if (held instanceof LivingEntity victim && held.isAlive() && held.getVehicle() == this) {
+                    // Saldırı emri yokken: Dur'daysa elinde tutar (yemez), kontrol sahibine döner
+                    setAggressive(false);
+                    setReach(-1, 0);
+                    if (owner != null && mode == STAY) return true;
                     if (heldTicks > 0) heldTicks--;
                     else if (tickCount % CHEW_INTERVAL == 0) chew(victim);
                     return true;
@@ -837,6 +841,16 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         double reach = getBbWidth() * 0.5 + kind().height * 0.3 + 2.0;
         double dx = p.getX() - getX(), dz = p.getZ() - getZ();
         if (dx * dx + dz * dz <= reach * reach) {
+            // Eli yetişmeli: çok yukarıda (kule, çatı) ya da arada duvar varsa alamaz, altında bekler
+            double dy = p.getY() - getY();
+            if (dy <= -3.0 || dy >= kind().height || !canReach(p)) {
+                getNavigation().stop();
+                setReach(p.getId(), 1);
+                if (carryWaitTicks % 60 == 0) {
+                    p.displayClientMessage(Component.literal("§c✖ Titanının eli sana yetişmiyor. Biraz aşağı in ya da açık bir yere çık."), true);
+                }
+                return true;
+            }
             setReach(p.getId(), 4);
             if (!startCarry(p, carryWant)) carryFor = null;
         } else if (tickCount % 10 == 0 || getNavigation().isDone()) {
@@ -852,8 +866,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     @Override
     public LivingEntity getControllingPassenger() {
         if (carryMode() != 0) {
-            // Saldırı emri sürerken yönetim titanda, bitince sahibine döner
-            if (isAggressive() || getHeld() >= 0) return null;
+            // Saldırı emri sürerken yönetim titanda, bitince (elinde tutsak olsa bile) sahibine döner
+            if (isAggressive()) return null;
             Entity e = level().getEntity(getCarried());
             if (e instanceof Player p && p.getVehicle() == this) return p;
             return null;

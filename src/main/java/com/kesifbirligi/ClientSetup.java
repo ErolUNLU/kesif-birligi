@@ -40,6 +40,11 @@ public class ClientSetup {
             ItemProperties.register(KesifBirligi.SYRINGE.get(),
                     new ResourceLocation(KesifBirligi.MODID, "royal"),
                     (stack, level, entity, seed) -> SyringeItem.fluid(stack).special() ? 1.0F : 0.0F);
+            // DAoT: kullanırken eğiliyorsan (kendinden çekme / kendine basma) şırınga ucu sana döner, yoksa ileri bakar
+            net.minecraft.client.renderer.item.ClampedItemPropertyFunction pulling = (stack, level, entity, seed) ->
+                    entity == null || !entity.isUsingItem() || entity.getUseItem() != stack ? 0.0F : entity.isShiftKeyDown() ? 1.0F : 0.5F;
+            ItemProperties.register(KesifBirligi.SYRINGE.get(), new ResourceLocation("pulling"), pulling);
+            ItemProperties.register(KesifBirligi.EMPTY_SYRINGE.get(), new ResourceLocation("pulling"), pulling);
         });
     }
 

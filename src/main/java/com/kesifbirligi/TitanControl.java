@@ -63,6 +63,7 @@ public class TitanControl {
         int state = 0;
         if (p.getVehicle() instanceof PureTitan t && t.isCarrying(p)) state |= t.carryMode() == 1 ? 1 : 2;
         if (SELECTED.containsKey(p.getUUID())) state |= 4;
+        if (ShifterStamina.stealth(p)) state |= 8;
         return state;
     }
 

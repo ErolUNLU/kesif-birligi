@@ -23,7 +23,6 @@ public class KbCommands {
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(build("kb"));
         event.getDispatcher().register(build("keşifbirliği"));
-        event.getDispatcher().register(build("kesifbirligi"));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> build(String name) {

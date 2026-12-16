@@ -1,0 +1,147 @@
+package com.kesifbirligi;
+
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.PacketDistributor;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * DAoT'un şifter yenilenmesi ve dayanıklılığı (ModNetworking.tickShifterRegeneration / tickShifterStamina):
+ * titan gücü taşıyan oyuncular görünmez Yenilenme I alır, iyileşirken buhar çıkar ve dayanıklılık harcanır.
+ * Dayanıklılık kendiliğinden dolar (Canavar 3 kat hızlı, kraliyet kanı %15 hızlı). Gizlilik modunda yenilenme durur.
+ */
+@Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
+public class ShifterStamina {
+    public static final String STEALTH_TAG = "titan_stealth";
+    private static final Map<UUID, Float> STAMINA = new HashMap<>();
+
+    /** DAoT'ta Kurucu şifter sayılmaz (yenilenme ve dayanıklılık yok). */
+    public static boolean isShifter(ServerPlayer p) {
+        for (TitanPowers.Power pw : Titans.powersOf(p.server, p.getUUID())) if (pw != TitanPowers.Power.KURUCU) return true;
+        return false;
+    }
+
+    private static boolean has(List<TitanPowers.Power> powers, TitanPowers.Power pw) {
+        return powers.contains(pw);
+    }
+
+    /** DAoT varsayılanları: Zırhlı 4000, Canavar 6000, diğerleri 2000. */
+    public static float maxStamina(ServerPlayer p) {
+        List<TitanPowers.Power> powers = Titans.powersOf(p.server, p.getUUID());
+        if (has(powers, TitanPowers.Power.SALDIRI)) return 2000.0F;
+        if (has(powers, TitanPowers.Power.ZIRHLI)) return 4000.0F;
+        if (has(powers, TitanPowers.Power.MUAZZAM) || has(powers, TitanPowers.Power.DISI)) return 2000.0F;
+        if (has(powers, TitanPowers.Power.CANAVAR)) return 6000.0F;
+        return 2000.0F;
+    }
+
+    public static float get(ServerPlayer p) {
+        return STAMINA.getOrDefault(p.getUUID(), maxStamina(p));
+    }
+
+    public static void set(ServerPlayer p, float value) {
+        STAMINA.put(p.getUUID(), Math.max(0.0F, Math.min(maxStamina(p), value)));
+    }
+
+    public static boolean stealth(ServerPlayer p) {
+        return p.getTags().contains(STEALTH_TAG);
+    }
+
+    /** Çarktaki Gizlilik: DAoT'taki gibi açılıp kapanır. */
+    public static void toggleStealth(ServerPlayer p) {
+        if (!isShifter(p)) {
+            p.displayClientMessage(Component.literal("§c✖ Titan gücün yok."), true);
+            return;
+        }
+        if (stealth(p)) {
+            p.removeTag(STEALTH_TAG);
+            p.displayClientMessage(Component.literal("§cTitan gizliliği kapandı"), true);
+        } else {
+            p.addTag(STEALTH_TAG);
+            p.displayClientMessage(Component.literal("§aTitan gizliliği açıldı"), true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = event.getServer();
+        int now = server.getTickCount();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            boolean shifter = isShifter(p);
+            regenerate(p, shifter, now);
+            if (!shifter) {
+                if (STAMINA.remove(p.getUUID()) != null || now % 100 == 0) {
+                    Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.StaminaSync(-1.0F, 0.0F, false));
+                }
+                continue;
+            }
+            List<TitanPowers.Power> powers = Titans.powersOf(server, p.getUUID());
+            float max = maxStamina(p);
+            float stamina = get(p);
+            MobEffectInstance regen = p.getEffect(MobEffects.REGENERATION);
+            boolean healing = regen != null && regen.isAmbient() && p.getHealth() < p.getMaxHealth();
+            if (healing) {
+                stamina = Math.max(0.0F, stamina - 0.12F);
+            } else {
+                float rate = has(powers, TitanPowers.Power.CANAVAR) ? 0.714F : 0.238F;
+                if (IdentityData.get(server).of(p.getUUID()).blood() == Bloodline.ROYAL) rate *= 1.15F;
+                stamina = Math.min(max, stamina + rate);
+            }
+            STAMINA.put(p.getUUID(), stamina);
+            if (now % 10 == 0) {
+                float s = stamina;
+                Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.StaminaSync(s, max, has(powers, TitanPowers.Power.CANAVAR)));
+            }
+        }
+    }
+
+    private static void regenerate(ServerPlayer p, boolean shifter, int now) {
+        if (shifter && p.isAlive() && p.getHealth() < p.getMaxHealth()) {
+            if (stealth(p) || get(p) <= 0.0F) {
+                removeOurRegen(p);
+                return;
+            }
+            MobEffectInstance existing = p.getEffect(MobEffects.REGENERATION);
+            if (existing == null || existing.getDuration() < 40) {
+                p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 0, true, false, true));
+            }
+            if (IdentityData.get(p.server).of(p.getUUID()).blood() == Bloodline.ROYAL) p.heal(0.15F / 50.0F);
+            // İyileşirken buhar ve hafif tıslama
+            double x = p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.8;
+            double y = p.getY() + p.getBbHeight() * 0.5 + (p.getRandom().nextDouble() - 0.5) * 0.6;
+            double z = p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.8;
+            p.serverLevel().sendParticles(ParticleTypes.CLOUD, x, y, z, 1, 0.0, 0.02, 0.0, 0.01);
+            if (now % 10 == 0) {
+                p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.15F, 1.0F);
+            }
+            return;
+        }
+        removeOurRegen(p);
+    }
+
+    /** Sadece bizim verdiğimiz (ambient) yenilenmeyi kaldırır, iksirlerinkine dokunmaz. */
+    private static void removeOurRegen(ServerPlayer p) {
+        MobEffectInstance existing = p.getEffect(MobEffects.REGENERATION);
+        if (existing != null && existing.isAmbient()) p.removeEffect(MobEffects.REGENERATION);
+    }
+
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        STAMINA.remove(event.getEntity().getUUID());
+    }
+}

@@ -21,15 +21,13 @@ public class SettingsCommand {
         royal.then(Commands.literal("hepsi").executes(ctx -> show(ctx, 0, 2))
                 .then(Commands.argument("deger", IntegerArgumentType.integer(0, 60)).executes(ctx ->
                         set(ctx, 0, 2, IntegerArgumentType.getInteger(ctx, "deger")))));
-        royal.then(leaf("zayiflik", 0)).then(leaf("zayıflık", 0)).then(leaf("madenci", 1))
-                .then(leaf("yavaslik", 2)).then(leaf("yavaşlık", 2));
+        royal.then(leaf("zayıflık", 0)).then(leaf("madenci", 1)).then(leaf("yavaşlık", 2));
 
         var ackerman = Commands.literal("ackerman").executes(ctx -> show(ctx, 3, 6));
         ackerman.then(Commands.literal("hepsi").executes(ctx -> show(ctx, 3, 6))
                 .then(Commands.argument("deger", IntegerArgumentType.integer(0, 10)).executes(ctx ->
                         set(ctx, 3, 6, IntegerArgumentType.getInteger(ctx, "deger")))));
-        ackerman.then(leaf("hiz", 3)).then(leaf("hız", 3)).then(leaf("guc", 4)).then(leaf("güç", 4))
-                .then(leaf("dayaniklilik", 5)).then(leaf("dayanıklılık", 5)).then(leaf("kalp", 6));
+        ackerman.then(leaf("hız", 3)).then(leaf("güç", 4)).then(leaf("dayanıklılık", 5)).then(leaf("kalp", 6));
 
         return target.executes(ctx -> show(ctx, 0, 6)).then(royal).then(ackerman);
     }

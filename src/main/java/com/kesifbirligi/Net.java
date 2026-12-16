@@ -58,6 +58,9 @@ public class Net {
 
     public record SelectTitan(int id) {}
 
+    /** Şifter dayanıklılığı (stamina < 0: bar gizlenir). */
+    public record StaminaSync(float stamina, float max, boolean beast) {}
+
     /** Ense sayaçları (herkesinki). */
     public record NapeSync(Map<UUID, Integer> map) {}
 
@@ -196,6 +199,14 @@ public class Net {
                     });
                     ctx.get().setPacketHandled(true);
                 });
+        CHANNEL.registerMessage(26, StaminaSync.class, (m, buf) -> {
+            buf.writeFloat(m.stamina());
+            buf.writeFloat(m.max());
+            buf.writeBoolean(m.beast());
+        }, buf -> new StaminaSync(buf.readFloat(), buf.readFloat(), buf.readBoolean()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> StaminaHud.receive(m)));
+            ctx.get().setPacketHandled(true);
+        });
         CHANNEL.registerMessage(13, Reload.class, (m, buf) -> {}, buf -> new Reload(), (m, ctx) -> {
             ctx.get().enqueueWork(() -> BladeItem.handleReload(ctx.get().getSender()));
             ctx.get().setPacketHandled(true);

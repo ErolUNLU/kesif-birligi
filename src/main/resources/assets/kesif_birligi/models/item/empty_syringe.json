@@ -1,4 +1,21 @@
 {
   "parent": "minecraft:item/generated",
-  "textures": { "layer0": "kesif_birligi:item/empty_syringe" }
+  "gui_light": "front",
+  "textures": {
+    "layer0": "kesif_birligi:item/empty_syringe"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "pulling": 0.5
+      },
+      "model": "kesif_birligi:item/empty_syringe_pulling_self"
+    },
+    {
+      "predicate": {
+        "pulling": 1
+      },
+      "model": "kesif_birligi:item/empty_syringe_pulling"
+    }
+  ]
 }

@@ -107,6 +107,16 @@ public final class TitanScreens {
                     .bounds(width / 2 + W / 2 - 90, 24, 90, 18).build();
             clear.active = anySelected;
             addRenderableWidget(clear);
+            // Seni taşıyan titan varsa: aşağı inip aramadan oradan in
+            for (Net.TitanEntry e : entries) {
+                if ((e.flags() & 6) == 0) continue;
+                boolean hand = (e.flags() & 2) != 0;
+                addRenderableWidget(Button.builder(Component.literal(hand ? "Korumadan in" : "Omuzdan in"), b -> {
+                    Net.CHANNEL.sendToServer(new Net.TitanAction(e.id(), hand ? 2 : 3));
+                    onClose();
+                }).bounds(width / 2 + W / 2 - 90 - 4 - 90, 24, 90, 18).build());
+                break;
+            }
         }
 
         /** Satırın sağındaki butonun sol kenarı. */

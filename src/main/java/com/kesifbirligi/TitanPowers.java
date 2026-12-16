@@ -24,6 +24,21 @@ public class TitanPowers extends SavedData {
 
         public final String id, label;
 
+        /** Komutlarda yazılan Türkçe ad. */
+        public String word() {
+            return switch (this) {
+                case KURUCU -> "kurucu";
+                case SALDIRI -> "saldırı";
+                case MUAZZAM -> "muazzam";
+                case ZIRHLI -> "zırhlı";
+                case DISI -> "dişi";
+                case CANAVAR -> "canavar";
+                case CENE -> "çene";
+                case YUK -> "yük";
+                case SAVAS_CEKICI -> "savaş_çekici";
+            };
+        }
+
         Power(String id, String label) {
             this.id = id;
             this.label = label;

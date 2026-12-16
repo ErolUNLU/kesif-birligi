@@ -87,18 +87,18 @@ public enum TitanKind {
     /** Komutlarda kullanılan kısa ad. */
     public String id() {
         return switch (this) {
-            case CRAWLER -> "surungen";
+            case CRAWLER -> "sürüngen";
             case CONNIE_FATHER -> "connie";
-            case SMALL -> "kucuk";
+            case SMALL -> "küçük";
             case SAWNEY -> "sawney";
-            case MARIO -> "biyikli";
-            case YELLOW -> "sari";
-            case SMALL_2 -> "kucuk2";
-            case SAD -> "huzunlu";
-            case FATAHH -> "sisko";
+            case MARIO -> "bıyıklı";
+            case YELLOW -> "sarı";
+            case SMALL_2 -> "küçük2";
+            case SAD -> "hüzünlü";
+            case FATAHH -> "şişko";
             case ABNORMAL -> "anormal";
             case TROPICAL -> "tropikal";
-            case BEARD -> "sakalli";
+            case BEARD -> "sakallı";
             case TITAN -> "saf";
             case FRITZ -> "fritz";
         };

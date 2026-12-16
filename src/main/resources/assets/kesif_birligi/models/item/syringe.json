@@ -1,7 +1,40 @@
 {
   "parent": "minecraft:item/generated",
-  "textures": { "layer0": "kesif_birligi:item/syringe" },
+  "textures": {
+    "layer0": "kesif_birligi:item/syringe"
+  },
   "overrides": [
-    { "predicate": { "kesif_birligi:royal": 1 }, "model": "kesif_birligi:item/royal_syringe" }
+    {
+      "predicate": {
+        "pulling": 0.5
+      },
+      "model": "kesif_birligi:item/syringe_pulling_self"
+    },
+    {
+      "predicate": {
+        "pulling": 1
+      },
+      "model": "kesif_birligi:item/syringe_pulling"
+    },
+    {
+      "predicate": {
+        "kesif_birligi:royal": 1
+      },
+      "model": "kesif_birligi:item/royal_syringe"
+    },
+    {
+      "predicate": {
+        "kesif_birligi:royal": 1,
+        "pulling": 0.5
+      },
+      "model": "kesif_birligi:item/royal_syringe_pulling_self"
+    },
+    {
+      "predicate": {
+        "kesif_birligi:royal": 1,
+        "pulling": 1
+      },
+      "model": "kesif_birligi:item/royal_syringe_pulling"
+    }
   ]
 }

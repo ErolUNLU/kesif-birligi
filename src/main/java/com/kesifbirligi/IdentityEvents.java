@@ -89,7 +89,6 @@ public class IdentityEvents {
             for (Bloodline blood : Bloodline.values()) {
                 String word = blood == Bloodline.ROYAL ? "Kraliyet" : blood == Bloodline.ACKERMAN ? "Ackerman" : "Eldian";
                 target.then(Commands.literal(word).executes(ctx -> setBlood(ctx, blood)));
-                target.then(Commands.literal(word.toLowerCase(java.util.Locale.ROOT)).executes(ctx -> setBlood(ctx, blood)));
             }
             return target;
         });
@@ -97,7 +96,7 @@ public class IdentityEvents {
         PlayerArg.literal(root, lit -> {
             PlayerArg.player(lit, "oyuncu", target -> target.executes(IdentityEvents::resetCooldowns));
             return lit;
-        }, "sıfırla", "sifirla");
+        }, "sıfırla");
         var ayar = Commands.literal("ayar");
         PlayerArg.player(ayar, "oyuncu", SettingsCommand::fill);
         root.then(ayar);

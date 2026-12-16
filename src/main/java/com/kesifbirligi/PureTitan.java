@@ -687,8 +687,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             speed = k.chaseSpeed();
             if (ordered) speed *= 2.0;
             if (running) speed *= 2.0;
-        } else if (owner != null && mode == FOLLOW && level() instanceof ServerLevel sl
-                && sl.getServer().getPlayerList().getPlayer(owner) instanceof ServerPlayer o && distanceToSqr(o) > 16 * 16) {
+        } else if (owner != null && mode == FOLLOW && ownerFarAway()) {
             speed = k.chaseSpeed();
         } else if (mode == GUARD && guardPos != null && guardPos.distToCenterSqr(position()) > 36) {
             speed = k.chaseSpeed();
@@ -696,6 +695,13 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             speed = k.wanderSpeed();
         }
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(speed);
+    }
+
+    /** Takip ederken sahibi 16 bloktan uzaktaysa koşarak yetişir. */
+    private boolean ownerFarAway() {
+        if (!(level() instanceof ServerLevel sl)) return false;
+        ServerPlayer o = sl.getServer().getPlayerList().getPlayer(owner);
+        return o != null && o.level() == level() && distanceToSqr(o) > 16 * 16;
     }
 
     /** Gece uykusu: saf titanlar güneş batınca uyur (anormaller ve emir altındakiler hariç). Vurulunca uyanır. */

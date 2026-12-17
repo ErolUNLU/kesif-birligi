@@ -12,8 +12,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import javax.annotation.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
 import software.bernie.geckolib.renderer.GeoItemRenderer;
@@ -51,26 +53,29 @@ public final class BannerRenderers {
             });
         }
 
+        /** DAoT konumlandırması: ayakta dönüşe göre döner, duvarda duvara yaslanır. (render() ezilemiyor, GeckoLib'te imza çakışıyor.) */
         @Override
-        public void render(RegimentBanner.Entity be, float partialTick, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
-            BlockState state = be.getBlockState();
-            pose.pushPose();
-            if (state.getBlock() instanceof RegimentBanner.Standing) {
-                float angle = -state.getValue(RegimentBanner.Standing.ROTATION) * 22.5F;
-                pose.translate(0.5, 0.0, 0.5);
-                pose.mulPose(Axis.YP.rotationDegrees(angle));
-                pose.translate(0.0, 0.3, 0.0);
-                pose.scale(0.7F, 0.7F, 0.7F);
-                pose.translate(-0.5, 0.0, -0.5);
-            } else if (state.getBlock() instanceof RegimentBanner.Wall) {
-                Direction facing = state.getValue(RegimentBanner.Wall.FACING);
-                double wallX = -facing.getStepX() * 0.5, wallZ = -facing.getStepZ() * 0.5;
-                pose.translate(0.5 + wallX, -0.45, 0.5 + wallZ);
-                pose.scale(0.7F, 0.7F, 0.7F);
-                pose.translate(-0.5, 0.0, -0.5);
+        public void preRender(PoseStack pose, RegimentBanner.Entity be, BakedGeoModel model, @Nullable MultiBufferSource bufferSource,
+                              @Nullable VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight,
+                              int packedOverlay, float red, float green, float blue, float alpha) {
+            if (!isReRender) {
+                BlockState state = be.getBlockState();
+                if (state.getBlock() instanceof RegimentBanner.Standing) {
+                    float angle = -state.getValue(RegimentBanner.Standing.ROTATION) * 22.5F;
+                    pose.translate(0.5, 0.0, 0.5);
+                    pose.mulPose(Axis.YP.rotationDegrees(angle));
+                    pose.translate(0.0, 0.3, 0.0);
+                    pose.scale(0.7F, 0.7F, 0.7F);
+                    pose.translate(-0.5, 0.0, -0.5);
+                } else if (state.getBlock() instanceof RegimentBanner.Wall) {
+                    Direction facing = state.getValue(RegimentBanner.Wall.FACING);
+                    double wallX = -facing.getStepX() * 0.5, wallZ = -facing.getStepZ() * 0.5;
+                    pose.translate(0.5 + wallX, -0.45, 0.5 + wallZ);
+                    pose.scale(0.7F, 0.7F, 0.7F);
+                    pose.translate(-0.5, 0.0, -0.5);
+                }
             }
-            super.render(be, partialTick, pose, buffer, light, overlay);
-            pose.popPose();
+            super.preRender(pose, be, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
         }
     }
 

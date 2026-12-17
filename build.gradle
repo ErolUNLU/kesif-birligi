@@ -9,6 +9,11 @@ repositories {
         url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
         content { includeGroup 'software.bernie.geckolib' }
     }
+    // playerAnimator (KosmX): oyuncu animasyonları (dönüşümde el ısırma, DAoT'taki gibi)
+    maven {
+        url = 'https://maven.kosmx.dev/'
+        content { includeGroup 'dev.kosmx.player-anim' }
+    }
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -23,6 +28,7 @@ minecraft {
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
     implementation fg.deobf('software.bernie.geckolib:geckolib-forge-1.20.1:4.4.9')
+    implementation fg.deobf('dev.kosmx.player-anim:player-animation-lib-forge:1.0.2-rc1+1.20')
 }
 
 tasks.named('jar') { finalizedBy 'reobfJar' }

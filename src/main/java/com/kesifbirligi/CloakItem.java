@@ -23,10 +23,17 @@ import java.util.function.Consumer;
 public class CloakItem extends ArmorItem implements GeoItem {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     public final boolean gold;
+    /** Doku adı (textures/armor/<ad>.png ve <ad>_down.png). */
+    public final String texture;
 
     public CloakItem(ArmorMaterial material, Type type, Properties properties, boolean gold) {
+        this(material, type, properties, gold, gold ? "cloak_gold" : "cloak_green");
+    }
+
+    public CloakItem(ArmorMaterial material, Type type, Properties properties, boolean gold, String texture) {
         super(material, type, properties);
         this.gold = gold;
+        this.texture = texture;
     }
 
     @Override

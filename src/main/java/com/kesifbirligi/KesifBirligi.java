@@ -57,6 +57,36 @@ public class KesifBirligi {
             () -> EntityType.Builder.<PureTitan>of(PureTitan::new, MobCategory.CREATURE)
                     .sized(2.0F, 15.0F).clientTrackingRange(16).build("pure_titan"));
 
+    // ---------- DAoT: titan mankeni, alay sancakları, üniformalar ----------
+    public static final DeferredRegister<net.minecraft.world.level.block.Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MODID);
+    public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, MODID);
+    public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
+            DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, MODID);
+
+    public static final RegistryObject<EntityType<TitanDummy>> TITAN_DUMMY = ENTITIES.register("titan_dummy",
+            () -> EntityType.Builder.<TitanDummy>of(TitanDummy::new, MobCategory.MISC)
+                    .sized(2.0F, 11.5F).fireImmune().clientTrackingRange(10).build("titan_dummy"));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> TITAN_DUMMY_BLOCK = BLOCKS.register("titan_dummy", TitanDummyBlock::new);
+
+    public static final java.util.Map<RegimentBanner.Kind, RegistryObject<net.minecraft.world.level.block.Block>> BANNERS = new java.util.EnumMap<>(RegimentBanner.Kind.class);
+    public static final java.util.Map<RegimentBanner.Kind, RegistryObject<net.minecraft.world.level.block.Block>> WALL_BANNERS = new java.util.EnumMap<>(RegimentBanner.Kind.class);
+    static {
+        for (RegimentBanner.Kind kind : RegimentBanner.Kind.values()) {
+            RegistryObject<net.minecraft.world.level.block.Block> standing = BLOCKS.register(kind.id + "_banner", () -> new RegimentBanner.Standing(kind));
+            BANNERS.put(kind, standing);
+            WALL_BANNERS.put(kind, BLOCKS.register(kind.id + "_wall_banner", () -> new RegimentBanner.Wall(kind, standing.get())));
+        }
+    }
+    public static final RegistryObject<net.minecraft.world.level.block.entity.BlockEntityType<RegimentBanner.Entity>> REGIMENT_BANNER_BE =
+            BLOCK_ENTITIES.register("regiment_banner", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(RegimentBanner.Entity::new,
+                    java.util.stream.Stream.concat(BANNERS.values().stream(), WALL_BANNERS.values().stream())
+                            .map(RegistryObject::get).toArray(net.minecraft.world.level.block.Block[]::new)).build(null));
+    public static final RegistryObject<net.minecraft.world.item.crafting.RecipeSerializer<UniformClipRecipe>> UNIFORM_CLIP = RECIPE_SERIALIZERS.register("uniform_clip",
+            () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>((id, category) -> new UniformClipRecipe(id, category, true)));
+    public static final RegistryObject<net.minecraft.world.item.crafting.RecipeSerializer<UniformClipRecipe>> UNIFORM_UNCLIP = RECIPE_SERIALIZERS.register("uniform_unclip",
+            () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>((id, category) -> new UniformClipRecipe(id, category, false)));
+
     public static final RegistryObject<Item> EMPTY_SYRINGE = ITEMS.register("empty_syringe",
             () -> new SyringeItem(new Item.Properties().stacksTo(16), false));
     public static final RegistryObject<Item> SYRINGE = ITEMS.register("syringe",
@@ -100,6 +130,47 @@ public class KesifBirligi {
                 new Item.Properties().stacksTo(1), false));
         ITEMS.register("gold_cloak", () -> new CloakItem(CloakMaterial.GOLD, ArmorItem.Type.HELMET,
                 new Item.Properties().stacksTo(1).rarity(Rarity.RARE), true));
+        ITEMS.register("black_cloak", () -> new CloakItem(CloakMaterial.BLACK, ArmorItem.Type.HELMET,
+                new Item.Properties().stacksTo(1), false, "cloak_black"));
+        wear("uniform", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "uniform", "uniform", "uniform_clipped");
+        wear("garrison_uniform", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "uniform", "garrisonuniform", "garrisonuniform_clipped");
+        wear("scout_uniform", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "uniform", "scoutuniform", "scoutuniform_clipped");
+        wear("military_police_uniform", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "uniform", "militarypoliceuniform", "militarypoliceuniform_clipped");
+        wear("trench_coat", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "trench_coat", "trench_coat", null);
+        wear("trench_coat_garrison", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "trench_coat_garrison", "trench_coat_garrison", null);
+        wear("trench_coat_scout", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "trench_coat_scout", "trench_coat_scout", null);
+        wear("trench_coat_military_police", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "trench_coat_military_police", "trench_coat_military_police", null);
+        wear("trench_coat_royal", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "trench_coat_royal", "trench_coat_royal", null);
+        wear("commander_trench_coat", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "commander_trench_coat", "commander_trench_coat", null);
+        wear("commander_trench_coat_garrison", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "commander_trench_coat_garrison", "commander_trench_coat_garrison", null);
+        wear("commander_trench_coat_scout", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "commander_trench_coat_scout", "commander_trench_coat_scout", null);
+        wear("commander_trench_coat_military_police", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "commander_trench_coat_military_police", "commander_trench_coat_military_police", null);
+        wear("marley_trench_coat", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "marley_trench_coat_noband", "marley_trench_coat", null);
+        wear("marley_cadet_trench_coat", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "marley_trench_coat", "marley_trench_coat_warrior_candidate", null);
+        wear("marley_trench_coat_warrior", ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "marley_trench_coat_warrior", "marley_trench_coat_warrior", null);
+        wear("marley_uniform_helmet", ArmorItem.Type.HELMET, WearableItem.Material.MARLEY, "marley_uniform_helmet", "marley_uniform", null);
+        wear("marley_uniform_chestplate", ArmorItem.Type.CHESTPLATE, WearableItem.Material.MARLEY, "marley_uniform_chestplate", "marley_uniform", null);
+        wear("marley_uniform_leggings", ArmorItem.Type.LEGGINGS, WearableItem.Material.MARLEY, "marley_uniform_leggings", "marley_uniform", null);
+        wear("marley_uniform_boots", ArmorItem.Type.BOOTS, WearableItem.Material.MARLEY, "marley_uniform_boots", "marley_uniform", null);
+        wear("marley_eldian_uniform_helmet", ArmorItem.Type.HELMET, WearableItem.Material.MARLEY, "marley_eldian_uniform_helmet", "marley_eldian_uniform", null);
+        wear("marley_eldian_uniform_chestplate", ArmorItem.Type.CHESTPLATE, WearableItem.Material.MARLEY, "marley_eldian_uniform_chestplate", "marley_eldian_uniform", null);
+        for (String band : new String[]{"eldian", "soldier", "cadet", "warrior"}) {
+            wear("marley_armband_" + band, ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "marley_armband_" + band, "marley_armband_" + band, null);
+        }
+        wear("red_scarf", ArmorItem.Type.HELMET, WearableItem.Material.RED_SCARF, "red_scarf", "red_scarf", null);
+        ITEMS.register("kennyhat", () -> new WearableItem(WearableItem.Material.KENNY, ArmorItem.Type.HELMET,
+                new Item.Properties().stacksTo(1).rarity(Rarity.EPIC), "kennyhat", "kennyhat", null) {
+            @Override
+            public Component getName(ItemStack stack) {
+                return Component.literal("§l§8Kenny'nin Şapkası");
+            }
+        });
+        wear("cultist_robe", ArmorItem.Type.CHESTPLATE, WearableItem.Material.CULTIST, "cultist_robes", "cultist_robes", null);
+        for (RegimentBanner.Kind kind : RegimentBanner.Kind.values()) {
+            ITEMS.register(kind.id + "_banner", () -> new RegimentBannerItem(BANNERS.get(kind).get(), WALL_BANNERS.get(kind).get(), kind,
+                    new Item.Properties().stacksTo(16)));
+        }
+        ITEMS.register("titan_dummy", () -> new TitanDummyBlock.Item(TITAN_DUMMY_BLOCK.get(), new Item.Properties()));
         ITEMS.register("bloodline_reroll", () -> new BloodlineRerollItem(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)));
         ITEMS.register("height_measuring_tape",
                 () -> new TapeItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
@@ -109,7 +180,8 @@ public class KesifBirligi {
                 "horse.whistle.1", "horse.whistle.2", "horse.whistle.3",
                 "titan.shift", "titan.bite", "titan.steam", "titan.slash", "titan.stomp", "titan.punch", "blade.unsheathe", "command.stop", "command.continue", "titan.sad",
                 "odm.trigger", "odm.hook_shoot_1", "odm.hook_shoot_2", "odm.hook_impact", "odm.retract",
-                "odm.gas_boost", "odm.flight", "odm.reeling"}) {
+                "odm.gas_boost", "odm.flight", "odm.reeling",
+                "shift.handbite", "shift.chargeup", "shift.titanshift", "shift.attackroar", "shift.armoredroar"}) {
             sound(name);
         }
 
@@ -127,12 +199,16 @@ public class KesifBirligi {
         SOUNDS.register(bus);
         TABS.register(bus);
         ENTITIES.register(bus);
+        BLOCKS.register(bus);
+        BLOCK_ENTITIES.register(bus);
+        RECIPE_SERIALIZERS.register(bus);
         PARTICLES.register(bus);
         bus.addListener(KesifBirligi::attributes);
     }
 
     private static void attributes(EntityAttributeCreationEvent event) {
         event.put(PURE_TITAN.get(), PureTitan.createAttributes().build());
+        event.put(TITAN_DUMMY.get(), TitanDummy.createAttributes().build());
     }
 
     private static RegistryObject<SoundEvent> sound(String name) {
@@ -141,6 +217,10 @@ public class KesifBirligi {
 
     private static RegistryObject<Item> item(String name, int stack) {
         return ITEMS.register(name, () -> new Item(new Item.Properties().stacksTo(stack)));
+    }
+
+    private static void wear(String name, ArmorItem.Type type, WearableItem.Material material, String geo, String texture, @Nullable String clipped) {
+        ITEMS.register(name, () -> new WearableItem(material, type, new Item.Properties().stacksTo(1), geo, texture, clipped));
     }
 
     private static void ledger(String name, Job.Regiment regiment) {

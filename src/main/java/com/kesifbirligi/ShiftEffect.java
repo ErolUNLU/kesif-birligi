@@ -1,0 +1,150 @@
+package com.kesifbirligi;
+
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.PacketDistributor;
+
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * DAoT'un şifter dönüşümü (ModNetworking.handleTitanShift / firePreshiftAndQueueSpawn / spawnShiftLightning),
+ * şimdilik sadece deneme: el ısırma, ön dönüşüm (elektrik, kan, ses), sonra şimşek, patlama ve kükreme.
+ * Titan bedeni çıkmaz; dayanıklılık yine harcanır. Güce göre maliyet: Muazzam bir kez dönüşebilir.
+ */
+@Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
+public class ShiftEffect {
+    /** DAoT: ısırmadan ön dönüşüme 21 tick, ön dönüşümden dönüşüme 40 tick. */
+    private static final int BITE_TICKS = 21, PRESHIFT_TICKS = 40;
+
+    private static final class Pending {
+        final int type;
+        final boolean nuke;
+        final Vec3 anchor;
+        int ticks = BITE_TICKS;
+        boolean preshifted;
+
+        Pending(int type, boolean nuke, Vec3 anchor) {
+            this.type = type;
+            this.nuke = nuke;
+            this.anchor = anchor;
+        }
+    }
+
+    private static final Map<UUID, Pending> PENDING = new HashMap<>();
+
+    /** Güce göre dönüşüm maliyeti (en fazla dayanıklılığın oranı). Dönüşmek için en az %50 ya da maliyet kadar gerekir. */
+    public static float cost(List<TitanPowers.Power> powers) {
+        if (powers.contains(TitanPowers.Power.MUAZZAM)) return 0.6F;
+        if (powers.contains(TitanPowers.Power.ZIRHLI) || powers.contains(TitanPowers.Power.DISI)
+                || powers.contains(TitanPowers.Power.SAVAS_CEKICI)) return 0.25F;
+        if (powers.contains(TitanPowers.Power.SALDIRI) || powers.contains(TitanPowers.Power.CANAVAR)) return 0.2F;
+        if (powers.contains(TitanPowers.Power.CENE)) return 0.15F;
+        return 0.1F; // Yük
+    }
+
+    /** DAoT'taki ses tipleri: 1 Saldırı, 2 Zırhlı, 3 Dişi, 4 Canavar, 5 Savaş Çekici, 6 Muazzam, 0 diğerleri. */
+    private static int type(List<TitanPowers.Power> powers) {
+        if (powers.contains(TitanPowers.Power.CENE)) return 0;
+        if (powers.contains(TitanPowers.Power.YUK)) return 0;
+        if (powers.contains(TitanPowers.Power.SALDIRI)) return 1;
+        if (powers.contains(TitanPowers.Power.DISI)) return 3;
+        if (powers.contains(TitanPowers.Power.ZIRHLI)) return 2;
+        if (powers.contains(TitanPowers.Power.CANAVAR)) return 4;
+        if (powers.contains(TitanPowers.Power.SAVAS_CEKICI)) return 5;
+        return 6;
+    }
+
+    /** X tuşu. */
+    public static void request(@Nullable ServerPlayer p) {
+        if (p == null || !p.isAlive() || PENDING.containsKey(p.getUUID())) return;
+        if (!ShifterStamina.isShifter(p)) {
+            p.displayClientMessage(Component.literal("§c✖ Dönüşebileceğin bir titan gücün yok."), true);
+            return;
+        }
+        if (Titans.inTitanForm(p) || Titans.isTransforming(p)) return;
+        MobEffectInstance weak = p.getEffect(MobEffects.WEAKNESS);
+        if (weak != null && weak.getAmplifier() >= 4) {
+            p.displayClientMessage(Component.literal("§c✖ Dönüşemeyecek kadar yorgunsun."), true);
+            return;
+        }
+        List<TitanPowers.Power> powers = Titans.powersOf(p.server, p.getUUID());
+        float max = ShifterStamina.maxStamina(p), stamina = ShifterStamina.get(p), cost = cost(powers);
+        if (stamina < max * Math.max(0.5F, cost)) {
+            p.displayClientMessage(Component.literal("§c✖ Dönüşmek için yeterli dayanıklılığın yok."), true);
+            return;
+        }
+        ShifterStamina.set(p, stamina - max * cost);
+        int type = type(powers);
+        boolean nuke = type == 6 && !ShifterStamina.stealth(p);
+        PENDING.put(p.getUUID(), new Pending(type, nuke, p.position()));
+        // El ısırma animasyonu: kendisi ve çevresindekiler görür
+        Net.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), new Net.ShiftBite(p.getId()));
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || PENDING.isEmpty()) return;
+        PENDING.entrySet().removeIf(e -> {
+            ServerPlayer p = event.getServer().getPlayerList().getPlayer(e.getKey());
+            Pending s = e.getValue();
+            if (p == null || !p.isAlive()) return true;
+            if (s.nuke) {
+                // Muazzam: dönüşene kadar yerinde sabit (DAoT nukeFreezeAnchors)
+                p.setDeltaMovement(Vec3.ZERO);
+                p.fallDistance = 0.0F;
+                if (p.position().distanceToSqr(s.anchor) > 0.04) p.connection.teleport(s.anchor.x, s.anchor.y, s.anchor.z, p.getYRot(), p.getXRot());
+            }
+            if (--s.ticks > 0) return false;
+            if (!s.preshifted) {
+                preshift(p, s);
+                s.preshifted = true;
+                s.ticks = PRESHIFT_TICKS;
+                return false;
+            }
+            shift(p, s);
+            return true;
+        });
+    }
+
+    private static void preshift(ServerPlayer p, Pending s) {
+        Net.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), new Net.ShiftPreshift(p.getId(), s.nuke));
+        ServerLevel level = p.serverLevel();
+        BlockParticleOption blood = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        double x = p.getX(), y = p.getY() + 1.0, z = p.getZ();
+        level.sendParticles(blood, x, y, z, 30, 0.3, 0.4, 0.3, 0.1);
+        level.sendParticles(blood, x, y + 0.5, z, 20, 0.1, 0.1, 0.1, 0.15);
+    }
+
+    private static void shift(ServerPlayer p, Pending s) {
+        ServerLevel level = p.serverLevel();
+        double x = p.getX(), y = p.getY(), z = p.getZ();
+        // DAoT spawnShiftLightning: sadece görüntü olan şimşek
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+        if (bolt != null) {
+            bolt.moveTo(x, y, z);
+            bolt.setVisualOnly(true);
+            level.addFreshEntity(bolt);
+        }
+        Net.ShiftBoom boom = new Net.ShiftBoom(p.getId(), x, y, z, s.type);
+        for (ServerPlayer other : level.players()) {
+            if (other.distanceToSqr(x, y, z) <= 1000.0 * 1000.0) Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> other), boom);
+        }
+        p.displayClientMessage(Component.literal("§6⚡ Dönüşüm denemesi §7(titan bedeni henüz yok)"), true);
+    }
+}

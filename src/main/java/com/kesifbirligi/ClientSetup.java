@@ -22,6 +22,7 @@ public class ClientSetup {
     public static final KeyMapping RELOAD = new KeyMapping("Bıçak Tak / Çıkar", GLFW.GLFW_KEY_R, "key.categories.kesif_birligi");
     public static final KeyMapping LEFT_HOOK = new KeyMapping("ODM: Sol Kanca", GLFW.GLFW_KEY_G, "key.categories.kesif_birligi");
     public static final KeyMapping RIGHT_HOOK = new KeyMapping("ODM: Sağ Kanca", GLFW.GLFW_KEY_H, "key.categories.kesif_birligi");
+    public static final KeyMapping SHIFT = new KeyMapping("Titan Dönüşümü", GLFW.GLFW_KEY_X, "key.categories.kesif_birligi");
 
     @SubscribeEvent
     public static void keys(RegisterKeyMappingsEvent event) {
@@ -29,11 +30,13 @@ public class ClientSetup {
         event.register(RELOAD);
         event.register(LEFT_HOOK);
         event.register(RIGHT_HOOK);
+        event.register(SHIFT);
     }
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            ShiftClient.init();
             ItemProperties.register(KesifBirligi.FLARE_GUN.get(),
                     new ResourceLocation(KesifBirligi.MODID, "flare_color"),
                     (stack, level, entity, seed) -> FlareGunItem.getColor(stack).ordinal() / 5.0F);
@@ -52,6 +55,8 @@ public class ClientSetup {
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(KesifBirligi.FLARE.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(KesifBirligi.PURE_TITAN.get(), PureTitanRenderer::new);
+        event.registerEntityRenderer(KesifBirligi.TITAN_DUMMY.get(), TitanDummyRenderer::new);
+        event.registerBlockEntityRenderer(KesifBirligi.REGIMENT_BANNER_BE.get(), BannerRenderers.Block::new);
     }
 
     @SubscribeEvent

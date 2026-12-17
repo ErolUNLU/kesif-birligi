@@ -10,6 +10,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 public enum CloakMaterial implements ArmorMaterial {
     GREEN("cloak_green", 220, 3),
     GOLD("cloak_gold", 480, 6),
+    BLACK("cloak_black", 220, 3),
     HARNESS("odm_harness", 300, 2),
     BOOTS("odm_boots", 300, 2),
     GLASSES("zeke_glasses", 120, 1);

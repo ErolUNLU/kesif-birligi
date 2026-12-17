@@ -502,7 +502,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     }
 
     private boolean canHunt(LivingEntity e) {
-        if ((owner != null && mode != FREE) || e instanceof PureTitan || isSleeping() || carryMode() != 0 || carryFor != null) return false;
+        if ((owner != null && mode != FREE) || e instanceof PureTitan || isSleeping() || carryFor != null) return false;
         Long until = ignored.get(e.getUUID());
         if (until != null) {
             if (level().getGameTime() < until) return false;
@@ -639,20 +639,20 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             setReach(-1, 0);
         }
         if (reachTicks > 0) {
-            // El uzanıyor: süre dolunca hâlâ yakalanabiliyorsa kapar, kaçtıysa ıskalar
-            getNavigation().stop();
+            // El uzanıyor: titan yürümeye devam eder, süre dolunca el savrularak 1,5 blok daha uzağa yetişir
+            if (tickCount % 5 == 0) getNavigation().moveTo(target, 1.0);
             if (--reachTicks == 0) {
-                if (grabbable(target)) grab(target);
-                else grabCooldown = 40;
+                if (grabbable(target, 1.5)) grab(target);
+                else grabCooldown = target.onGround() ? 10 : 40; // yerdekini hemen tekrar dener, havadakini 2 sn bekler
             }
             return;
         }
-        if (inGrabRange(target)) {
-            getNavigation().stop();
-            if (grabCooldown <= 0 && grabbable(target)) {
+        if (inGrabRange(target, 0.0)) {
+            if (grabCooldown <= 0 && grabbable(target, 0.0)) {
                 reachTicks = 12;
                 swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             }
+            if (tickCount % 5 == 0) getNavigation().moveTo(target, 1.0);
             return;
         }
         if (tickCount % 10 == 0 || getNavigation().isDone()) {
@@ -793,17 +793,20 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             }
             lockYaw = Float.NaN;
             LivingEntity target = getTarget();
-            if (orderTarget != null && target != null && target.isAlive() && validPrey(target)) {
+            boolean hunting = orderTarget != null || mode == FREE;
+            if (getHeld() >= 0 && hunting) {
+                // Emirle ya da serbestken yakaladığını yer (Dur'da olsa bile emir varsa)
+                setAggressive(true);
+                getNavigation().stop();
+                Entity held = level().getEntity(getHeld());
+                if (!(held instanceof LivingEntity victim) || !held.isAlive() || held.getVehicle() != this) setHeld(-1);
+                else if (heldTicks > 0) heldTicks--;
+                else if (tickCount % CHEW_INTERVAL == 0) chew(victim);
+                return true;
+            }
+            if (hunting && target != null && target.isAlive() && validPrey(target)) {
                 // Taşırken saldırı: sahibini bırakmadan hedefe gider, diğer eliyle yakalar ya da yumruklar
                 setAggressive(true);
-                if (getHeld() >= 0) {
-                    getNavigation().stop();
-                    Entity held = level().getEntity(getHeld());
-                    if (!(held instanceof LivingEntity victim) || !held.isAlive() || held.getVehicle() != this) setHeld(-1);
-                    else if (heldTicks > 0) heldTicks--;
-                    else if (tickCount % CHEW_INTERVAL == 0) chew(victim);
-                    return true;
-                }
                 prevTargetPos = lastTargetPos;
                 lastTargetPos = target.position();
                 applySpeed(target);
@@ -816,7 +819,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
                     // Saldırı emri yokken: Dur'daysa elinde tutar (yemez), kontrol sahibine döner
                     setAggressive(false);
                     setReach(-1, 0);
-                    if (owner != null && mode == STAY) return true;
+                    if (owner != null && mode == STAY && orderTarget == null) return true;
                     if (heldTicks > 0) heldTicks--;
                     else if (tickCount % CHEW_INTERVAL == 0) chew(victim);
                     return true;
@@ -959,17 +962,17 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         }
     }
 
-    private boolean inGrabRange(LivingEntity target) {
+    private boolean inGrabRange(LivingEntity target, double extra) {
         TitanKind k = kind();
-        double reach = getBbWidth() * 0.5 + k.height * 0.3 + 1.0;
+        double reach = getBbWidth() * 0.5 + k.height * 0.3 + 1.0 + extra;
         double dx = target.getX() - getX(), dz = target.getZ() - getZ();
         double dy = target.getY() - getY();
         return dx * dx + dz * dz <= reach * reach && dy > -3.0 && dy < k.height;
     }
 
     /** Menzilde, önünde, arada blok yok ve ODM ile hızla uçmuyorsa yakalanabilir. */
-    private boolean grabbable(LivingEntity target) {
-        if (!target.isAlive() || !inGrabRange(target) || !canReach(target)) return false;
+    private boolean grabbable(LivingEntity target, double extra) {
+        if (!target.isAlive() || !inGrabRange(target, extra) || !canReach(target)) return false;
         double yaw = Math.toRadians(yBodyRot);
         double fx = -Math.sin(yaw), fz = Math.cos(yaw);
         double dx = target.getX() - getX(), dz = target.getZ() - getZ();

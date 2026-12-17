@@ -22,3 +22,10 @@ mandatory=true
 versionRange="[1.20.1,1.21)"
 ordering="NONE"
 side="BOTH"
+
+[[dependencies.kesif_birligi]]
+modId="playeranimator"
+mandatory=false
+versionRange="[1.0.2-rc1,)"
+ordering="NONE"
+side="CLIENT"

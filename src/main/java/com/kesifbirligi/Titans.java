@@ -1017,11 +1017,6 @@ public class Titans {
         }), "köylü");
         root.then(temizle);
 
-        // isim [yeni isim]: baktığın titana
-        root.then(Commands.literal("isim")
-                .executes(ctx -> rename(ctx, ""))
-                .then(Commands.argument("ad", StringArgumentType.greedyString())
-                        .executes(ctx -> rename(ctx, StringArgumentType.getString(ctx, "ad")))));
         return root;
     }
 

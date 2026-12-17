@@ -90,7 +90,6 @@ public class KbCommands {
                 line(text, "/kb titan çağır <tür>", "İstediğin türde saf titan çağırır.");
                 line(text, "/kb titan enjekte <hedef> [kaynak]", "Kaynağın omurilik sıvısını hedefe enjekte eder. köylü: baktığın köylü.");
                 line(text, "/kb titan temizle <hedef>", "Omurilik sıvısını siler. köylü: baktığın köylü.");
-                line(text, "/kb titan isim <isim>", "Baktığın titanına isim verir. Boş bırakırsan siler.");
             }
             default -> {
                 line(text, "/kb kimlik", "Kimlik dosyanı açar.");

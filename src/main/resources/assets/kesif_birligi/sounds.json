@@ -286,5 +286,45 @@
       }
     ],
     "subtitle": "subtitles.kesif_birligi.odm.reeling"
+  },
+  "shift.handbite": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shift/handbite",
+        "stream": false
+      }
+    ]
+  },
+  "shift.chargeup": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shift/chargeup",
+        "stream": false
+      }
+    ]
+  },
+  "shift.titanshift": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shift/titanshift",
+        "stream": true
+      }
+    ]
+  },
+  "shift.attackroar": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shift/attacktitanroar",
+        "stream": true
+      }
+    ]
+  },
+  "shift.armoredroar": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shift/armoredtitanroar",
+        "stream": true
+      }
+    ]
   }
 }

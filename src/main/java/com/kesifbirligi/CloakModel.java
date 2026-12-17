@@ -14,7 +14,7 @@ public class CloakModel extends GeoModel<CloakItem> {
 
     @Override
     public ResourceLocation getTextureResource(CloakItem item) {
-        String name = (item.gold ? "cloak_gold" : "cloak_green") + (hoodUp ? "" : "_down");
+        String name = item.texture + (hoodUp ? "" : "_down");
         return new ResourceLocation(KesifBirligi.MODID, "textures/armor/" + name + ".png");
     }
 

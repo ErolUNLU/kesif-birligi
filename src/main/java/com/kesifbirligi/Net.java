@@ -58,6 +58,18 @@ public class Net {
 
     public record SelectTitan(int id) {}
 
+    /** Dönüşüm denemesi: X tuşu (istemci -> sunucu) ve efekt aşamaları (sunucu -> istemci). */
+    public record ShiftRequest() {}
+
+    /** Titan mankeninin ense/göz kemik konumları (istemci -> sunucu). */
+    public record DummySync(int id, double nx, double ny, double nz, double ex, double ey, double ez) {}
+
+    public record ShiftBite(int entityId) {}
+
+    public record ShiftPreshift(int entityId, boolean nuke) {}
+
+    public record ShiftBoom(int entityId, double x, double y, double z, int type) {}
+
     /** Şifter dayanıklılığı (stamina < 0: bar gizlenir). */
     public record StaminaSync(float stamina, float max, boolean beast) {}
 
@@ -205,6 +217,47 @@ public class Net {
             buf.writeBoolean(m.beast());
         }, buf -> new StaminaSync(buf.readFloat(), buf.readFloat(), buf.readBoolean()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> StaminaHud.receive(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(27, ShiftRequest.class, (m, buf) -> {
+        }, buf -> new ShiftRequest(), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> ShiftEffect.request(p));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(28, ShiftBite.class, (m, buf) -> buf.writeVarInt(m.entityId()), buf -> new ShiftBite(buf.readVarInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShiftClient.bite(m.entityId())));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(29, ShiftPreshift.class, (m, buf) -> {
+            buf.writeVarInt(m.entityId());
+            buf.writeBoolean(m.nuke());
+        }, buf -> new ShiftPreshift(buf.readVarInt(), buf.readBoolean()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShiftClient.preshift(m.entityId(), m.nuke())));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(30, ShiftBoom.class, (m, buf) -> {
+            buf.writeVarInt(m.entityId());
+            buf.writeDouble(m.x());
+            buf.writeDouble(m.y());
+            buf.writeDouble(m.z());
+            buf.writeVarInt(m.type());
+        }, buf -> new ShiftBoom(buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readVarInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShiftClient.boom(m.entityId(), m.x(), m.y(), m.z(), m.type())));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(31, DummySync.class, (m, buf) -> {
+            buf.writeVarInt(m.id());
+            buf.writeDouble(m.nx());
+            buf.writeDouble(m.ny());
+            buf.writeDouble(m.nz());
+            buf.writeDouble(m.ex());
+            buf.writeDouble(m.ey());
+            buf.writeDouble(m.ez());
+        }, buf -> new DummySync(buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> TitanDummy.handleSync(p, m.id(), new net.minecraft.world.phys.Vec3(m.nx(), m.ny(), m.nz()),
+                    new net.minecraft.world.phys.Vec3(m.ex(), m.ey(), m.ez())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(13, Reload.class, (m, buf) -> {}, buf -> new Reload(), (m, ctx) -> {

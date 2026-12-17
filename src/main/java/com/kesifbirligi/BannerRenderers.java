@@ -11,7 +11,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -53,7 +52,7 @@ public final class BannerRenderers {
         }
 
         @Override
-        public void render(BlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
+        public void render(RegimentBanner.Entity be, float partialTick, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
             BlockState state = be.getBlockState();
             pose.pushPose();
             if (state.getBlock() instanceof RegimentBanner.Standing) {

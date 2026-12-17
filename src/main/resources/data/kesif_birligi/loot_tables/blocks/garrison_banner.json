@@ -1,0 +1,1 @@
+{"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": "kesif_birligi:garrison_banner"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]}

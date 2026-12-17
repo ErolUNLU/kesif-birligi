@@ -1,0 +1,1 @@
+{"type": "minecraft:crafting_shaped", "pattern": ["RRR", " S "], "key": {"R": {"item": "minecraft:red_wool"}, "S": {"item": "minecraft:string"}}, "result": {"item": "kesif_birligi:red_scarf", "count": 1}}

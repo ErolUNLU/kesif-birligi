@@ -1,0 +1,1 @@
+{"type": "minecraft:crafting_shaped", "pattern": ["LDL", "LCL", "TUT"], "key": {"L": {"item": "minecraft:leather"}, "D": {"item": "minecraft:gray_dye"}, "C": {"item": "minecraft:iron_chestplate"}, "T": {"item": "minecraft:tripwire_hook"}, "U": {"item": "minecraft:iron_ingot"}}, "result": {"item": "kesif_birligi:marley_cadet_trench_coat", "count": 1}}

@@ -1,0 +1,1 @@
+{"type": "minecraft:crafting_shaped", "pattern": ["LLL", "LSL"], "key": {"L": {"item": "minecraft:leather"}, "S": {"item": "minecraft:string"}}, "result": {"item": "kesif_birligi:kennyhat", "count": 1}}

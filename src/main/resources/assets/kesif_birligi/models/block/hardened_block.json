@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "kesif_birligi:block/hardened_block"
+  },
+  "render_type": "minecraft:translucent"
+}

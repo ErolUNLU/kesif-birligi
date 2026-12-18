@@ -85,6 +85,7 @@ public class SaldiriTitan extends ShifterTitan {
     /** Binicinin Zırh İksiri içmiş olup olmadığı (yetenek çubuğunda 6. yuva kilidi için). */
     private static final EntityDataAccessor<Boolean> RIDER_HARDENING = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ROARING = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> WALLING = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
 
     public static final int GROUNDSMASH_NUM = 3, KICK_NUM = 4, PROTECT_NUM = 5, PUNCH_NUM = 6, JAB_L_NUM = 10, JAB_R_NUM = 11;
     /** DAoT triggerRoar: 93 tick kükreme. */
@@ -136,6 +137,7 @@ public class SaldiriTitan extends ShifterTitan {
         entityData.define(WAS_MOVING, false);
         entityData.define(RIDER_HARDENING, false);
         entityData.define(ROARING, false);
+        entityData.define(WALLING, false);
     }
 
     // ---------- Tür ayarları ----------
@@ -364,6 +366,15 @@ public class SaldiriTitan extends ShifterTitan {
         return entityData.get(ROARING);
     }
 
+    public boolean isWalling() {
+        return entityData.get(WALLING);
+    }
+
+    /** Kükreme ya da duvar örme: titan yerinde kalır, başka bir şey yapamaz. */
+    private boolean busyPose() {
+        return isRoaring() || isWalling();
+    }
+
     public boolean riderHasHardening() {
         return entityData.get(RIDER_HARDENING);
     }
@@ -375,21 +386,21 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     protected boolean riddenInputBlocked() {
-        return isProtecting() || isRoaring();
+        return isProtecting() || busyPose();
     }
 
     /** Çıkış duruşunda titan kullanıcısı tam ensede durur: belden yukarısı ensenin dışında. */
     @Override
     protected Vec3 dismountRiderPos(Entity rider) {
         if (!isShifter(rider)) return null;
-        return new Vec3(nape.getX(), nape.getY() + nape.getBbHeight() / 2.0 - 0.9, nape.getZ());
+        return new Vec3(nape.getX(), nape.getY() + nape.getBbHeight() / 2.0 - 1.5, nape.getZ());
     }
 
     // ---------- Kükreme (DAoT triggerRoar, tuşu R) ----------
 
     @Override
     protected void roarInput() {
-        if (level().isClientSide() || isRoaring() || isDefeated() || isIncapacitated() || isTransforming() || isDismounting()
+        if (level().isClientSide() || busyPose() || isDefeated() || isIncapacitated() || isTransforming() || isDismounting()
                 || isTitanAttacking() || isTitanClimbing() || isGrabbing() || !onGround()) return;
         entityData.set(ROARING, true);
         roarTicks = ROAR_TICKS;
@@ -429,7 +440,7 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     public void triggerAttack() {
-        if (isDefeated() || isIncapacitated() || isRoaring()) return;
+        if (isDefeated() || isIncapacitated() || busyPose()) return;
         if (isProtecting()) {
             cancelProtect();
             return;
@@ -456,9 +467,9 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     public void ability(ServerPlayer player, int slot, int target) {
-        if (level().isClientSide() || isDefeated() || isRoaring()) return;
+        if (level().isClientSide() || isDefeated() || busyPose()) return;
         // DAoT handleTitanAbility: 6 ve 9 Zırh İksiri ister
-        if ((slot == 6 || slot == 9) && !player.getTags().contains(JawTitan.HARDENING_TAG)) {
+        if ((slot == 6 || slot == 8 || slot == 9) && !player.getTags().contains(JawTitan.HARDENING_TAG)) {
             player.sendSystemMessage(Component.literal("§cBu yetenek için önce Zırh İksiri içmelisin."));
             return;
         }
@@ -475,6 +486,12 @@ public class SaldiriTitan extends ShifterTitan {
             } else {
                 tryGrabNearest();
             }
+            return;
+        }
+        if (slot == 8) {
+            if (isGrabbing() || isThrowing() || isEating() || attackOnCooldown() || !onGround()) return;
+            if (isProtecting()) cancelProtect();
+            startWall(player);
             return;
         }
         if (slot == 3 && isProtecting()) {
@@ -719,7 +736,7 @@ public class SaldiriTitan extends ShifterTitan {
     /** DAoT getRiddenSpeed: yürüme 0,3 (DAoT varyant temposu ile 0,2), koşma 0,85, eğilme 0,15. */
     @Override
     protected float getRiddenSpeed(Player player) {
-        if (isLanding() || isDefeated() || isRoaring() || isThrowCharging() || isThrowing() || isEating()) {
+        if (isLanding() || isDefeated() || busyPose() || isThrowCharging() || isThrowing() || isEating()) {
             speed = 0.0;
             return 0.0F;
         }
@@ -755,6 +772,173 @@ public class SaldiriTitan extends ShifterTitan {
             return true;
         }
         return false;
+    }
+
+    // ---------- Sertleşmiş duvar (8. yuva, Eren'in surdaki deliği kapatması gibi) ----------
+
+    private static final int WALL_TICKS = 50;
+    private static final int WALL_MAX_BLOCKS = 1000;
+    private static final double WALL_REACH = 20.0;
+    private final java.util.List<BlockPos> wallCells = new java.util.ArrayList<>();
+    private int wallTick, wallPlaced;
+
+    private static boolean wallReplaceable(Level level, BlockPos pos) {
+        if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos)) return false;
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        return state.isAir() || state.canBeReplaced() || !state.getFluidState().isEmpty();
+    }
+
+    /** Bakılan yer: kapalı bir boşluksa (delik, kapı, kemer) tamamı, değilse 7x8 duvar; 2 kalınlıkta. */
+    private void startWall(ServerPlayer player) {
+        Vec3 from = world(eyeModel());
+        Vec3 look = player.getLookAngle();
+        Vec3 to = from.add(look.scale(WALL_REACH));
+        net.minecraft.world.phys.BlockHitResult hit = level().clip(new net.minecraft.world.level.ClipContext(from, to,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, this));
+        boolean hitBlock = hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
+        Vec3 end = hitBlock ? hit.getLocation() : to;
+        boolean alongX = Math.abs(look.x) >= Math.abs(look.z);
+        int step = (alongX ? look.x : look.z) >= 0.0 ? 1 : -1;
+        java.util.List<BlockPos> cells = findOpening(from, end, alongX, step);
+        if (cells == null) cells = plainWall(hitBlock ? hit.getBlockPos().relative(hit.getDirection()) : BlockPos.containing(end), alongX, step);
+        if (cells == null || cells.isEmpty()) {
+            player.displayClientMessage(Component.literal("§cDuvarı örebileceğin bir yere bak."), true);
+            return;
+        }
+        AABB body = getBoundingBox();
+        cells.removeIf(c -> new AABB(c).intersects(body));
+        if (cells.isEmpty()) {
+            player.displayClientMessage(Component.literal("§cDuvarı örebileceğin bir yere bak."), true);
+            return;
+        }
+        // Alttan yukarı büyüsün
+        cells.sort(java.util.Comparator.comparingInt(BlockPos::getY));
+        wallCells.clear();
+        wallCells.addAll(cells);
+        wallTick = 0;
+        wallPlaced = 0;
+        Vec3 center = Vec3.atCenterOf(cells.get(cells.size() / 2));
+        float yaw = (float) (Mth.atan2(center.z - getZ(), center.x - getX()) * (180.0 / Math.PI)) - 90.0F;
+        setYRot(yaw);
+        yBodyRot = yaw;
+        yHeadRot = yaw;
+        entityData.set(WALLING, true);
+        entityData.set(WAS_MOVING, false);
+        level().playSound(null, getX(), getY() + 5.0, getZ(), SoundEvents.TURTLE_EGG_BREAK, SoundSource.HOSTILE, 4.0F, 0.5F);
+    }
+
+    /** Işın boyunca her hücrede bakar: bakış yönüne dik düzlemde dört yanı kapalı bir boşluk var mı. */
+    @Nullable
+    private java.util.List<BlockPos> findOpening(Vec3 from, Vec3 end, boolean alongX, int step) {
+        Vec3 dir = end.subtract(from);
+        double len = dir.length();
+        if (len < 1.0E-3) return null;
+        dir = dir.scale(1.0 / len);
+        java.util.Set<BlockPos> tried = new java.util.HashSet<>();
+        for (double t = 3.0; t <= len + 0.5; t += 0.5) {
+            BlockPos cell = BlockPos.containing(from.add(dir.scale(Math.min(t, len - 0.01))));
+            if (!tried.add(cell) || !wallReplaceable(level(), cell)) continue;
+            java.util.List<BlockPos> plane = fillPlane(cell, alongX, WALL_MAX_BLOCKS / 2);
+            if (plane == null) continue;
+            java.util.List<BlockPos> all = new java.util.ArrayList<>(plane);
+            for (BlockPos c : plane) {
+                BlockPos back = alongX ? c.offset(step, 0, 0) : c.offset(0, 0, step);
+                if (wallReplaceable(level(), back)) all.add(back);
+            }
+            return all;
+        }
+        return null;
+    }
+
+    /** Düzlemde taşma doldurma; sınırı aşarsa (açık alan) null. */
+    @Nullable
+    private java.util.List<BlockPos> fillPlane(BlockPos start, boolean alongX, int limit) {
+        java.util.List<BlockPos> out = new java.util.ArrayList<>();
+        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
+        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+        seen.add(start);
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            BlockPos c = queue.poll();
+            out.add(c);
+            if (out.size() > limit) return null;
+            BlockPos[] next = alongX
+                    ? new BlockPos[]{c.above(), c.below(), c.north(), c.south()}
+                    : new BlockPos[]{c.above(), c.below(), c.east(), c.west()};
+            for (BlockPos n : next) {
+                if (seen.contains(n)) continue;
+                if (!level().isInWorldBounds(n) || !level().hasChunkAt(n)) return null;
+                seen.add(n);
+                if (wallReplaceable(level(), n)) queue.add(n);
+            }
+        }
+        return out;
+    }
+
+    /** Açık alanda: 7 geniş, 8 yüksek, 2 kalın duvar; her sütun kendi zeminine oturur. */
+    @Nullable
+    private java.util.List<BlockPos> plainWall(BlockPos start, boolean alongX, int step) {
+        BlockPos base = start;
+        for (int i = 0; i < 30 && wallReplaceable(level(), base.below()); i++) base = base.below();
+        if (wallReplaceable(level(), base.below())) return null;
+        java.util.List<BlockPos> out = new java.util.ArrayList<>();
+        for (int layer = 0; layer < 2; layer++) {
+            for (int u = -3; u <= 3; u++) {
+                BlockPos col = alongX ? base.offset(layer * step, 4, u) : base.offset(u, 4, layer * step);
+                int down = 0;
+                while (down < 12 && wallReplaceable(level(), col.below())) {
+                    col = col.below();
+                    down++;
+                }
+                for (int v = 0; v < 8; v++) {
+                    BlockPos c = col.above(v);
+                    if (wallReplaceable(level(), c)) out.add(c);
+                }
+            }
+        }
+        return out;
+    }
+
+    private void tickWall() {
+        if (!isWalling()) return;
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel sl)) return;
+        // Ense kesilirse ya da titan bırakılırsa duvar yarım kalır
+        if (isDefeated() || isIncapacitated() || isDismounting() || getShifter() == null || wallCells.isEmpty()) {
+            entityData.set(WALLING, false);
+            wallCells.clear();
+            return;
+        }
+        wallTick++;
+        int target = Math.min(wallCells.size(), (int) Math.ceil(wallCells.size() * (wallTick / (double) WALL_TICKS)));
+        net.minecraft.world.level.block.state.BlockState crystal = KesifBirligi.HARDENED_CRYSTAL_BLOCK.get().defaultBlockState();
+        net.minecraft.core.particles.BlockParticleOption shards =
+                new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, crystal);
+        BlockPos last = null;
+        while (wallPlaced < target) {
+            BlockPos c = wallCells.get(wallPlaced++);
+            if (!wallReplaceable(sl, c)) continue;
+            sl.setBlock(c, crystal, 3);
+            last = c;
+            if (random.nextInt(3) == 0) {
+                sl.sendParticles(shards, c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5, 4, 0.4, 0.4, 0.4, 0.05);
+            }
+            if (random.nextInt(6) == 0) {
+                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5,
+                        2, 0.3, 0.3, 0.3, 0.02);
+            }
+        }
+        if (last != null && wallTick % 3 == 0) {
+            sl.playSound(null, last, SoundEvents.AMETHYST_CLUSTER_PLACE, SoundSource.BLOCKS, 3.0F, 0.6F + random.nextFloat() * 0.3F);
+            sl.playSound(null, last, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 3.0F, 0.5F + random.nextFloat() * 0.4F);
+        }
+        if (wallTick >= WALL_TICKS) {
+            entityData.set(WALLING, false);
+            BlockPos end = wallCells.get(wallCells.size() - 1);
+            wallCells.clear();
+            sl.playSound(null, end, SoundEvents.GLASS_PLACE, SoundSource.BLOCKS, 4.0F, 0.5F);
+            // Bütün gücünü duvara verdi: titan çöker, içindeki düşer
+            collapseSpent();
+        }
     }
 
     // ---------- Tik ----------
@@ -795,6 +979,7 @@ public class SaldiriTitan extends ShifterTitan {
             if (isArmed()) entityData.set(ARMED, false);
             if (isProtecting()) cancelProtect();
         }
+        tickWall();
         if (roarTicks > 0) {
             roarTicks--;
             if (roarTicks <= 0 || isDefeated() || isIncapacitated() || isDismounting()) {
@@ -868,7 +1053,7 @@ public class SaldiriTitan extends ShifterTitan {
     private PlayState movementPredicate(AnimationState<SaldiriTitan> state) {
         state.getController().transitionLength(crouchTransition > 0 ? 4 : 7);
         state.getController().setAnimationSpeed(1.0);
-        if (isDefeated() || isTransforming() || isDismounting() || isFullyDismounted() || isRoaring()) return PlayState.STOP;
+        if (isDefeated() || isTransforming() || isDismounting() || isFullyDismounted() || busyPose()) return PlayState.STOP;
         if (isTitanJumping() && !onGround()) return state.setAndContinue(JUMP);
         if (isTitanFalling()) return state.setAndContinue(FALLING);
         if (isLanding()) return state.setAndContinue(LAND);
@@ -886,6 +1071,7 @@ public class SaldiriTitan extends ShifterTitan {
         if (isDefeated()) return state.setAndContinue(DEATH);
         if (isTransforming()) return state.setAndContinue(SHIFT);
         if (isRoaring()) return state.setAndContinue(ROAR);
+        if (isWalling()) return state.setAndContinue(GROUNDSMASH_IDLE);
         if (isTitanClimbing()) return PlayState.STOP;
         if (isLanding()) {
             state.getController().transitionLength(2);

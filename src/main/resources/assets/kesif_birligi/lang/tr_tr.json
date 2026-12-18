@@ -117,6 +117,14 @@
   "entity.kesif_birligi.titan_dummy": "Titan Mankeni",
   "entity.kesif_birligi.jaw_titan": "Çene Titanı",
   "entity.kesif_birligi.attack_titan": "Saldırı Titanı",
+  "block.kesif_birligi.hardened_crystal_block": "Sertleşmiş Kristal",
+  "block.kesif_birligi.deep_hardened_crystal_block": "Derin Sertleşmiş Kristal",
+  "block.kesif_birligi.hardened_block": "Sertleşmiş Blok",
+  "block.kesif_birligi.hardened_slab": "Sertleşmiş Yarım Blok",
+  "block.kesif_birligi.hardened_stairs": "Sertleşmiş Basamak",
+  "block.kesif_birligi.ultra_hardened_block": "Ultra Sertleşmiş Blok",
+  "block.kesif_birligi.ultra_hardened_slab": "Ultra Sertleşmiş Yarım Blok",
+  "block.kesif_birligi.ultra_hardened_stairs": "Ultra Sertleşmiş Basamak",
   "item.kesif_birligi.armor_potion": "Zırh İksiri",
   "block.kesif_birligi.armor_potion": "Zırh İksiri"
 }

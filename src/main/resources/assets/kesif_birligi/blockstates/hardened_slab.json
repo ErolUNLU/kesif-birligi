@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "kesif_birligi:block/hardened_slab"
+    },
+    "type=top": {
+      "model": "kesif_birligi:block/hardened_slab_top"
+    },
+    "type=double": {
+      "model": "kesif_birligi:block/hardened_block"
+    }
+  }
+}

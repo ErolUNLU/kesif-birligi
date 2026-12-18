@@ -442,12 +442,7 @@ public class Titans {
             e.stopRiding();
         }
 
-        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
-        if (bolt != null) {
-            bolt.moveTo(e.getX(), e.getY(), e.getZ());
-            bolt.setVisualOnly(true);
-            level.addFreshEntity(bolt);
-        }
+        ShiftBoltClient.strike(level, e.getX(), e.getY(), e.getZ());
         level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, e.getX(), e.getY() + 1.0, e.getZ(), 1, 0, 0, 0, 0);
         level.sendParticles(ParticleTypes.CLOUD, e.getX(), e.getY() + 3.0, e.getZ(), 120, 2.0, 4.0, 2.0, 0.05);
         level.playSound(null, e.getX(), e.getY(), e.getZ(), sound("titan.shift"), SoundSource.HOSTILE, 8.0F, 1.0F);

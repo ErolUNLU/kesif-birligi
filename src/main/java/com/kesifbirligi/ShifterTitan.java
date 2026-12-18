@@ -552,6 +552,26 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         bossBar = new ServerBossEvent(Component.literal(titanName()), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
         bossBar.setProgress(getHealth() / getMaxHealth());
         if (!stealth) shiftExplosion(player);
+        else stealthShockwave(player);
+    }
+
+    /** Gizli dönüşüm: patlama yok; 5 blok içindeki tüm canlılara 15 hasar ve hafif savrulma. */
+    private void stealthShockwave(ServerPlayer player) {
+        if (!(level() instanceof ServerLevel sl)) return;
+        AABB area = getBoundingBox().inflate(5.0);
+        for (Entity e : sl.getEntities(this, area)) {
+            if (e == player || e instanceof PartEntity<?> || e.getVehicle() == this) continue;
+            if (!(e instanceof LivingEntity living) || !living.isAlive()) continue;
+            Vec3 to = new Vec3(e.getX() - getX(), 0.0, e.getZ() - getZ());
+            Vec3 push = to.lengthSqr() < 1.0E-4 ? Vec3.ZERO : to.normalize().scale(0.6);
+            if (e instanceof PureTitan pure) {
+                pure.hitByShifter(this, false);
+            } else {
+                living.hurt(damageSources().mobAttack(this), 15.0F);
+                living.setDeltaMovement(living.getDeltaMovement().add(push.x, 0.3, push.z));
+                living.hurtMarked = true;
+            }
+        }
     }
 
     /** DAoT: dönüşüm patlaması (gizlilikte yok). Blok kırma mobGriefing kuralına bağlı. */
@@ -1184,6 +1204,33 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             p.removeEffect(MobEffects.BLINDNESS);
             Cuffs.markDefeated(p);
             p.sendSystemMessage(Component.literal("§cTitanın yenik düştü! İnmek için eğil (Shift)."));
+        }
+    }
+
+    /** Gücünü tüketen titan (ör. sertleşmiş duvar): yenik düşmüş gibi çöker, içindeki düşer; halsizlik yok, taşınamaz. */
+    public void collapseSpent() {
+        if (level().isClientSide() || isDefeated()) return;
+        ServerPlayer rider = getControllingPassenger() instanceof ServerPlayer p && isShifter(p) ? p : null;
+        releaseGrab();
+        setFlag(DEFEATED, true);
+        setFlag(INCAPACITATED, false);
+        setFlag(ATTACKING, false);
+        setFlag(BLINDED, false);
+        setFlag(MOVING, false);
+        setHealth(1.0F);
+        incapacitateTicks = 0;
+        blindTicks = 0;
+        deathAnimTicks = 0;
+        attackAnimTicks = 0;
+        attackCooldown = 0;
+        setFlag(DISMOUNTING, true);
+        if (bossBar != null) {
+            bossBar.removeAllPlayers();
+            bossBar = null;
+        }
+        if (rider != null) {
+            rider.removeEffect(MobEffects.BLINDNESS);
+            rider.stopRiding();
         }
     }
 

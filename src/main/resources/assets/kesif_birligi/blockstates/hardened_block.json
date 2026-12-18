@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "kesif_birligi:block/hardened_block"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "kesif_birligi:block/hardened_block",
+    "top": "kesif_birligi:block/hardened_block",
+    "side": "kesif_birligi:block/hardened_block"
+  },
+  "render_type": "minecraft:translucent"
+}

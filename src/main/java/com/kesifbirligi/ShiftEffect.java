@@ -168,12 +168,7 @@ public class ShiftEffect {
         ServerLevel level = p.serverLevel();
         double x = p.getX(), y = p.getY(), z = p.getZ();
         // DAoT spawnShiftLightning: sadece görüntü olan şimşek
-        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
-        if (bolt != null) {
-            bolt.moveTo(x, y, z);
-            bolt.setVisualOnly(true);
-            level.addFreshEntity(bolt);
-        }
+        ShiftBoltClient.strike(level, x, y, z);
         Net.ShiftBoom boom = new Net.ShiftBoom(p.getId(), x, y, z, s.type);
         for (ServerPlayer other : level.players()) {
             if (other.distanceToSqr(x, y, z) <= 1000.0 * 1000.0) Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> other), boom);

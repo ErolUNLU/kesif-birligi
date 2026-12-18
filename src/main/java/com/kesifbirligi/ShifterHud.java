@@ -39,7 +39,8 @@ public final class ShifterHud {
     private static final ResourceLocation[] ATTACK_ICONS = {
             rl("textures/gui/shifter/ability_titan_ground_stomp.png"), null, null,
             rl("textures/gui/shifter/ability_titan_heavy_punch.png"), null, null,
-            rl("textures/gui/shifter/ability_titan_grab_female.png"), null,
+            rl("textures/gui/shifter/ability_titan_grab_female.png"),
+            rl("textures/gui/shifter/ability_titan_hardened_block.png"),
             rl("textures/gui/shifter/ability_titan_berserk.png")};
     /** Simgesi olmayan yuvaların yazısı: 2 tekme (T), 3 korunma (K), 6 sertleşme. */
     private static final String[] ATTACK_LABELS = {null, "T", "K", null, null, "Sertleş", null, null, null};
@@ -165,9 +166,10 @@ public final class ShifterHud {
 
     /** DAoT ShifterAbilityHUD (Saldırı): tutarken/fırlatırken/yerken 7. yuva yanar; Zırh İksiri yoksa 6. yuva kilitli. */
     private static void renderAttack(GuiGraphics g, Minecraft mc, SaldiriTitan t, int width, int height) {
-        int active = t.isGrabbing() || t.isThrowing() || t.isEating() ? 6 : -1;
+        int active = t.isWalling() ? 7 : t.isGrabbing() || t.isThrowing() || t.isEating() ? 6 : -1;
         boolean[] locked = new boolean[9];
         locked[5] = !t.riderHasHardening();
+        locked[7] = !t.riderHasHardening();
         renderBar(g, mc, width, height, active, ATTACK_ICONS, ATTACK_LABELS, locked, new int[9], new int[9]);
     }
 

@@ -97,6 +97,37 @@ public class KesifBirligi {
                     ARMOR_POTION_BLOCK.get()).build(null));
     public static final RegistryObject<Item> ARMOR_POTION = ITEMS.register("armor_potion",
             () -> new ArmorPotionItem(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)));
+
+    /** DAoT sertleşmiş bloklar: obsidyen kadar sert ve patlamaya dayanıklı, yarı saydam, cam sesli (kristaller yarı sertlikte). */
+    public static final RegistryObject<net.minecraft.world.level.block.Block> HARDENED_CRYSTAL_BLOCK =
+            hardened("hardened_crystal_block", () -> new net.minecraft.world.level.block.HalfTransparentBlock(hardenedProps(25.0F)));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> DEEP_HARDENED_CRYSTAL_BLOCK =
+            hardened("deep_hardened_crystal_block", () -> new net.minecraft.world.level.block.HalfTransparentBlock(hardenedProps(25.0F)));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> HARDENED_BLOCK =
+            hardened("hardened_block", () -> new net.minecraft.world.level.block.HalfTransparentBlock(hardenedProps(50.0F)));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> HARDENED_SLAB =
+            hardened("hardened_slab", () -> new net.minecraft.world.level.block.SlabBlock(hardenedProps(50.0F)));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> HARDENED_STAIRS =
+            hardened("hardened_stairs", () -> new net.minecraft.world.level.block.StairBlock(() -> HARDENED_BLOCK.get().defaultBlockState(), hardenedProps(50.0F)));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> ULTRA_HARDENED_BLOCK =
+            hardened("ultra_hardened_block", () -> new net.minecraft.world.level.block.HalfTransparentBlock(hardenedProps(50.0F)));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> ULTRA_HARDENED_SLAB =
+            hardened("ultra_hardened_slab", () -> new net.minecraft.world.level.block.SlabBlock(hardenedProps(50.0F)));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> ULTRA_HARDENED_STAIRS =
+            hardened("ultra_hardened_stairs", () -> new net.minecraft.world.level.block.StairBlock(() -> ULTRA_HARDENED_BLOCK.get().defaultBlockState(), hardenedProps(50.0F)));
+
+    private static net.minecraft.world.level.block.state.BlockBehaviour.Properties hardenedProps(float hardness) {
+        return net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().strength(hardness, 1200.0F)
+                .sound(net.minecraft.world.level.block.SoundType.GLASS).mapColor(net.minecraft.world.level.material.MapColor.COLOR_LIGHT_BLUE)
+                .requiresCorrectToolForDrops().noOcclusion();
+    }
+
+    private static RegistryObject<net.minecraft.world.level.block.Block> hardened(String id,
+                                                                                  java.util.function.Supplier<net.minecraft.world.level.block.Block> block) {
+        RegistryObject<net.minecraft.world.level.block.Block> registered = BLOCKS.register(id, block);
+        ITEMS.register(id, () -> new net.minecraft.world.item.BlockItem(registered.get(), new Item.Properties()));
+        return registered;
+    }
     public static final RegistryObject<net.minecraft.world.item.crafting.RecipeSerializer<UniformClipRecipe>> UNIFORM_CLIP = RECIPE_SERIALIZERS.register("uniform_clip",
             () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>((id, category) -> new UniformClipRecipe(id, category, true)));
     public static final RegistryObject<net.minecraft.world.item.crafting.RecipeSerializer<UniformClipRecipe>> UNIFORM_UNCLIP = RECIPE_SERIALIZERS.register("uniform_unclip",

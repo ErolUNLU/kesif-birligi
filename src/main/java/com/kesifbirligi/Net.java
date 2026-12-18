@@ -70,6 +70,8 @@ public class Net {
 
     /** Şifter yüz izi durumu (sunucu -> istemci); type boşsa iz silinir. */
     public record ShifterMarkSync(UUID player, String type, long dismountedAt, long fadeStart) {}
+    /** DAoT ShiftLightningPayload: bu şimşek dönüşüm şimşeği, sarı çizilsin. */
+    public record ShiftBolt(int boltId) {}
 
     /** Titan yeteneği (1-9); target: kilitlenilen varlık (Çene atılması), -1 yok. */
     public record ShifterAbility(int slot, int target) {}
@@ -303,6 +305,11 @@ public class Net {
             buf.writeLong(m.fadeStart());
         }, buf -> new ShifterMarkSync(buf.readUUID(), buf.readUtf(), buf.readLong(), buf.readLong()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShifterMarks.receive(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(36, ShiftBolt.class, (m, buf) -> buf.writeVarInt(m.boltId()),
+                buf -> new ShiftBolt(buf.readVarInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShiftBoltClient.mark(m.boltId())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(31, DummySync.class, (m, buf) -> {

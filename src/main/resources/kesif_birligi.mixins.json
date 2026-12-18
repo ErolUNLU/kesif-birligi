@@ -9,7 +9,8 @@
     "FallingBlockMixin"
   ],
   "client": [
-    "CameraMixin"
+    "CameraMixin",
+    "LightningBoltRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

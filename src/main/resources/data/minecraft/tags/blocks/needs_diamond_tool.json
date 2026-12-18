@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "kesif_birligi:hardened_crystal_block",
+    "kesif_birligi:deep_hardened_crystal_block",
+    "kesif_birligi:hardened_block",
+    "kesif_birligi:hardened_slab",
+    "kesif_birligi:hardened_stairs",
+    "kesif_birligi:ultra_hardened_block",
+    "kesif_birligi:ultra_hardened_slab",
+    "kesif_birligi:ultra_hardened_stairs"
+  ]
+}

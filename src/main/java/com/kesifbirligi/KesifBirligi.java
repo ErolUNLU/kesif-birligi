@@ -252,7 +252,7 @@ public class KesifBirligi {
                 "odm.gas_boost", "odm.flight", "odm.reeling",
                 "shift.handbite", "shift.chargeup", "shift.titanshift", "shift.attackroar", "shift.armoredroar",
                 "shifter.flesh_impact", "shifter.steam_poof", "shifter.impact", "shifter.flesh_hit", "shifter.slash", "shifter.attack_roar",
-                "shifter.armored_stomp_1", "shifter.armored_stomp_2", "shifter.armored_stomp_3", "shifter.armored_shatter"}) {
+                "shifter.armored_stomp_1", "shifter.armored_stomp_2", "shifter.armored_stomp_3", "shifter.armored_shatter", "shifter.flesh_impact_light"}) {
             sound(name);
         }
 

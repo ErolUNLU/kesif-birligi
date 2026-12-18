@@ -10,6 +10,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -55,7 +56,8 @@ public class SavasDiken extends Entity implements GeoEntity {
     private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(SavasDiken.class, EntityDataSerializers.OPTIONAL_UUID);
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private int totalAge;
-    private boolean playedEmerge, playedRetract;
+    private boolean playedEmerge, playedRetract, dirComputed;
+    private double dirX, dirY = 1.0, dirZ, lastFlingDist = -1.0;
 
     public SavasDiken(EntityType<?> type, Level level) {
         super(type, level);
@@ -203,45 +205,69 @@ public class SavasDiken extends Entity implements GeoEntity {
         if (age == 0 && !playedEmerge) {
             playedEmerge = true;
             sl.playSound(null, getX(), getY(), getZ(), SoundEvents.STONE_BREAK, SoundSource.HOSTILE, 6.0F, 0.7F + random.nextFloat() * 0.4F);
-            sl.playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.HOSTILE, 6.0F, 0.5F);
+            sl.playSound(null, getX(), getY(), getZ(), SoundEvents.POINTED_DRIPSTONE_LAND, SoundSource.HOSTILE, 6.0F, 0.5F);
             sl.playSound(null, getX(), getY(), getZ(), Titans.sound("shifter.flesh_impact"), SoundSource.HOSTILE, 6.0F, 0.5F + random.nextFloat() * 0.2F);
+            // DAoT spawnEmergeParticles: zeminden toz ve biraz bulut
             BlockState ground = sl.getBlockState(blockPosition().below());
+            if (ground.isAir()) ground = sl.getBlockState(blockPosition().below(2));
             if (!ground.isAir()) {
-                sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), getX(), getY(), getZ(), isField() ? 4 : 30,
-                        spikeWidth() * 0.5, 0.3, spikeWidth() * 0.5, 0.15);
+                sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), getX(), getY(), getZ(), 40, 0.8, 0.5, 0.8, 0.15);
             }
+            sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.5, getZ(), 5, 0.5, 0.3, 0.5, 0.02);
         }
-        if (age >= 0 && age <= growTicks() && sl.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING) && !isField()) flingBlocks(sl, age);
+        computeDirection();
+        if (age >= 0 && age <= growTicks() && sl.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) flingBlocks(sl, age);
         if (age == shrinkStart() && !playedRetract) {
             playedRetract = true;
             sl.playSound(null, getX(), getY(), getZ(), SoundEvents.STONE_BREAK, SoundSource.HOSTILE, 5.0F, 0.9F + random.nextFloat() * 0.3F);
-            sl.playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.HOSTILE, 5.0F, 0.5F);
+            sl.playSound(null, getX(), getY(), getZ(), SoundEvents.POINTED_DRIPSTONE_LAND, SoundSource.HOSTILE, 5.0F, 0.5F);
         }
         if (age > 0 && age < shrinkStart() && (age + getId()) % 10 == 0) damageNearby(sl, age);
         if (isImpale() && age >= 0) tickImpale(sl, age);
     }
 
-    /** Büyürken içinden geçtiği blokları kırar (bir kısmı savrulur). */
+    /** DAoT computeSpikeDirection: eğimden dikenin uzandığı yön. */
+    private void computeDirection() {
+        if (dirComputed) return;
+        dirComputed = true;
+        double ax = Math.toRadians(tiltX()), az = Math.toRadians(tiltZ());
+        dirX = -Math.cos(ax) * Math.sin(az);
+        dirY = Math.cos(ax) * Math.cos(az);
+        dirZ = Math.sin(ax);
+    }
+
+    /** DAoT flingBlocksDuringGrowth: ucu ilerledikçe yolundaki blokları savurur (dev diken yarısını sadece kırar). */
     private void flingBlocks(ServerLevel sl, int age) {
-        float h = spikeHeight() * Math.min(1.0F, (age + 1) / (float) growTicks());
-        int r = Math.min(3, Math.max(0, (int) (spikeWidth() / 2.0F)));
-        int broken = 0;
-        for (int dy = 0; dy <= Mth.ceil(h) && broken < 40; dy++) {
-            for (int dx = -r; dx <= r && broken < 40; dx++) {
-                for (int dz = -r; dz <= r && broken < 40; dz++) {
-                    if (dx * dx + dz * dz > r * r) continue;
-                    BlockPos pos = BlockPos.containing(getX() + dx, getY() + dy, getZ() + dz);
+        float g = Math.min(1.0F, age / (float) growTicks());
+        float scale = Mth.clamp((float) (1.0 - Math.exp(-4.0 * g) * Math.cos(g * Math.PI * 1.5)), 0.0F, 1.3F);
+        double tip = spikeHeight() * scale;
+        if (lastFlingDist < 0.0) lastFlingDist = 0.0;
+        int radius = Math.max(1, Mth.ceil(spikeWidth() / 2.0F) + 1);
+        boolean impale = isImpale();
+        for (double step = lastFlingDist + 1.0; step <= tip; step += 1.0) {
+            int bx = Mth.floor(getX() + dirX * step), by = Mth.floor(getY() + dirY * step), bz = Mth.floor(getZ() + dirZ * step);
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (dx * dx + dz * dz > radius * radius) continue;
+                    BlockPos pos = new BlockPos(bx + dx, by, bz + dz);
                     BlockState st = sl.getBlockState(pos);
-                    if (st.isAir() || st.getDestroySpeed(sl, pos) < 0.0F || st.getBlock() instanceof LiquidBlock || st.is(Blocks.BEDROCK)) continue;
-                    sl.removeBlock(pos, false);
-                    broken++;
-                    if (random.nextFloat() < 0.3F) {
-                        CosmeticDebris.fling(sl, pos, st, (random.nextDouble() - 0.5) * 0.8, 0.6 + random.nextDouble() * 0.6,
-                                (random.nextDouble() - 0.5) * 0.8, 1, false);
+                    if (st.isAir() || st.getDestroySpeed(sl, pos) < 0.0F || st.is(BlockTags.WITHER_IMMUNE) || st.getBlock() instanceof LiquidBlock) continue;
+                    double fx = dx == 0 ? (random.nextDouble() - 0.5) * 2.0 : dx;
+                    double fz = dz == 0 ? (random.nextDouble() - 0.5) * 2.0 : dz;
+                    if (impale && random.nextBoolean()) {
+                        sl.removeBlock(pos, false);
+                        continue;
                     }
+                    double force = impale ? 1.5 : 0.5;
+                    sl.removeBlock(pos, false);
+                    double vx = fx * force * (1.0 + random.nextDouble() * 0.5) + (random.nextDouble() - 0.5) * 0.3;
+                    double vy = 0.5 + random.nextDouble() * 0.8;
+                    double vz = fz * force * (1.0 + random.nextDouble() * 0.5) + (random.nextDouble() - 0.5) * 0.3;
+                    CosmeticDebris.fling(sl, pos, st, vx, vy, vz, 1, false);
                 }
             }
         }
+        lastFlingDist = tip;
     }
 
     private boolean isOwnerSide(Entity e) {
@@ -277,7 +303,7 @@ public class SavasDiken extends Entity implements GeoEntity {
             sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()), target.getX(),
                     target.getY() + target.getBbHeight() * 0.5, target.getZ(), 8, 0.3, 0.3, 0.3, 0.05);
             if (!isImpale() && (age + getId()) % 50 < 10) {
-                sl.playSound(null, target.getX(), target.getY(), target.getZ(), Titans.sound("shifter.flesh_impact"), SoundSource.HOSTILE,
+                sl.playSound(null, target.getX(), target.getY(), target.getZ(), Titans.sound("shifter.flesh_impact_light"), SoundSource.HOSTILE,
                         4.0F, 1.1F + random.nextFloat() * 0.3F);
             }
         }
@@ -286,6 +312,7 @@ public class SavasDiken extends Entity implements GeoEntity {
     /** DAoT: saplanan canlı dikenin tepesinde tutulur; diken %70 küçülünce bırakılır. */
     private void tickImpale(ServerLevel sl, int age) {
         if (age <= 35) entityData.set(ROTATION, rotation() + 0.5F);
+        if (age > 0 && age <= 35) spawnMiniSpike(sl, age);
         int id = entityData.get(TARGET);
         if (id < 0 || !(sl.getEntity(id) instanceof LivingEntity target) || !target.isAlive()) return;
         int shrink = shrinkStart(), max = maxAge();
@@ -317,6 +344,26 @@ public class SavasDiken extends Entity implements GeoEntity {
             sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()), target.getX(), target.getY(),
                     target.getZ(), 5, 0.3, 0.3, 0.3, 0.02);
         }
+    }
+
+    /** DAoT: dev diken büyürken gövdesinden sarmal halinde dışa eğik mini dikenler fırlar. */
+    private void spawnMiniSpike(ServerLevel sl, int age) {
+        float main = (float) Math.toRadians(rotation());
+        float baseR = spikeWidth() / 2.0F, topR = baseR * 0.06F;
+        float frac = Math.min(age / 35.0F, 0.9F);
+        double sy = getY() + spikeHeight() * frac;
+        float spiral = main + frac * ((float) Math.PI * 8.0F);
+        float r = baseR + (topR - baseR) * frac;
+        SavasDiken mini = KesifBirligi.WARHAMMER_SPIKE.get().create(sl);
+        if (mini == null) return;
+        mini.moveTo(getX() + Math.cos(spiral) * r, sy, getZ() + Math.sin(spiral) * r, 0.0F, 0.0F);
+        float outward = 60.0F + random.nextFloat() * 20.0F;
+        mini.setProperties((float) (Math.sin(spiral) * outward), (float) (-Math.cos(spiral) * outward),
+                2.0F + (1.0F - frac) * 2.0F, 0.4F + (1.0F - frac) * 0.3F);
+        mini.setDelay(0);
+        mini.setOwner(entityData.get(OWNER).orElse(null));
+        mini.setLifetime(270 - age);
+        sl.addFreshEntity(mini);
     }
 
     private void releaseTarget() {

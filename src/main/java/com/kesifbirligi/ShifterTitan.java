@@ -63,9 +63,15 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     private static final EntityDataAccessor<Integer> ATTACK_NUM = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     /** Ağızda tutulan varlık (DAoT grab), -1 yok. */
     private static final EntityDataAccessor<Integer> GRABBED = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    /** DAoT triggerHitReaction: 0 yok, 1 önden sol, 2 önden sağ, 3 arkadan sol, 4 arkadan sağ (10 tik). */
+    private static final EntityDataAccessor<Integer> HIT_REACTION = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    /** DAoT applyHitSlow: vurulunca kalan yavaşlama tikleri (hız yarıya iner). */
+    private static final EntityDataAccessor<Integer> HIT_SLOW = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    /** DAoT DATA_KNOCKED_YAW: yere serilen titanın kilitli yönü. */
+    private static final EntityDataAccessor<Float> KNOCKED_YAW = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.FLOAT);
     protected static final int DISMOUNTING = 1, ATTACKING = 2, MOVING = 4, CROUCHING = 8, DEFEATED = 16, INCAPACITATED = 32,
             FALLING = 64, LANDING = 128, JUMPING = 256, LOW_STAMINA = 512, RUNNING = 1024, BLINDED = 2048, SLIDING = 4096,
-            IMPALED = 8192;
+            IMPALED = 8192, KNOCKED = 16384;
     /** DAoT varsayılanları (ModConfig): saldırı 15 hasar, 14 blok menzil; oyuncuya en fazla 8. */
     private static final float ATTACK_DAMAGE = 15.0F, PLAYER_DAMAGE_CAP = 8.0F;
     private static final double ATTACK_RANGE = 14.0;
@@ -82,6 +88,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     private ServerBossEvent bossBar;
     private final Map<UUID, Integer> napeCooldown = new HashMap<>();
     private final Set<UUID> hitThisSwing = new HashSet<>();
+    private int hitReactionTicks, knockedTicks;
     private int attackAnimTicks, attackCooldown, attackEffectTimer, lastCombo, dismountToggleCooldown, deathAnimTicks;
     private int incapacitateTicks, blindTicks, stompCooldown, walkTicks, jumpAnimTicks, jumpToFallTicks, jumpCooldown,
             landingTicks, lastNapeTick = -1;
@@ -366,6 +373,76 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     protected void onDismountToggle(boolean out) {
     }
 
+    // ---------- Vurulma tepkisi ve yere serilme (DAoT triggerHitReaction, applyHitSlow, triggerKnockback) ----------
+
+    public int hitReaction() {
+        return entityData.get(HIT_REACTION);
+    }
+
+    /** DAoT triggerHitReaction: vuranın yönüne göre sendeleme (10 tik). */
+    public void triggerHitReaction(@Nullable Entity attacker, boolean forceFront, boolean forceBack) {
+        if (attacker == null || level().isClientSide()) return;
+        double yaw = Math.toRadians(getYRot());
+        double dx = attacker.getX() - getX(), dz = attacker.getZ() - getZ();
+        double dotForward = dx * -Math.sin(yaw) + dz * Math.cos(yaw);
+        double dotRight = dx * Math.cos(yaw) + dz * Math.sin(yaw);
+        boolean front = forceFront || !forceBack && dotForward >= 0.0;
+        boolean right = dotRight < 0.0;
+        entityData.set(HIT_REACTION, front && !right ? 1 : front ? 2 : !right ? 3 : 4);
+        hitReactionTicks = 10;
+    }
+
+    /** DAoT applyHitSlow: bu kadar tik hız yarıya iner. */
+    public void applyHitSlow(int ticks) {
+        if (!level().isClientSide()) entityData.set(HIT_SLOW, Math.max(entityData.get(HIT_SLOW), ticks));
+    }
+
+    public boolean isHitSlowed() {
+        return entityData.get(HIT_SLOW) > 0;
+    }
+
+    public boolean isKnocked() {
+        return flag(KNOCKED);
+    }
+
+    /** DAoT isKnockedHeld: yere serildikten 3 saniye sonra kalkabilir. */
+    public boolean isKnockedHeld() {
+        return isKnocked() && knockedTicks >= 60;
+    }
+
+    /** DAoT triggerKnockback: titan vurana doğru dönük yere serilir; saldırısı ve tuttuğu bırakılır. */
+    public void triggerKnockback(@Nullable Entity source) {
+        if (level().isClientSide() || isDefeated() || source == null) return;
+        knockedTicks = 0;
+        setFlag(KNOCKED, true);
+        double tx = source.getX() - getX(), tz = source.getZ() - getZ();
+        if (tx * tx + tz * tz < 1.0E-8) {
+            double r = Math.toRadians(source.getYRot());
+            tx = -Math.sin(r);
+            tz = Math.cos(r);
+        }
+        float yaw = (float) Math.toDegrees(Math.atan2(-tx, tz));
+        entityData.set(KNOCKED_YAW, yaw);
+        setYRot(yaw);
+        yBodyRot = yaw;
+        yHeadRot = yaw;
+        stopAttack();
+        releaseGrab();
+        playSound(Titans.sound("titan.stomp"), 4.0F, 0.5F);
+    }
+
+    protected void releaseKnocked() {
+        knockedTicks = 0;
+        setFlag(KNOCKED, false);
+    }
+
+    /** Yere serilmişken sol tık / yetenek: 3 saniye geçtiyse kaldırır. true ise girdi başka işe yaramaz. */
+    protected boolean knockedInput() {
+        if (!isKnocked()) return false;
+        if (isKnockedHeld()) releaseKnocked();
+        return true;
+    }
+
     /** DAoT setImpaled: dev dikene saplanmış, kıpırdayamaz. */
     public boolean isImpaled() {
         return flag(IMPALED);
@@ -392,6 +469,9 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         entityData.define(FLAGS, 0);
         entityData.define(ATTACK_NUM, 0);
         entityData.define(GRABBED, -1);
+        entityData.define(HIT_REACTION, 0);
+        entityData.define(HIT_SLOW, 0);
+        entityData.define(KNOCKED_YAW, 0.0F);
     }
 
     protected boolean flag(int bit) {
@@ -746,7 +826,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     /** X tuşu titan halindeyken: çıkış duruşu / geri girme (DAoT startDismounting / cancelDismounting). */
     public void toggleDismount(ServerPlayer p) {
-        if (!isShifter(p) || isDefeated() || isIncapacitated() || isTransforming() || isImpaled() || dismountBlocked() || dismountToggleCooldown > 0) return;
+        if (!isShifter(p) || isDefeated() || isIncapacitated() || isTransforming() || isImpaled() || isKnocked() || dismountBlocked() || dismountToggleCooldown > 0) return;
         dismountToggleCooldown = 20;
         boolean out = !isDismounting();
         if (out) {
@@ -770,7 +850,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     @Override
     protected Vec3 getRiddenInput(Player player, Vec3 travel) {
-        if (isTransforming() || isDismounting() || isDefeated() || isSliding() || isImpaled() || riddenInputBlocked()) return Vec3.ZERO;
+        if (isTransforming() || isDismounting() || isDefeated() || isSliding() || isImpaled() || isKnocked() || riddenInputBlocked()) return Vec3.ZERO;
         float forward = player.zza, strafe = player.xxa;
         if (forward == 0.0F && strafe == 0.0F) return Vec3.ZERO;
         // Kameraya göre yön, titanın kendi yönüne çevrilir
@@ -794,6 +874,13 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     protected void tickRidden(Player player, Vec3 input) {
         super.tickRidden(player, input);
         if (isTransforming() || isDismounting() || isDefeated() || isSliding()) return;
+        if (isKnocked()) {
+            float yaw = entityData.get(KNOCKED_YAW);
+            setYRot(yaw);
+            yBodyRot = yaw;
+            yHeadRot = yaw;
+            return;
+        }
         if (steerRidden(player)) return;
         // Titan gittiği yöne döner
         Vec3 move = getDeltaMovement();
@@ -819,7 +906,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** Zıplama: istemcide hemen (fizik), sunucuda paketle (ses, animasyon). */
     public void triggerJump(Player player) {
         if (!onGround() || isTransforming() || isDismounting() || isDefeated() || isIncapacitated() || isTitanFalling()
-                || jumpAnimTicks > 0 || jumpCooldown > 0 || clientInJumpArc || jumpBlocked() || isImpaled()) return;
+                || jumpAnimTicks > 0 || jumpCooldown > 0 || clientInJumpArc || jumpBlocked() || isImpaled() || isKnocked()) return;
         double dirX = 0.0, dirZ = 0.0;
         float forward = player.zza, strafe = player.xxa;
         if (Math.abs(forward) > 0.01F || Math.abs(strafe) > 0.01F) {
@@ -898,6 +985,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     /** Sol tık: DAoT kombo (1-2-3...). */
     public void triggerAttack() {
+        if (knockedInput()) return;
         if (isDefeated() || isIncapacitated() || isTransforming() || isDismounting() || attackCooldown > 0) return;
         // DAoT: ağzında/elinde biri varken sol tık kombo başlatmaz
         if (isGrabbing()) return;
@@ -1248,6 +1336,11 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (attacker instanceof LivingEntity && ShifterDodge.inIFrames(this)) return false;
         if (attacker instanceof ShifterTitan) {
             takeTitanDamage(titanDamageScale(attacker, amount), attacker);
+            // DAoT: başka bir titanın vuruşunda sendeler ve bir saniye yavaşlar
+            if (!isDefeated()) {
+                triggerHitReaction(attacker, false, false);
+                applyHitSlow(20);
+            }
             return false;
         }
         if (attacker instanceof PureTitan) {
@@ -1403,6 +1496,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         napeCooldown.put(attacker.getUUID(), 20);
         lastNapeTick = tickCount;
         hurtFromNape(source);
+        triggerHitReaction(attacker, false, true);
         return true;
     }
 
@@ -1652,6 +1746,17 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         napeCooldown.replaceAll((k, v) -> v - 1);
         napeCooldown.values().removeIf(v -> v <= 0);
         if (blindTicks > 0 && --blindTicks <= 0) setFlag(BLINDED, false);
+        if (hitReactionTicks > 0 && --hitReactionTicks <= 0) entityData.set(HIT_REACTION, 0);
+        int slow = entityData.get(HIT_SLOW);
+        if (slow > 0) entityData.set(HIT_SLOW, slow - 1);
+        if (isKnocked()) {
+            knockedTicks++;
+            setFlag(MOVING, false);
+            setFlag(RUNNING, false);
+            if (isDefeated()) releaseKnocked();
+            // DAoT: 3 saniye sonra hareket tuşuna basınca kalkar
+            else if (isKnockedHeld() && controller != null && (Math.abs(controller.zza) > 0.01F || Math.abs(controller.xxa) > 0.01F)) releaseKnocked();
+        }
         // DAoT NapeSmokeHelper: çıkış duruşunda ve tamamen inildikten sonra enseden buhar
         ShifterSteam.tickNape(this, nape.position(), isDismounting());
 
@@ -1662,7 +1767,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
                 return;
             }
             boolean input = Math.abs(p.zza) > 0.01F || Math.abs(p.xxa) > 0.01F;
-            boolean canMove = !isTransforming() && !isDismounting() && !isDefeated();
+            boolean canMove = !isTransforming() && !isDismounting() && !isDefeated() && !isKnocked() && !isImpaled();
             setFlag(MOVING, input && canMove);
             if (!input || !canMove) setFlag(RUNNING, false);
             boolean crouch = canCrouch() && canMove && crouchInput && !crouchBlocked();

@@ -73,6 +73,7 @@ public class SaldiriTitan extends ShifterTitan {
     private static final RawAnimation ROAR = RawAnimation.begin().thenPlayAndHold("roar");
     private static final RawAnimation PUNCH = RawAnimation.begin().thenPlayAndHold("punch");
     private static final RawAnimation IMPALED_ANIM = RawAnimation.begin().thenLoop("impaled");
+    private static final RawAnimation KNOCKED_ANIM = RawAnimation.begin().thenPlayAndHold("knocked");
 
     private static final EntityDataAccessor<Boolean> ARMED = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
     /** 0 yok, 1 eller sert, 2 eller sert ve tırmanıyor. */
@@ -401,7 +402,7 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     protected void roarInput() {
-        if (level().isClientSide() || busyPose() || isDefeated() || isIncapacitated() || isTransforming() || isDismounting()
+        if (level().isClientSide() || busyPose() || isKnocked() || isDefeated() || isIncapacitated() || isTransforming() || isDismounting()
                 || isTitanAttacking() || isTitanClimbing() || isGrabbing() || !onGround()) return;
         entityData.set(ROARING, true);
         roarTicks = ROAR_TICKS;
@@ -441,6 +442,7 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     public void triggerAttack() {
+        if (knockedInput()) return;
         if (isDefeated() || isIncapacitated() || busyPose()) return;
         if (isProtecting()) {
             cancelProtect();
@@ -468,7 +470,7 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     public void ability(ServerPlayer player, int slot, int target) {
-        if (level().isClientSide() || isDefeated() || busyPose()) return;
+        if (level().isClientSide() || knockedInput() || isDefeated() || busyPose()) return;
         // DAoT handleTitanAbility: 6 ve 9 Zırh İksiri ister
         if ((slot == 6 || slot == 8 || slot == 9) && !player.getTags().contains(JawTitan.HARDENING_TAG)) {
             player.sendSystemMessage(Component.literal("§cBu yetenek için önce Zırh İksiri içmelisin."));
@@ -737,7 +739,7 @@ public class SaldiriTitan extends ShifterTitan {
     /** DAoT getRiddenSpeed: yürüme 0,3 (DAoT varyant temposu ile 0,2), koşma 0,85, eğilme 0,15. */
     @Override
     protected float getRiddenSpeed(Player player) {
-        if (isLanding() || isDefeated() || busyPose() || isThrowCharging() || isThrowing() || isEating()) {
+        if (isLanding() || isDefeated() || isKnocked() || busyPose() || isThrowCharging() || isThrowing() || isEating()) {
             speed = 0.0;
             return 0.0F;
         }
@@ -748,7 +750,8 @@ public class SaldiriTitan extends ShifterTitan {
         speed = speed < target ? Math.min(speed + step, target) : Math.max(speed - step, target);
         if (isBlinded()) speed *= 2.0 / 3.0;
         if (!canRun && !isTitanCrouching()) speed /= 1.5;
-        return (float) speed;
+        // DAoT applyHitSlow: vurulunca bir süre yarı hız
+        return (float) (isHitSlowed() ? speed * 0.5 : speed);
     }
 
     /** DAoT tickRidden: tırmanırken duvara (90 derecelik yönlere), silahlıyken kameraya döner. */
@@ -1054,7 +1057,7 @@ public class SaldiriTitan extends ShifterTitan {
     private PlayState movementPredicate(AnimationState<SaldiriTitan> state) {
         state.getController().transitionLength(crouchTransition > 0 ? 4 : 7);
         state.getController().setAnimationSpeed(1.0);
-        if (isDefeated() || isTransforming() || isDismounting() || isFullyDismounted() || busyPose()) return PlayState.STOP;
+        if (isDefeated() || isTransforming() || isDismounting() || isFullyDismounted() || busyPose() || isKnocked()) return PlayState.STOP;
         if (isTitanJumping() && !onGround()) return state.setAndContinue(JUMP);
         if (isTitanFalling()) return state.setAndContinue(FALLING);
         if (isLanding()) return state.setAndContinue(LAND);
@@ -1071,6 +1074,7 @@ public class SaldiriTitan extends ShifterTitan {
         state.getController().transitionLength(crouchTransition > 0 ? 4 : 7);
         if (isDefeated()) return state.setAndContinue(DEATH);
         if (isTransforming()) return state.setAndContinue(SHIFT);
+        if (isKnocked()) return state.setAndContinue(KNOCKED_ANIM);
         if (isRoaring()) return state.setAndContinue(ROAR);
         if (isWalling()) return state.setAndContinue(GROUNDSMASH_IDLE);
         if (isTitanClimbing()) return PlayState.STOP;

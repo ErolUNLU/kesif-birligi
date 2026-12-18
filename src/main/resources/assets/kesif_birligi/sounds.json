@@ -441,5 +441,18 @@
         "name": "kesif_birligi:shifter/armored_shatter"
       }
     ]
+  },
+  "shifter.flesh_impact_light": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_1"
+      },
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_2"
+      },
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_3"
+      }
+    ]
   }
 }

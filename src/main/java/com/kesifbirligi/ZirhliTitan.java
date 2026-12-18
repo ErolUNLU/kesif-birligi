@@ -91,6 +91,10 @@ public class ZirhliTitan extends ShifterTitan {
     private static final RawAnimation LIMP_UPPER = RawAnimation.begin().thenLoop("limp_upper");
     private static final RawAnimation LIMP_IDLE = RawAnimation.begin().thenLoop("limp_idle");
     private static final RawAnimation LIMP_IDLE_UPPER = RawAnimation.begin().thenLoop("limp_idle_upper");
+    private static final RawAnimation HIT_FRONT_LEFT = RawAnimation.begin().thenPlayAndHold("hitfrontleft");
+    private static final RawAnimation HIT_FRONT_RIGHT = RawAnimation.begin().thenPlayAndHold("hitfrontright");
+    private static final RawAnimation HIT_BACK_LEFT = RawAnimation.begin().thenPlayAndHold("hitbackleft");
+    private static final RawAnimation HIT_BACK_RIGHT = RawAnimation.begin().thenPlayAndHold("hitbackright");
 
     private static final EntityDataAccessor<Boolean> ARMED = SynchedEntityData.defineId(ZirhliTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> CLIMB_ENABLED = SynchedEntityData.defineId(ZirhliTitan.class, EntityDataSerializers.BOOLEAN);
@@ -553,6 +557,7 @@ public class ZirhliTitan extends ShifterTitan {
 
     @Override
     public void triggerAttack() {
+        if (knockedInput()) return;
         if (isDefeated() || isIncapacitated() || isImpaled()) return;
         if (tossPhase() == 1) {
             entityData.set(TOSS_PHASE, 2);
@@ -579,7 +584,7 @@ public class ZirhliTitan extends ShifterTitan {
 
     @Override
     public void ability(ServerPlayer player, int slot, int target) {
-        if (level().isClientSide() || isDefeated() || isIncapacitated() || isImpaled()) return;
+        if (level().isClientSide() || knockedInput() || isDefeated() || isIncapacitated() || isImpaled()) return;
         if (isTransforming() || isDismounting() || isInChargeRecovery()) return;
         if (slot == 9) {
             if (isConsciousnessTransferActive()) {
@@ -748,6 +753,11 @@ public class ZirhliTitan extends ShifterTitan {
             level().playSound(null, target.getX(), target.getY(), target.getZ(), Titans.sound("shifter.flesh_hit"), SoundSource.HOSTILE,
                     8.0F, 0.8F + random.nextFloat() * 0.1F);
             Vec3 h = new Vec3(to.x, 0.0, to.z).normalize();
+            // DAoT: ağır saldırı Saldırı ve Savaş Çekici titanlarını yere serer
+            if (target instanceof SaldiriTitan || target instanceof SavasCekiciTitan) {
+                ((ShifterTitan) target).triggerKnockback(this);
+                continue;
+            }
             if (target instanceof ShifterTitan other) {
                 other.setPendingKnockback(h.scale(blocked ? 3.0 : 5.0).add(0.0, blocked ? 1.0 : 2.0, 0.0));
                 continue;
@@ -884,7 +894,7 @@ public class ZirhliTitan extends ShifterTitan {
             BlockState ground = sl.getBlockState(blockPosition().below());
             if (!ground.isAir()) {
                 sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), getX(), getY() + 0.15, getZ(), 14, 1.4, 0.25, 1.4, 0.18);
-                sl.sendParticles(ParticleTypes.WHITE_ASH, getX(), getY() + 0.2, getZ(), 10, 1.2, 0.15, 1.2, 0.05);
+                sl.sendParticles(ParticleTypes.ASH, getX(), getY() + 0.2, getZ(), 10, 1.2, 0.15, 1.2, 0.05);
                 if (chargeSlideTicks % 3 == 0) {
                     sl.playSound(null, getX(), getY(), getZ(), ground.getSoundType().getBreakSound(), SoundSource.HOSTILE,
                             1.5F + 1.5F * (float) Math.sqrt(progress), 0.15F + random.nextFloat() * 0.1F);
@@ -1237,7 +1247,7 @@ public class ZirhliTitan extends ShifterTitan {
     /** Yürüme 0,3, koşma 0,85 (hücumda hıza göre artar), topallama 0,225, hücum modunda yürüme 0,2, eğilme 0,15. */
     @Override
     protected float getRiddenSpeed(Player player) {
-        if (isLanding() || isTossing() || isDefeated() || isConsciousnessTransferActive() || isThrowCharging() || isThrowing() || isEating()) {
+        if (isLanding() || isTossing() || isDefeated() || isKnocked() || isConsciousnessTransferActive() || isThrowCharging() || isThrowing() || isEating()) {
             speed = 0.0;
             return 0.0F;
         }
@@ -1250,6 +1260,7 @@ public class ZirhliTitan extends ShifterTitan {
         speed = speed < target ? Math.min(speed + step, target) : Math.max(speed - step, target);
         double s = speed;
         if (isBlinded()) s *= 2.0 / 3.0;
+        if (isHitSlowed()) s *= 0.5;
         // DAoT isInLimpPauseWindow: topallarken adım arasında durur
         int phase = tickCount % 40;
         if (limping && isMoving() && (phase < 4 || phase >= 20 && phase < 24)) s = 0.0;
@@ -1380,7 +1391,7 @@ public class ZirhliTitan extends ShifterTitan {
         int num = attackNumber();
         boolean overridden = isDefeated() || isConsciousnessTransferActive() || isTransforming() || isDismounting() || isTitanJumping()
                 || isTitanFalling() || isLanding() || isTitanClimbing() || isInChargeRecovery() || isThrowCharging() || isThrowing()
-                || isEating() || isTossing() || isTitanAttacking() && fullBodyAttack(num);
+                || isEating() || isTossing() || hitReaction() > 0 || isTitanAttacking() && fullBodyAttack(num);
         if (legsWereOverridden && !overridden) state.getController().forceAnimationReset();
         legsWereOverridden = overridden;
         double target = legAnimSpeed();
@@ -1444,6 +1455,15 @@ public class ZirhliTitan extends ShifterTitan {
                 case JAB_L_NUM -> state.setAndContinue(JAB_L);
                 case JAB_R_NUM -> state.setAndContinue(JAB_R);
                 default -> state.setAndContinue(ATTACK1);
+            };
+        }
+        int hit = hitReaction();
+        if (hit > 0) {
+            return switch (hit) {
+                case 2 -> state.setAndContinue(HIT_FRONT_RIGHT);
+                case 3 -> state.setAndContinue(HIT_BACK_LEFT);
+                case 4 -> state.setAndContinue(HIT_BACK_RIGHT);
+                default -> state.setAndContinue(HIT_FRONT_LEFT);
             };
         }
         if (isDismounting()) return state.setAndContinue(DISMOUNT);

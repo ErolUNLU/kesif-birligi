@@ -81,6 +81,7 @@ public class SavasCekiciTitan extends ShifterTitan {
     private static final RawAnimation JAB_L = RawAnimation.begin().thenPlayAndHold("jab_l");
     private static final RawAnimation ARMED_IDLE = RawAnimation.begin().thenLoop("armedidle");
     private static final RawAnimation CROUCH_ARMED = RawAnimation.begin().thenLoop("croucharmed");
+    private static final RawAnimation KNOCKED_ANIM = RawAnimation.begin().thenPlayAndHold("knocked");
 
     private static final EntityDataAccessor<Boolean> HAS_HAMMER = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ARMED = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.BOOLEAN);
@@ -491,7 +492,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         if (isDefeated()) down = false;
         boolean was = isArmed();
         entityData.set(ARMED, down);
-        if (was && !down && hasHammer() && !attackOnCooldown() && !isTransforming() && !isDismounting()) {
+        if (was && !down && hasHammer() && !attackOnCooldown() && !isTransforming() && !isDismounting() && !isKnocked()) {
             entityData.set(WAS_MOVING, isMoving());
             beginAttack(CHARGED_SLAM_NUM, attackTicks(CHARGED_SLAM_NUM));
         }
@@ -501,6 +502,7 @@ public class SavasCekiciTitan extends ShifterTitan {
 
     @Override
     public void triggerAttack() {
+        if (knockedInput()) return;
         if (isDefeated() || isIncapacitated() || isImpaled()) return;
         if (spinActive) {
             cancelSpin();
@@ -533,7 +535,7 @@ public class SavasCekiciTitan extends ShifterTitan {
 
     @Override
     public void ability(ServerPlayer player, int slot, int target) {
-        if (level().isClientSide() || isDefeated() || isIncapacitated() || isImpaled()) return;
+        if (level().isClientSide() || knockedInput() || isDefeated() || isIncapacitated() || isImpaled()) return;
         if (isTransforming() || isDismounting() || !onGround()) return;
         if (slot == 3 && spinActive) {
             cancelSpin();
@@ -636,7 +638,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         if (charged) {
             sl.playSound(null, cx, groundY, cz, SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 5.0F, 0.3F);
             sl.playSound(null, cx, groundY, cz, SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 4.0F, 0.6F);
-            sl.sendParticles(ParticleTypes.EXPLOSION, cx, groundY + 1, cz, 3, 2.0, 1.0, 2.0, 0.0);
+            sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, groundY + 1, cz, 3, 2.0, 1.0, 2.0, 0.0);
             sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx, groundY + 1, cz, 40, 4.0, 2.0, 4.0, 0.05);
             impactShake(0.8F);
         } else {
@@ -825,8 +827,10 @@ public class SavasCekiciTitan extends ShifterTitan {
             }
         }
         sl.playSound(null, x, y, z, SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 8.0F, 0.4F);
-        sl.playSound(null, x, y, z, SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.HOSTILE, 10.0F, 0.5F);
+        sl.playSound(null, x, y, z, SoundEvents.STONE_BREAK, SoundSource.HOSTILE, 10.0F, 0.5F);
+        sl.playSound(null, x, y, z, SoundEvents.POINTED_DRIPSTONE_LAND, SoundSource.HOSTILE, 10.0F, 0.3F);
         sl.playSound(null, x, y, z, Titans.sound("shifter.flesh_impact"), SoundSource.HOSTILE, 10.0F, 0.4F);
+        sl.playSound(null, x, y, z, Titans.sound("shifter.flesh_impact"), SoundSource.HOSTILE, 10.0F, 0.5F);
         impactShake(0.8F);
     }
 
@@ -835,7 +839,7 @@ public class SavasCekiciTitan extends ShifterTitan {
     /** Yürüme 0,3, koşma 1,02 (çekiçle 0,91), eğilme 0,15. */
     @Override
     protected float getRiddenSpeed(Player player) {
-        if (isLanding() || isDefeated()) {
+        if (isLanding() || isDefeated() || isKnocked()) {
             speed = 0.0;
             return 0.0F;
         }
@@ -847,6 +851,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         speed = speed < target ? Math.min(speed + step, target) : Math.max(speed - step, target);
         double s = speed;
         if (isBlinded()) s *= 2.0 / 3.0;
+        if (isHitSlowed()) s *= 0.5;
         return (float) s;
     }
 
@@ -923,7 +928,7 @@ public class SavasCekiciTitan extends ShifterTitan {
 
     private PlayState movementPredicate(AnimationState<SavasCekiciTitan> state) {
         state.getController().setAnimationSpeed(1.0);
-        if (isTransforming() || isDismounting() || isDefeated()) return PlayState.STOP;
+        if (isTransforming() || isDismounting() || isDefeated() || isKnocked()) return PlayState.STOP;
         if (isTitanJumping() && !onGround()) return state.setAndContinue(JUMP);
         if (isTitanFalling()) return state.setAndContinue(FALLING_ANIM);
         if (isLanding()) return state.setAndContinue(LAND);
@@ -945,6 +950,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         boolean hammer = hasHammer();
         if (isDefeated()) return PlayState.STOP;
         if (isTransforming()) return state.setAndContinue(SHIFT);
+        if (isKnocked()) return state.setAndContinue(KNOCKED_ANIM);
         if (isLanding()) {
             state.getController().transitionLength(2);
             return state.setAndContinue(LAND);

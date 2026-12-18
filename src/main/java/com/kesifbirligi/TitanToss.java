@@ -7,7 +7,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.entity.PartEntity;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -100,8 +99,8 @@ public final class TitanToss {
             }
             st.vel = new Vec3(vel.x * 0.98, (vel.y - 0.06) * 0.98, vel.z * 0.98);
             List<LivingEntity> near = level.getEntitiesOfClass(LivingEntity.class, t.getBoundingBox().inflate(1.5), e -> e != t && e.isAlive()
-                    && e.getId() != st.throwerId && (e.getVehicle() == null || e.getVehicle().getId() != st.throwerId) && !(e instanceof PartEntity<?>)
-                    && !(e.getVehicle() == t));
+                    && e.getId() != st.throwerId && (e.getVehicle() == null || e.getVehicle().getId() != st.throwerId)
+                    && e.getVehicle() != t);
             if (near.isEmpty()) continue;
             LivingEntity target = near.get(0);
             target.hurt(t.damageSources().mobAttack(t), 15.0F);

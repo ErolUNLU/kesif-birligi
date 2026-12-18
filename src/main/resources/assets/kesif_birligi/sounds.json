@@ -350,6 +350,44 @@
       }
     ]
   },
+  "shifter.flesh_hit": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_1"
+      },
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_2"
+      },
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_3"
+      },
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_4"
+      },
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_5"
+      },
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_6"
+      },
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_7"
+      }
+    ]
+  },
+  "shifter.slash": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:titan/slash1"
+      },
+      {
+        "name": "kesif_birligi:titan/slash2"
+      },
+      {
+        "name": "kesif_birligi:titan/slash3"
+      }
+    ]
+  },
   "shifter.impact": {
     "sounds": [
       {

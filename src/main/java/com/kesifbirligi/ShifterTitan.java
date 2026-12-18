@@ -464,11 +464,12 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         despawnAt = -1L;
         player.stopRiding();
         player.startRiding(this, true);
+        ShifterMarks.entered(player, this);
         player.setInvisible(true);
         boolean stealth = ShifterStamina.stealth(player);
         if (bossBar != null) bossBar.removeAllPlayers();
-        bossBar = new ServerBossEvent(Component.literal(stealth ? titanName() : titanName() + " - " + Titans.rpName(player.server, player.getUUID())),
-                BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
+        // DAoT: can barında sadece titanın adı yazar (kimin olduğu görünmez)
+        bossBar = new ServerBossEvent(Component.literal(titanName()), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
         bossBar.setProgress(getHealth() / getMaxHealth());
         if (!stealth) shiftExplosion(player);
     }
@@ -479,6 +480,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         double cx = getX(), cy = getY() + 3.0, cz = getZ();
         boolean griefing = sl.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
         Level.ExplosionInteraction how = griefing ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.NONE;
+        if (griefing) flingShiftExplosionDebris(sl, cx, cy, cz);
         sl.explode(this, cx, cy, cz, 24.0F, false, how);
         sl.explode(this, cx, cy + 8.0, cz, 16.0F, false, how);
         sl.explode(this, cx, cy + 15.0, cz, 12.0F, false, how);
@@ -529,6 +531,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (!(passenger instanceof ServerPlayer p) || !isShifter(p)) return;
         releaseGrab();
         // Tamamen indi: beden boş kalır, 60 saniyede buharlaşır
+        ShifterMarks.fullyDismounted(p, this);
         p.setInvisible(false);
         p.fallDistance = 0.0F;
         p.addTag(FALL_IMMUNE_TAG);
@@ -558,10 +561,10 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         setFlag(CROUCHING, false);
         attackAnimTicks = 0;
         p.setInvisible(!out);
+        // DAoT startDismounting / cancelDismounting: ensede büyük damlayaprak sesi
         double yaw = Math.toRadians(getYRot());
-        level().playSound(null, getX() - Math.sin(yaw) * 1.5, getY() + riderHeight(true), getZ() + Math.cos(yaw) * 1.5,
-                SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.PLAYERS, 1.0F, 1.0F);
-        p.displayClientMessage(Component.literal(out ? "§7Enseden çıktın. §fShift§7: in, §fX§7: geri gir." : "§7Enseye geri girdin."), true);
+        level().playSound(null, getX() - Math.sin(yaw) * 1.5, getY() + 12.5, getZ() + Math.cos(yaw) * 1.5,
+                SoundEvents.BIG_DRIPLEAF_TILT_UP, SoundSource.BLOCKS, 1.0F, 1.0F);
     }
 
     // ---------- Sürüş (istemcide oyuncu, DAoT hızları) ----------
@@ -696,8 +699,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** Sol tık: DAoT kombo (1-2-3...). */
     public void triggerAttack() {
         if (isDefeated() || isIncapacitated() || isTransforming() || isDismounting() || attackCooldown > 0) return;
-        // Yetenek sürerken ya da ağzında biri varken sol tık kombo başlatmaz
-        if ((isTitanAttacking() && isAbilityAttack(attackNumber())) || isGrabbing() || holdInPlace()) return;
+        // DAoT: ağzında/elinde biri varken sol tık kombo başlatmaz
+        if (isGrabbing()) return;
         int next = lastCombo >= comboCount() ? 1 : lastCombo + 1;
         lastCombo = next;
         int ticks = attackTicks(next);
@@ -788,8 +791,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             dmg *= damageMultiplier();
             if (target instanceof Player) dmg = Math.min(dmg, PLAYER_DAMAGE_CAP);
             target.hurt(damageSources().mobAttack(this), dmg);
-            level().playSound(null, target.getX(), target.getY(), target.getZ(), Titans.sound("shifter.flesh_impact"), SoundSource.HOSTILE,
-                    4.0F, 0.9F + random.nextFloat() * 0.2F);
+            level().playSound(null, target.getX(), target.getY(), target.getZ(), Titans.sound("shifter.flesh_hit"), SoundSource.HOSTILE,
+                    8.0F, 0.8F + random.nextFloat() * 0.1F);
             if (target instanceof ShifterTitan other) {
                 Vec3 h = new Vec3(to.x, 0.0, to.z).normalize();
                 other.setDeltaMovement(other.getDeltaMovement().add(h.scale(1.0).add(0.0, 0.3, 0.0)));
@@ -813,9 +816,57 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         return level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
     }
 
-    protected boolean breakable(BlockPos pos, BlockState state) {
-        return !state.isAir() && state.getDestroySpeed(level(), pos) >= 0.0F && !state.is(BlockTags.WITHER_IMMUNE)
-                && !(state.getBlock() instanceof LiquidBlock);
+    /** DAoT: hava, kırılmaz ve WITHER_IMMUNE bloklar atlanır; sıvıların da %95'i atlanır. */
+    protected boolean skipDebris(BlockPos pos, BlockState st) {
+        return st.isAir() || st.getDestroySpeed(level(), pos) < 0.0F || st.is(BlockTags.WITHER_IMMUNE)
+                || st.getBlock() instanceof LiquidBlock && random.nextFloat() > 0.05F;
+    }
+
+    /** DAoT flingBlockFromGroundsmash: blok yerinden sökülüp ileri fırlar, düştüğü yerde yeniden blok olur. */
+    protected void flingSmashDebris(ServerLevel sl, BlockPos pos, BlockState st, double fx, double fz) {
+        sl.removeBlock(pos, false);
+        double vx = fx * (1.0 + random.nextDouble() * 0.5) + (random.nextDouble() - 0.5) * 0.5;
+        double vy = 0.5 + random.nextDouble() * 0.8;
+        double vz = fz * (1.0 + random.nextDouble() * 0.5) + (random.nextDouble() - 0.5) * 0.5;
+        CosmeticDebris.fling(sl, pos, st, vx, vy, vz, 1, false);
+    }
+
+    /** DAoT flingBlocksFromShiftExplosion: dönüşüm patlaması çevreden en fazla 35 blok fırlatır. */
+    private void flingShiftExplosionDebris(ServerLevel sl, double cx, double cy, double cz) {
+        int radius = 10, flung = 0, max = 35;
+        for (int dx = -radius; dx <= radius && flung < max; dx++) {
+            for (int dz = -radius; dz <= radius && flung < max; dz++) {
+                for (int dy = -2; dy <= 12 && flung < max; dy++) {
+                    if (random.nextFloat() > 0.15F) continue;
+                    double dist = Math.sqrt(dx * dx + dz * dz);
+                    if (dist > radius || dist < 3.0) continue;
+                    BlockPos pos = new BlockPos(Mth.floor(cx + dx), Mth.floor(cy + dy), Mth.floor(cz + dz));
+                    BlockState st = sl.getBlockState(pos);
+                    if (skipDebris(pos, st)) continue;
+                    sl.removeBlock(pos, false);
+                    double dirX = dx / dist, dirZ = dz / dist;
+                    double vx = dirX * (0.8 + random.nextDouble() * 0.8) + (random.nextDouble() - 0.5) * 0.3;
+                    double vy = 0.4 + random.nextDouble() * 0.9;
+                    double vz = dirZ * (0.8 + random.nextDouble() * 0.8) + (random.nextDouble() - 0.5) * 0.3;
+                    CosmeticDebris.fling(sl, pos, st, vx, vy, vz, st.getBlock() instanceof LiquidBlock ? 590 : 1, false);
+                    flung++;
+                }
+            }
+        }
+    }
+
+    /** DAoT spawnKickedBlock: koşarken ayağın altından blok fırlar; bunlar yere yerleşmez, gömülüp kaybolur. */
+    private void kickBlock(ServerLevel sl) {
+        if (!griefing()) return;
+        double ox = (random.nextDouble() - 0.5) * 2.0, oz = (random.nextDouble() - 0.5) * 2.0;
+        BlockPos pos = new BlockPos(Mth.floor(getX() + ox), Mth.floor(getY() - 1.0), Mth.floor(getZ() + oz));
+        BlockState st = sl.getBlockState(pos);
+        if (st.isAir() || !st.isSolid()) return;
+        Vec3 move = getDeltaMovement();
+        double vx = -move.x * 3.0 + (random.nextDouble() - 0.5) * 0.8;
+        double vy = 0.8 + random.nextDouble() * 0.4;
+        double vz = -move.z * 3.0 + (random.nextDouble() - 0.5) * 0.8;
+        CosmeticDebris.fling(sl, pos, st, vx, vy, vz, 1, true);
     }
 
     /** DAoT destroyBlocksAlongSwing: kol savrulurken önündeki blokları kırar. */
@@ -836,7 +887,13 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
                     for (int dy = -1; dy <= 3; dy++) {
                         BlockPos pos = BlockPos.containing(cx + dx, baseY + dy, cz + dz);
                         BlockState st = sl.getBlockState(pos);
-                        if (breakable(pos, st)) sl.destroyBlock(pos, false, this);
+                        if (skipDebris(pos, st)) continue;
+                        if (random.nextFloat() < 0.7F) {
+                            flingSmashDebris(sl, pos, st, fx, fz);
+                            continue;
+                        }
+                        sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, st), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 10, 0.5, 0.5, 0.5, 0.1);
+                        sl.removeBlock(pos, false);
                     }
                 }
             }
@@ -857,7 +914,12 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
                     for (int dy = 0; dy >= -2; dy--) {
                         BlockPos pos = BlockPos.containing(cx + dx, groundY + dy, cz + dz);
                         BlockState st = sl.getBlockState(pos);
-                        if (breakable(pos, st)) sl.destroyBlock(pos, false, this);
+                        if (skipDebris(pos, st)) continue;
+                        if (random.nextFloat() < 0.3F) {
+                            flingSmashDebris(sl, pos, st, fx, fz);
+                            continue;
+                        }
+                        sl.removeBlock(pos, false);
                     }
                 }
             }
@@ -874,6 +936,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         Entity attacker = source.getEntity();
         if (attacker != null && (isShifter(attacker) || attacker.getVehicle() == this)) return false;
         if (source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypeTags.IS_EXPLOSION)) return false;
+        if (attacker instanceof LivingEntity && ShifterDodge.inIFrames(this)) return false;
         if (attacker instanceof ShifterTitan) {
             takeTitanDamage(amount, attacker);
             return false;
@@ -985,7 +1048,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         }
         if (napeHardened()) {
             // DAoT: sertleşmiş ense bıçağı keskinliğini yitirtir, kesilmez
-            level().playSound(null, part.getX(), part.getY(), part.getZ(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 8.0F,
+            level().playSound(null, part.getX(), part.getY(), part.getZ(), SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.PLAYERS, 8.0F,
                     0.5F + random.nextFloat() * 0.1F);
             if (level() instanceof ServerLevel sl) {
                 sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ICE.defaultBlockState()),
@@ -997,7 +1060,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             if (attacker instanceof Player p) p.displayClientMessage(Component.literal("§bEnse sertleşmiş, bıçağın kesemiyor!"), true);
             return true;
         }
-        level().playSound(null, part.getX(), part.getY(), part.getZ(), Titans.sound("titan.slash"), SoundSource.PLAYERS, 8.0F,
+        level().playSound(null, part.getX(), part.getY(), part.getZ(), Titans.sound("shifter.slash"), SoundSource.PLAYERS, 8.0F,
                 0.9F + random.nextFloat() * 0.1F);
         blood(part, 40);
         napeCooldown.put(attacker.getUUID(), 20);
@@ -1030,7 +1093,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
                 if (attacker instanceof Player p) p.displayClientMessage(Component.literal("§7Gözlere vurmak için daha güçlü bir silah lazım!"), true);
                 return false;
             }
-            level().playSound(null, part.getX(), part.getY(), part.getZ(), Titans.sound("titan.slash"), SoundSource.PLAYERS, 8.0F,
+            level().playSound(null, part.getX(), part.getY(), part.getZ(), Titans.sound("shifter.slash"), SoundSource.PLAYERS, 8.0F,
                     0.9F + random.nextFloat() * 0.1F);
         }
         blood(part, 40);
@@ -1054,11 +1117,80 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
         if (!level().isClientSide() && distance > 3.0F) {
             setFlag(FALLING, false);
-            setFlag(LANDING, true);
-            landingTicks = 14;
             jumpCooldown = 10;
+            if (usesLandingImpact()) {
+                setFlag(LANDING, true);
+                landingTicks = 14;
+                if (distance >= 20.0F) landingShockwave(distance);
+            }
         }
         return false;
+    }
+
+    /** DAoT: Saldırı ailesi yere iniş duruşuna geçer, 20 bloktan yüksekten inince şok dalgası yapar (Çene yapmaz). */
+    protected boolean usesLandingImpact() {
+        return true;
+    }
+
+    /** DAoT performLandingShockwave: düşme yüksekliğine göre etrafı iter, yere çukur açıp blok fırlatır. */
+    private void landingShockwave(float fallDistance) {
+        if (!(level() instanceof ServerLevel sl)) return;
+        int tier = 1 + (int) ((fallDistance - 20.0F) / 10.0F);
+        float strength = Math.min(tier, 5);
+        int radius = (int) (3.0F + strength * 2.0F);
+        int depth = (int) (1.0F + strength);
+        float kbRadius = 8.0F + strength * 4.0F;
+        float kbStrength = 0.3F + strength * 0.15F;
+        float volume = 4.0F + strength * 3.0F;
+        float pitch = 0.6F - strength * 0.06F;
+        sl.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, volume, pitch);
+        sl.playSound(null, getX(), getY(), getZ(), Titans.sound("titan.stomp"), SoundSource.HOSTILE, volume, pitch + 0.1F);
+        for (LivingEntity target : sl.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(kbRadius, 4.0, kbRadius))) {
+            if (target == this || target.getVehicle() == this || isShifter(target)) continue;
+            double dist = target.distanceTo(this);
+            if (dist > kbRadius || dist < 0.5) continue;
+            double intensity = Math.max(0.0, 1.0 - dist / kbRadius);
+            Vec3 dir = target.position().subtract(position()).normalize();
+            double h = kbStrength * intensity, v = 0.2 + strength * 0.1 * intensity;
+            target.setDeltaMovement(target.getDeltaMovement().add(dir.x * h, v, dir.z * h));
+            target.hurtMarked = true;
+        }
+        if (griefing()) {
+            int groundY = Mth.floor(getY());
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    double distSq = dx * dx + dz * dz;
+                    if (distSq > radius * radius) continue;
+                    double dist = Math.sqrt(distSq);
+                    if (random.nextFloat() > 0.4F + dist / radius * 0.4F) continue;
+                    for (int dy = 0; dy >= -depth; dy--) {
+                        BlockPos pos = new BlockPos(Mth.floor(getX()) + dx, groundY + dy, Mth.floor(getZ()) + dz);
+                        BlockState st = sl.getBlockState(pos);
+                        float hardness = st.getDestroySpeed(sl, pos);
+                        if (st.isAir() || st.is(BlockTags.FEATURES_CANNOT_REPLACE) || !(hardness >= 0.0F) || !(hardness <= 50.0F)) continue;
+                        sl.removeBlock(pos, false);
+                        if (!(random.nextFloat() < 0.25F + strength * 0.05F)) continue;
+                        double dirX = dist > 0.001 ? dx / dist : random.nextDouble() - 0.5;
+                        double dirZ = dist > 0.001 ? dz / dist : random.nextDouble() - 0.5;
+                        double vx = dirX * (0.5 + strength * 0.2) + (random.nextDouble() - 0.5) * 0.3;
+                        double vy = 0.4 + strength * 0.15 + random.nextDouble() * 0.5;
+                        double vz = dirZ * (0.5 + strength * 0.2) + (random.nextDouble() - 0.5) * 0.3;
+                        CosmeticDebris.fling(sl, pos, st, vx, vy, vz, 1, false);
+                    }
+                }
+            }
+        }
+        int particles = (int) (70.0F + strength * 30.0F);
+        for (int i = 0; i < particles; i++) {
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            double speed = 0.3 + random.nextDouble() * (0.4 + strength * 0.2);
+            double px = getX() + (random.nextDouble() - 0.5) * 3.0;
+            double pz = getZ() + (random.nextDouble() - 0.5) * 3.0;
+            BlockState below = sl.getBlockState(new BlockPos(Mth.floor(px), Mth.floor(getY()) - 1, Mth.floor(pz)));
+            if (below.isAir()) continue;
+            sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, below), px, getY() + 0.1, pz, 0,
+                    Math.cos(angle) * speed, 0.2 + random.nextDouble() * 0.3, Math.sin(angle) * speed, 1.0);
+        }
     }
 
     // ---------- Vuruş kutuları ----------
@@ -1148,15 +1280,6 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             if (10 - jumpAnimTicks >= 4 && !jumpLaunched) {
                 jumpLaunched = true;
                 double h = jumpHorizontal(), v = jumpVertical();
-                // Sunucu, bir tickte 10 bloktan fazla giden bineği geri çeker ("moved too quickly"): ilk adım bunun altında kalsın
-                double g = getAttributeValue(ForgeMod.ENTITY_GRAVITY.get());
-                double hs = h * 0.91 * Math.sqrt(jumpDirX * jumpDirX + jumpDirZ * jumpDirZ), vs = (v - g) * 0.98;
-                double step = hs * hs + vs * vs;
-                if (step > 90.0) {
-                    double k = Math.sqrt(90.0 / step);
-                    h *= k;
-                    v *= k;
-                }
                 jumpVelX = jumpDirX * h;
                 jumpVelY = v;
                 jumpVelZ = jumpDirZ * h;
@@ -1257,6 +1380,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             sl.sendParticles(ParticleTypes.CLOUD, nape.getX(), nape.getY() + 0.5, nape.getZ(), 2, 0.3, 0.3, 0.3, 0.02);
         }
         tickStomp(controller);
+        if (!isDismounting() && isRunning() && random.nextFloat() < 0.15F) kickBlock(sl);
     }
 
     private void tickStomp(@Nullable LivingEntity controller) {
@@ -1332,9 +1456,33 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             case 5 -> useInput(false);
             case 6 -> crouchInput = true;
             case 7 -> crouchInput = false;
+            case 8, 9, 10, 11 -> ShifterDodge.tryStart(p, action - 8);
             default -> {
             }
         }
+    }
+
+    /** DAoT ShifterMarkTracker.getMarkType: bu titandan çıkınca yüzde kalan iz (yoksa null). */
+    @Nullable
+    public String markType() {
+        return null;
+    }
+
+    /** DAoT isDodgeEligibleTitan: Saldırı ailesi, Zırhlı, Dişi, Canavar ve Savaş Çekici kaçınabilir. */
+    public boolean canDodge() {
+        return true;
+    }
+
+    /** Binici eğilme tuşunu basılı tutuyor mu (sunucu). */
+    public boolean crouchHeld() {
+        return crouchInput;
+    }
+
+    /** DAoT isTitanMovementLocked (Saldırı ailesi): dönüşürken ya da tüm vücut saldırılarında (3, 4, 5) kaçınılamaz. */
+    public boolean dodgeLocked() {
+        if (isTransforming()) return true;
+        int n = attackNumber();
+        return isTitanAttacking() && (n == 3 || n == 4 || n == 5);
     }
 
     // ---------- Diğer ----------

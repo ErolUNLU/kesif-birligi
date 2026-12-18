@@ -1,6 +1,7 @@
 package com.kesifbirligi;
 
 import net.minecraft.client.Camera;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -15,6 +16,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -33,9 +35,140 @@ public final class ShifterView {
     @Nullable
     private static Vec3 smoothedOffset;
     private static int smoothedId = -1;
-    private static float smoothedBack = -1.0F, stableHeight = -1.0F, ejectBlend;
+    private static float smoothedBack = -1.0F, stableHeight = -1.0F, ejectBlend, takeoverBlend = 1.0F;
+    private static boolean takeoverGlide;
+
+    /** DAoT TitanShiftHandler: dönüşürken üçüncü şahıs ve geri açılan kamera. */
+    private static final float SHIFT_ZOOM = 11.666667F;
+    private static CameraType previousCamera = CameraType.FIRST_PERSON;
+    private static float targetZoom = 1.0F, zoom = 1.0F, lastZoom = 1.0F, ridingZoomTarget = 3.5F;
+    private static boolean shiftingPending, waitingAfterTransform, sawTransforming, dismountZoom, wasRiding, wasDead, diedWhileManaged;
+    private static int pendingTicks, transformWaitTicks;
 
     private ShifterView() {
+    }
+
+    /** X ile dönüşüm başlarken (ön dönüşüm): birinci şahıstaysan üçüncü şahsa geçer, kamera biraz geri açılır. */
+    public static void onPreshiftStart() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.player.getVehicle() instanceof ShifterTitan) return;
+        previousCamera = mc.options.getCameraType();
+        if (previousCamera == CameraType.FIRST_PERSON) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        targetZoom = 2.0F;
+        shiftingPending = true;
+        pendingTicks = 0;
+    }
+
+    /** Dönüşüm sürerken: kamera başa bağlanmaz, oyuncunun etrafında geri açılır. */
+    public static boolean shiftZoomActive() {
+        return waitingAfterTransform;
+    }
+
+    private static void resetShift() {
+        targetZoom = 1.0F;
+        zoom = 1.0F;
+        lastZoom = 1.0F;
+        shiftingPending = false;
+        pendingTicks = 0;
+        waitingAfterTransform = false;
+        sawTransforming = false;
+        transformWaitTicks = 0;
+        dismountZoom = false;
+        wasRiding = false;
+        ridingZoomTarget = 3.5F;
+    }
+
+    /** DAoT TitanShiftHandler tiki: titana girince üçüncü şahıs, inince (ya da ölünce) eski görünüm. */
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null) {
+            resetShift();
+            wasDead = false;
+            diedWhileManaged = false;
+            return;
+        }
+        lastZoom = zoom;
+        boolean dead = player.isDeadOrDying();
+        if (dead && !wasDead) {
+            diedWhileManaged = wasRiding || shiftingPending;
+            if (diedWhileManaged) mc.options.setCameraType(previousCamera);
+            resetShift();
+            wasDead = true;
+            return;
+        }
+        if (wasDead && !dead) {
+            if (diedWhileManaged) mc.options.setCameraType(CameraType.FIRST_PERSON);
+            diedWhileManaged = false;
+            resetShift();
+            wasDead = false;
+            return;
+        }
+        if (dead) return;
+        ShifterTitan t = piloted();
+        boolean riding = t != null;
+        if (riding && !wasRiding) {
+            if (!shiftingPending) previousCamera = mc.options.getCameraType();
+            if (mc.options.getCameraType() == CameraType.FIRST_PERSON) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            // DAoT: Saldırı ailesi (Çene dahil) 3,5; diğerleri 7
+            ridingZoomTarget = 3.5F;
+            targetZoom = SHIFT_ZOOM;
+            waitingAfterTransform = true;
+            sawTransforming = false;
+            transformWaitTicks = 0;
+            dismountZoom = false;
+            shiftingPending = false;
+            pendingTicks = 0;
+        }
+        if (!riding && wasRiding) {
+            mc.options.setCameraType(previousCamera);
+            targetZoom = 1.0F;
+            dismountZoom = false;
+            waitingAfterTransform = false;
+        }
+        if (shiftingPending && !riding && ++pendingTicks > 100) {
+            shiftingPending = false;
+            pendingTicks = 0;
+            targetZoom = 1.0F;
+            mc.options.setCameraType(previousCamera);
+        }
+        if (riding && waitingAfterTransform) {
+            if (t.isTransforming()) {
+                sawTransforming = true;
+            } else if (sawTransforming || ++transformWaitTicks > 3) {
+                targetZoom = ridingZoomTarget;
+                waitingAfterTransform = false;
+            }
+        }
+        if (riding) {
+            boolean out = t.isDismounting();
+            if (out && !dismountZoom) {
+                dismountZoom = true;
+                targetZoom = 1.0F;
+            } else if (!out && dismountZoom) {
+                dismountZoom = false;
+                targetZoom = ridingZoomTarget;
+            }
+        }
+        if (Math.abs(zoom - targetZoom) > 0.001F) {
+            float smoothing = targetZoom < zoom ? 0.16F : (targetZoom == SHIFT_ZOOM ? 0.04F : 0.08F);
+            zoom += (targetZoom - zoom) * smoothing;
+            if (Math.abs(zoom - targetZoom) < 0.01F) zoom = targetZoom;
+        }
+        wasRiding = riding;
+    }
+
+    /** DAoT CameraDistanceMixin: dönüşüm sırasında kamera oyuncunun arkasında 4 x (yakınlık - 1) blok daha geri gider. */
+    @Nullable
+    private static Vec3 zoomedOut(Camera camera, float partialTick, Minecraft mc) {
+        float z = Mth.lerp(partialTick, lastZoom, zoom);
+        if (z <= 1.01F || mc.level == null || mc.player == null) return null;
+        Vec3 pos = camera.getPosition();
+        Vec3 forward = look(camera);
+        double back = clip(mc.level, pos, forward.scale(-1.0), 4.0 * (z - 1.0F), mc.player);
+        return pos.subtract(forward.scale(back));
     }
 
     /** Yerel oyuncunun sürdüğü titan (yolcu olarak ağızdaysa değil). */
@@ -60,7 +193,7 @@ public final class ShifterView {
         if (t == null || mc.level == null) {
             smoothedId = -1;
             smoothedOffset = null;
-            return null;
+            return detached ? zoomedOut(camera, partialTick, mc) : null;
         }
         Vec3 headOffset = t.clientHeadOffset;
         Vec3 entityPos = t.getPosition(partialTick);
@@ -70,7 +203,13 @@ public final class ShifterView {
             double yaw = Math.toRadians(Mth.lerp(partialTick, t.yBodyRotO, t.yBodyRot));
             return base.add(-Math.sin(yaw) * 0.9, 0.0, Math.cos(yaw) * 0.9);
         }
-        if (headOffset == null) return null;
+        if (waitingAfterTransform) {
+            // Dönüşüm sürüyor: kamera başa bağlanmaz, geri açılır (DAoT isShiftZoomActive)
+            smoothedId = -1;
+            fraction = 1.0F;
+            return zoomedOut(camera, partialTick, mc);
+        }
+        if (headOffset == null) return zoomedOut(camera, partialTick, mc);
         boolean reset = t.getId() != smoothedId || smoothedOffset == null;
         if (reset) {
             smoothedOffset = headOffset;
@@ -100,10 +239,29 @@ public final class ShifterView {
         float b = ejectBlend;
         Vec3 anchor = pilot.add(eye.subtract(pilot).scale(b));
         float desired = pilotDesired + (MIN_DISTANCE - pilotDesired) * b;
+        if (takeoverBlend < 1.0F) {
+            // Dönüşüm bitince kamera oyuncudan titanın başına yavaşça kayar
+            takeoverBlend += (1.0F - takeoverBlend) * 0.035F;
+            if (takeoverBlend > 0.995F) takeoverBlend = 1.0F;
+            anchor = eye.add(anchor.subtract(eye).scale(takeoverBlend));
+        }
         Vec3 forward = look(camera);
-        float clamped = (float) clip(mc.level, anchor, forward.scale(-1.0), desired, mc.player);
-        if (reset || smoothedBack < 0.0F) smoothedBack = clamped;
-        else smoothedBack += (clamped - smoothedBack) * 0.12F;
+        Vec3 back = forward.scale(-1.0);
+        float clamped = (float) clip(mc.level, anchor, back, desired, mc.player);
+        if (reset || smoothedBack < 0.0F) {
+            if (zoom > 1.25F) {
+                smoothedBack = (float) clip(mc.level, anchor, back, 4.0F * zoom, mc.player);
+                takeoverGlide = true;
+                takeoverBlend = 0.0F;
+            } else {
+                smoothedBack = clamped;
+                takeoverGlide = false;
+                takeoverBlend = 1.0F;
+            }
+        } else {
+            smoothedBack += (clamped - smoothedBack) * (takeoverGlide ? 0.035F : 0.12F);
+            if (takeoverGlide && Math.abs(clamped - smoothedBack) < 0.25F) takeoverGlide = false;
+        }
         return anchor.subtract(forward.scale(smoothedBack));
     }
 
@@ -133,7 +291,7 @@ public final class ShifterView {
     public static void scroll(InputEvent.MouseScrollingEvent event) {
         Minecraft mc = Minecraft.getInstance();
         double delta = event.getScrollDelta();
-        if (delta == 0.0 || mc.screen != null || mc.options.getCameraType().isFirstPerson() || piloted() == null) return;
+        if (delta == 0.0 || mc.screen != null || mc.options.getCameraType().isFirstPerson() || piloted() == null || shiftZoomActive()) return;
         fraction = Math.max(MIN_FRACTION, Math.min(1.0F, fraction - (float) Math.signum(delta) * STEP));
         event.setCanceled(true);
     }

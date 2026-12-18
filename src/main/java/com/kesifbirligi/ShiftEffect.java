@@ -188,6 +188,7 @@ public class ShiftEffect {
                 titan.yBodyRot = yaw;
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
+                titan.setVariant(JawTitan.variantOf(p));
                 level.addFreshEntity(titan);
                 p.stopRiding();
                 titan.enter(p);

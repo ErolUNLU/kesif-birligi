@@ -507,7 +507,7 @@ public class Titans {
         return list;
     }
 
-    public static void inherit(PureTitan titan, List<TitanPowers.Power> taken, @Nullable EntityType<?> eatenType) {
+    public static void inherit(PureTitan titan, List<TitanPowers.Power> taken, @Nullable EntityType<?> eatenType, int eatenJawVariant) {
         MinecraftServer server = titan.getServer();
         if (server == null || !(titan.level() instanceof ServerLevel level)) return;
         TitanPowers powers = TitanPowers.get(server);
@@ -522,6 +522,8 @@ public class Titans {
         ServerPlayer human = humanId != null ? server.getPlayerList().getPlayer(humanId) : null;
         if (human != null && inTitanForm(human)) {
             for (TitanPowers.Power p : taken) powers.set(p, new TitanPowers.Holder(human.getUUID(), false));
+            // DAoT: Çene yeni sahibine yenen kişininkinden farklı rastgele bir varyantla geçer
+            if (taken.contains(TitanPowers.Power.CENE)) JawTitan.assignRandomVariant(human, eatenJawVariant);
             leaveForm(human, false);
             titan.setHuman(null);
             titan.discard();
@@ -989,6 +991,12 @@ public class Titans {
 
         root.then(Commands.literal("kontrol").executes(Titans::list));
 
+        // varyant [seçim]: kendi titanının görünümü (DAoT /daot shifter variant)
+        var varyant = Commands.literal("varyant").executes(Titans::listVariants);
+        for (String id : JawTitan.VARIANT_IDS) varyant.then(Commands.literal(id).executes(ctx -> setVariant(ctx, id)));
+        varyant.then(Commands.literal(DEFAULT_VARIANT).executes(ctx -> setVariant(ctx, DEFAULT_VARIANT)));
+        root.then(varyant);
+
         // geridönüştür <oyuncu>
         PlayerArg.literal(root, lit -> {
             PlayerArg.player(lit, "isim", target -> target.executes(Titans::release));
@@ -1151,7 +1159,8 @@ public class Titans {
         if (!free(ctx, powers, power)) return 0;
         powers.set(power, new TitanPowers.Holder(target.getUUID(), false));
         String name = rpName(target.server, target.getUUID());
-        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + " artık §6" + power.label + "§a gücüne sahip."), true);
+        String note = power == TitanPowers.Power.CENE ? " §7(" + JawTitan.assignRandomVariant(target, -1) + ")" : "";
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + " artık §6" + power.label + "§a gücüne sahip." + note), true);
         target.sendSystemMessage(Component.literal("§6⚡ " + power.label + " gücü sana geçti."));
         return 1;
     }
@@ -1186,6 +1195,59 @@ public class Titans {
         }
         ctx.getSource().sendSuccess(() -> Component.literal("§a✔ Köylünün titan gücü kaldırıldı."), true);
         return n;
+    }
+
+    private static final String DEFAULT_VARIANT = "varsayılan";
+
+    private static int listVariants(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        List<TitanPowers.Power> held = powersOf(p.server, p.getUUID());
+        if (held.isEmpty()) {
+            ctx.getSource().sendFailure(Component.literal("Bir titan gücün yok."));
+            return 0;
+        }
+        if (held.contains(TitanPowers.Power.CENE)) {
+            int current = JawTitan.variantOf(p);
+            StringBuilder sb = new StringBuilder("§6" + TitanPowers.Power.CENE.label + " varyantları: §f");
+            for (int i = 0; i < JawTitan.VARIANT_IDS.length; i++) {
+                if (i > 0) sb.append(", ");
+                sb.append(JawTitan.VARIANT_IDS[i]);
+                if (i == current) sb.append(" §7(şu anki)§f");
+            }
+            String msg = sb.toString();
+            ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
+            return JawTitan.VARIANT_IDS.length;
+        }
+        String label = held.get(0).label;
+        ctx.getSource().sendSuccess(() -> Component.literal("§6" + label + " varyantları: §f" + DEFAULT_VARIANT + " §7(şu anki)"), false);
+        return 1;
+    }
+
+    private static int setVariant(CommandContext<CommandSourceStack> ctx, String variant) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        List<TitanPowers.Power> held = powersOf(p.server, p.getUUID());
+        if (held.isEmpty()) {
+            ctx.getSource().sendFailure(Component.literal("Bir titan gücün yok."));
+            return 0;
+        }
+        if (held.contains(TitanPowers.Power.CENE)) {
+            int index = Arrays.asList(JawTitan.VARIANT_IDS).indexOf(variant);
+            if (index < 0) {
+                ctx.getSource().sendFailure(Component.literal("Bilinmeyen " + TitanPowers.Power.CENE.label + " varyantı. Seçenekler: "
+                        + String.join(", ", JawTitan.VARIANT_IDS)));
+                return 0;
+            }
+            JawTitan.setVariantTag(p, index);
+            ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + TitanPowers.Power.CENE.label + " varyantı " + variant + " olarak ayarlandı."), false);
+            return 1;
+        }
+        String label = held.get(0).label;
+        if (!DEFAULT_VARIANT.equals(variant)) {
+            ctx.getSource().sendFailure(Component.literal("Bilinmeyen " + label + " varyantı. Seçenekler: " + DEFAULT_VARIANT));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + label + " varyantı " + DEFAULT_VARIANT + " olarak ayarlandı."), false);
+        return 1;
     }
 
     private static int removePower(CommandContext<CommandSourceStack> ctx, TitanPowers.Power power) {

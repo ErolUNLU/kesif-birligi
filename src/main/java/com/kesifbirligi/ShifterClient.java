@@ -20,7 +20,7 @@ import java.util.UUID;
  */
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID, value = Dist.CLIENT)
 public class ShifterClient {
-    private static boolean jumpWasDown, running, useDown, crouchDown;
+    private static boolean jumpWasDown, running, useDown, crouchDown, dodgeWasDown;
 
     private static final class NapeState {
         Boolean lastOut;
@@ -70,9 +70,22 @@ public class ShifterClient {
                 crouchDown = crouch;
                 Net.CHANNEL.sendToServer(new Net.ShifterInput(crouch ? 6 : 7));
             }
+            // DAoT kaçınma: hareket tuşuna basılıyken (eğilmeden) yöne göre ileri/geri/sol/sağ
+            boolean dodge = ClientSetup.DODGE.isDown();
+            if (dodge && !dodgeWasDown && !t.isDismounting()) {
+                float fwd = mc.player.input.forwardImpulse, strafe = mc.player.input.leftImpulse;
+                boolean hasInput = Math.abs(fwd) > 0.01F || Math.abs(strafe) > 0.01F;
+                if (hasInput && !crouch) {
+                    int dir = Math.abs(fwd) >= Math.abs(strafe) ? (fwd > 0.0F ? ShifterDodge.FORWARD : ShifterDodge.BACK)
+                            : (strafe > 0.0F ? ShifterDodge.LEFT : ShifterDodge.RIGHT);
+                    Net.CHANNEL.sendToServer(new Net.ShifterInput(8 + dir));
+                }
+            }
+            dodgeWasDown = dodge;
             abilityKeys(mc, t);
         } else {
             jumpWasDown = false;
+            dodgeWasDown = false;
             for (net.minecraft.client.KeyMapping key : ClientSetup.ABILITY_KEYS) {
                 while (key.consumeClick()) {
                 }

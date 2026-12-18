@@ -23,6 +23,7 @@ public class ClientSetup {
     public static final KeyMapping LEFT_HOOK = new KeyMapping("ODM: Sol Kanca", GLFW.GLFW_KEY_G, "key.categories.kesif_birligi");
     public static final KeyMapping RIGHT_HOOK = new KeyMapping("ODM: Sağ Kanca", GLFW.GLFW_KEY_H, "key.categories.kesif_birligi");
     public static final KeyMapping SHIFT = new KeyMapping("Titan Dönüşümü", GLFW.GLFW_KEY_X, "key.categories.kesif_birligi");
+    public static final KeyMapping DODGE = new KeyMapping("Titan Kaçınma", GLFW.GLFW_KEY_LEFT_ALT, "key.categories.kesif_birligi");
     /** Emir çarkındaki emirlerin kısayolları (atanmamış gelir, Kontroller'den verilir). Değer: çarktaki emir numarası. */
     public static final int[] ORDER_KEY_IDS = {3, 5, 6, 7, 8, 9, 10, 11, 12, 13};
     public static final KeyMapping[] ORDER_KEYS = {
@@ -48,6 +49,7 @@ public class ClientSetup {
         event.register(LEFT_HOOK);
         event.register(RIGHT_HOOK);
         event.register(SHIFT);
+        event.register(DODGE);
         for (KeyMapping key : ORDER_KEYS) event.register(key);
         for (KeyMapping key : ABILITY_KEYS) event.register(key);
     }

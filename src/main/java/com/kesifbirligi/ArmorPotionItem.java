@@ -53,7 +53,6 @@ public class ArmorPotionItem extends Item implements GeoItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
         tip.add(Component.literal("Bazı şifterlere sertleşme yeteneği verir").withStyle(ChatFormatting.LIGHT_PURPLE));
-        tip.add(Component.literal("§8Eğilip sağ tık: yere koyar."));
     }
 
     /** Eğilip sağ tık: yere konur. */
@@ -92,10 +91,7 @@ public class ArmorPotionItem extends Item implements GeoItem {
             player.startUsingItem(hand);
             return InteractionResultHolder.consume(stack);
         }
-        if (player.getTags().contains(JawTitan.HARDENING_TAG)) {
-            player.displayClientMessage(Component.literal("§7Sertleşme yeteneğin zaten var."), true);
-            return InteractionResultHolder.fail(stack);
-        }
+        if (player.getTags().contains(JawTitan.HARDENING_TAG)) return InteractionResultHolder.fail(stack);
         if (!canUse(player)) {
             long now = level.getGameTime();
             Long last = REJECTED.get(player.getUUID());
@@ -125,7 +121,7 @@ public class ArmorPotionItem extends Item implements GeoItem {
     @Override
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (!(entity instanceof Player player)) return stack;
-        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 1.0F, 0.5F);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TURTLE_EGG_BREAK, SoundSource.PLAYERS, 1.0F, 0.5F);
         if (!level.isClientSide() && player instanceof ServerPlayer sp) {
             if (canUse(sp) && !sp.getTags().contains(JawTitan.HARDENING_TAG)) {
                 sp.addTag(JawTitan.HARDENING_TAG);

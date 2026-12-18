@@ -37,8 +37,6 @@ public class ShiftClient {
     private static final Map<Integer, Integer> SPARKS = new HashMap<>();
     private static final List<Runnable> LATER = new ArrayList<>();
     private static final List<int[]> LATER_TICKS = new ArrayList<>();
-    private static CameraType previousCamera;
-    private static int cameraRestore = -1;
 
     /** playerAnimator kuruluysa el ısırma animasyonu açılır; kurulu değilse animasyonsuz devam (zorunlu değil). */
     public static final boolean ANIMATOR = net.minecraftforge.fml.ModList.get().isLoaded("playeranimator");
@@ -69,10 +67,8 @@ public class ShiftClient {
         if (e == null) return;
         boolean self = mc.player != null && e == mc.player;
         if (self) {
-            // DAoT: ön dönüşümde kamera üçüncü şahsa geçer
-            if (cameraRestore < 0) previousCamera = mc.options.getCameraType();
-            if (mc.options.getCameraType() == CameraType.FIRST_PERSON) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-            cameraRestore = PRESHIFT_TICKS + 40;
+            // DAoT TitanShiftHandler.onPreshiftStart: kamera üçüncü şahsa geçer, titandan inince eski haline döner
+            ShifterView.onPreshiftStart();
         }
         SPARKS.put(entityId, PRESHIFT_TICKS);
         RandomSource r = level.random;
@@ -146,7 +142,6 @@ public class ShiftClient {
             SPARKS.clear();
             LATER.clear();
             LATER_TICKS.clear();
-            cameraRestore = -1;
             return;
         }
         for (int i = LATER.size() - 1; i >= 0; i--) {
@@ -169,9 +164,5 @@ public class ShiftClient {
             if (r.nextInt(3) == 0) mc.level.addParticle(ParticleTypes.CLOUD, ent.getX(), ent.getY() + 1.0, ent.getZ(), 0, 0.05, 0);
             return false;
         });
-        if (cameraRestore > 0 && --cameraRestore == 0) {
-            if (previousCamera != null) mc.options.setCameraType(previousCamera);
-            cameraRestore = -1;
-        }
     }
 }

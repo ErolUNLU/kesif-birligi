@@ -65,6 +65,12 @@ public class Net {
     /** Titan halindeyken girdi: 0 saldırı, 1 zıplama, 2/3 koşma başla/bitti, 4/5 sağ tık basıldı/bırakıldı, 6/7 eğilme. */
     public record ShifterInput(int action) {}
 
+    /** Kaçınma efekti (sunucu -> istemci): ses, toz ve binicinin kamerasında savrulma. */
+    public record ShifterDodgeFx(int titanId, float dirX, float dirZ) {}
+
+    /** Şifter yüz izi durumu (sunucu -> istemci); type boşsa iz silinir. */
+    public record ShifterMarkSync(UUID player, String type, long dismountedAt, long fadeStart) {}
+
     /** Titan yeteneği (1-9); target: kilitlenilen varlık (Çene atılması), -1 yok. */
     public record ShifterAbility(int slot, int target) {}
 
@@ -280,6 +286,23 @@ public class Net {
                     titan.ability(p, m.slot(), m.target());
                 }
             });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(34, ShifterDodgeFx.class, (m, buf) -> {
+            buf.writeVarInt(m.titanId());
+            buf.writeFloat(m.dirX());
+            buf.writeFloat(m.dirZ());
+        }, buf -> new ShifterDodgeFx(buf.readVarInt(), buf.readFloat(), buf.readFloat()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShifterDodgeClient.effect(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(35, ShifterMarkSync.class, (m, buf) -> {
+            buf.writeUUID(m.player());
+            buf.writeUtf(m.type());
+            buf.writeLong(m.dismountedAt());
+            buf.writeLong(m.fadeStart());
+        }, buf -> new ShifterMarkSync(buf.readUUID(), buf.readUtf(), buf.readLong(), buf.readLong()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShifterMarks.receive(m)));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(31, DummySync.class, (m, buf) -> {

@@ -71,6 +71,19 @@ public class JawTitan extends ShifterTitan {
     private static final EntityDataAccessor<Integer> CHOMP_CD = SynchedEntityData.defineId(JawTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> CHOMPING = SynchedEntityData.defineId(JawTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> NAPE_HARDENED = SynchedEntityData.defineId(JawTitan.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(JawTitan.class, EntityDataSerializers.INT);
+
+    /** DAoT Çene varyantları: 0 Porco, 1 Marcel, 2 Antik, 3 Ymir; oyuncu etiketiyle tutulur (Porco'nun etiketi yok). */
+    public static final String[] VARIANT_IDS = {"porco", "marcel", "antik", "ymir"};
+    public static final String[] VARIANT_NAMES = {"Porco", "Marcel", "Antik", "Ymir"};
+    private static final String[] VARIANT_MODELS = {"jaw_porco", "jaw_marcel", "jaw_ancient", "jaw_ymir"};
+    private static final String[] VARIANT_TAGS = {null, "jaw_variant_marcel", "jaw_variant_ancient", "jaw_variant_ymir"};
+    /** Her varyantın ense, göz ve ağız kemik merkezleri (geo, piksel). */
+    private static final double[][][] VARIANT_BONES = {
+            {{0.3249, 145.62934, 13.18201}, {0.3249, 159.62934, -11.81799}, {0.3249, 151.62934, -6.81799}},
+            {{0.3249, 145.62934, 15.18201}, {0.3249, 159.62934, -15.81799}, {0.3249, 150.62934, -8.81799}},
+            {{0.3249, 145.62934, 15.18201}, {0.3249, 166.62934, -13.81799}, {0.3249, 155.62934, -8.81799}},
+            {{1.58955, 119.96685, 16.68503}, {-0.01045, 138.96685, -22.31497}, {-0.01045, 123.96685, -18.31497}}};
 
     /** Saldırı numaraları (DAoT). */
     public static final int POUNCE_1 = 11, POUNCE_2 = 12, KICKBACK = 13, BARRAGE = 14;
@@ -112,6 +125,47 @@ public class JawTitan extends ShifterTitan {
         entityData.define(CHOMP_CD, 0);
         entityData.define(CHOMPING, false);
         entityData.define(NAPE_HARDENED, false);
+        entityData.define(VARIANT, 0);
+    }
+
+    // ---------- Varyant (DAoT getJawVariant / assignRandomVariant) ----------
+
+    public int variant() {
+        return Mth.clamp(entityData.get(VARIANT), 0, VARIANT_IDS.length - 1);
+    }
+
+    public void setVariant(int variant) {
+        entityData.set(VARIANT, Mth.clamp(variant, 0, VARIANT_IDS.length - 1));
+    }
+
+    public static int variantOf(Entity e) {
+        for (int i = VARIANT_TAGS.length - 1; i >= 1; i--) {
+            if (e.getTags().contains(VARIANT_TAGS[i])) return i;
+        }
+        return 0;
+    }
+
+    public static void setVariantTag(Entity e, int variant) {
+        for (String tag : VARIANT_TAGS) {
+            if (tag != null) e.removeTag(tag);
+        }
+        if (variant > 0 && variant < VARIANT_TAGS.length) e.addTag(VARIANT_TAGS[variant]);
+    }
+
+    /** Çene gücü geçince rastgele bir varyant seçer (yenen birinden geçtiyse onunkini hariç tutar). */
+    public static String assignRandomVariant(Entity e, int exclude) {
+        java.util.List<Integer> pool = new java.util.ArrayList<>();
+        for (int i = 0; i < VARIANT_IDS.length; i++) {
+            if (i != exclude) pool.add(i);
+        }
+        int chosen = pool.get(e.getRandom().nextInt(pool.size()));
+        setVariantTag(e, chosen);
+        return VARIANT_NAMES[chosen];
+    }
+
+    private Vec3 bone(int which) {
+        double[] b = VARIANT_BONES[variant()][which];
+        return new Vec3(-b[0] / 16.0, b[1] / 16.0, b[2] / 16.0);
     }
 
     @Override
@@ -121,7 +175,7 @@ public class JawTitan extends ShifterTitan {
 
     @Override
     public String modelName() {
-        return "jaw_porco";
+        return VARIANT_MODELS[variant()];
     }
 
     @Override
@@ -131,7 +185,7 @@ public class JawTitan extends ShifterTitan {
 
     @Override
     public float cameraHeight() {
-        return 15.0F;
+        return variant() == 2 ? 18.0F : 15.0F;
     }
 
     @Override
@@ -206,17 +260,17 @@ public class JawTitan extends ShifterTitan {
 
     @Override
     protected Vec3 napeModel() {
-        return new Vec3(-0.3249 / 16.0, 145.62934 / 16.0, 13.18201 / 16.0);
+        return bone(0);
     }
 
     @Override
     protected Vec3 eyeModel() {
-        return new Vec3(-0.3249 / 16.0, 159.62934 / 16.0, -11.81799 / 16.0);
+        return bone(1);
     }
 
     @Override
     protected Vec3 mouthModel() {
-        return new Vec3(-0.3249 / 16.0, 151.62934 / 16.0, -6.81799 / 16.0);
+        return bone(2);
     }
 
     @Override
@@ -330,7 +384,7 @@ public class JawTitan extends ShifterTitan {
         Vec3 aim = consumePounceAim();
         pounceBoost = true;
         startJumpArc(aim.x, aim.z);
-        level().playSound(null, getX(), getY(), getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.5F, 1.5F);
+        level().playSound(null, getX(), getY(), getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.5F, 1.5F);
     }
 
     /** Hedefin nişan noktası: titanlarda ense (DAoT kilidi enseye alır), diğerlerinde gövdenin ortası. */
@@ -367,8 +421,7 @@ public class JawTitan extends ShifterTitan {
     }
 
     /**
-     * DAoT solvePounceArc: hedefe inecek yayı bulur. Ek koşul: ilk tikteki adım 9,5 bloğu geçmesin, yoksa sunucu bineği
-     * "çok hızlı" deyip geri çeker (DAoT'ta Fabric tarafında bu sınır aşılıyordu).
+     * DAoT solvePounceArc: hedefe inecek yayı bulur.
      */
     private void solvePounceArc(double horizontalDist, double verticalDelta) {
         double gravity = getAttributeValue(ForgeMod.ENTITY_GRAVITY.get());
@@ -381,14 +434,12 @@ public class JawTitan extends ShifterTitan {
             if (reach < 1.0E-4) continue;
             double vx = horizontalDist / reach;
             if (vx > 10.0) continue;
-            double first = Math.pow(vx * 0.91, 2) + Math.pow((vy - gravity) * 0.98, 2);
-            if (first > 90.0) continue;
             pounceSolvedH = vx;
             pounceSolvedV = vy;
             return;
         }
-        pounceSolvedH = 8.0;
-        pounceSolvedV = 5.0;
+        pounceSolvedH = 10.0;
+        pounceSolvedV = 6.0;
     }
 
     private static int simulateArcTicks(double vy, double gravity, double targetY) {
@@ -582,13 +633,17 @@ public class JawTitan extends ShifterTitan {
                     if (dx * dx + dz * dz > r * r) continue;
                     BlockPos pos = new BlockPos(Mth.floor(cx) + dx, baseY + dy, Mth.floor(cz) + dz);
                     BlockState st = sl.getBlockState(pos);
-                    if (!breakable(pos, st)) continue;
+                    if (skipDebris(pos, st)) continue;
                     if (!sound) {
                         sl.playSound(null, pos, st.getSoundType().getBreakSound(), SoundSource.BLOCKS, 2.0F, 0.5F);
                         sound = true;
                     }
                     broke = true;
-                    sl.destroyBlock(pos, false, this);
+                    if (random.nextFloat() < 0.2F) {
+                        flingCraterDebris(sl, pos, st, fx, fz);
+                        continue;
+                    }
+                    sl.removeBlock(pos, false);
                 }
             }
         }
@@ -609,8 +664,7 @@ public class JawTitan extends ShifterTitan {
             return;
         }
         entityData.set(NAPE_HARDENED, on);
-        level().playSound(null, getX(), getY() + 3.0, getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 4.0F, 0.5F);
-        rider.displayClientMessage(Component.literal(on ? "§bEnse sertleşti." : "§7Ense sertliği kalktı."), true);
+        level().playSound(null, getX(), getY() + 3.0, getZ(), SoundEvents.TURTLE_EGG_BREAK, SoundSource.HOSTILE, 4.0F, 0.5F);
         drainStamina(5.0F);
     }
 
@@ -655,20 +709,30 @@ public class JawTitan extends ShifterTitan {
         } else {
             grab(best);
         }
-        level().playSound(null, getX(), getY() + 9.0, getZ(), Titans.sound("titan.bite"), SoundSource.HOSTILE, 4.0F, 0.8F);
     }
 
     /** DAoT canBeGrabbedByFemale: titan olmayan canlılar (bir şifter titana binmiyorsa). */
     private static boolean grabbable(Entity e) {
         if (!(e instanceof LivingEntity) || !e.isAlive()) return false;
         if (e instanceof PureTitan || e instanceof ShifterTitan || e instanceof TitanDummy) return false;
-        if (e instanceof Player p && (p.isSpectator() || p.isCreative())) return false;
+        if (e instanceof Player p && p.isSpectator()) return false;
         return !(e.getVehicle() instanceof ShifterTitan) && !(e.getVehicle() instanceof PureTitan);
     }
 
     /** Kendi binicisi, ağzındaki ya da kendi vuruş kutuları. */
     private boolean isOwn(Entity e) {
         return isShifter(e) || e.getVehicle() == this || (e instanceof PartEntity<?> part && part.getParent() == this);
+    }
+
+    @Override
+    public String markType() {
+        return "jaw";
+    }
+
+    /** DAoT: Çene yere inince iniş duruşuna geçmez ve şok dalgası yapmaz. */
+    @Override
+    protected boolean usesLandingImpact() {
+        return false;
     }
 
     // ---- Çukur (DAoT carveCrater) ----
@@ -685,15 +749,28 @@ public class JawTitan extends ShifterTitan {
                 for (int dy = 0; dy >= -depth; dy--) {
                     BlockPos pos = new BlockPos(Mth.floor(cx) + dx, groundY + dy, Mth.floor(cz) + dz);
                     BlockState st = sl.getBlockState(pos);
-                    if (!breakable(pos, st)) continue;
+                    if (skipDebris(pos, st)) continue;
                     if (!sound) {
                         sl.playSound(null, pos, st.getSoundType().getBreakSound(), SoundSource.BLOCKS, 2.0F, 0.5F);
                         sound = true;
                     }
-                    sl.destroyBlock(pos, false, this);
+                    if (random.nextFloat() < 0.25F) {
+                        flingCraterDebris(sl, pos, st, -Mth.sin(yawRad), Mth.cos(yawRad));
+                        continue;
+                    }
+                    sl.removeBlock(pos, false);
                 }
             }
         }
+    }
+
+    /** DAoT flingCraterDebris: çukurdan sökülen blok havalanır, düştüğü yerde yeniden blok olur. */
+    private void flingCraterDebris(ServerLevel sl, BlockPos pos, BlockState st, double fx, double fz) {
+        sl.removeBlock(pos, false);
+        double vx = fx * (0.4 + random.nextDouble() * 0.6) + (random.nextDouble() - 0.5) * 0.5;
+        double vy = 0.45 + random.nextDouble() * 0.7;
+        double vz = fz * (0.4 + random.nextDouble() * 0.6) + (random.nextDouble() - 0.5) * 0.5;
+        CosmeticDebris.fling(sl, pos, st, vx, vy, vz, 1, false);
     }
 
     // ---------- Duvara tutunma (DAoT latch) ----------

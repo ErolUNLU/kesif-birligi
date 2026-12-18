@@ -219,14 +219,6 @@ public class BladeItem extends Item implements GeoItem {
 
     /** Elinde bıçaksız kabza varsa ara ara hatırlatır. */
     @Override
-    public void inventoryTick(ItemStack stack, Level level, net.minecraft.world.entity.Entity entity, int slot, boolean selected) {
-        if (level.isClientSide() && selected && !isLoaded(stack) && entity instanceof Player p && p.tickCount % 60 == 0
-                && visualState(stack, level.getGameTime()) == State.EMPTY) {
-            p.displayClientMessage(Keys.line("§7Bıçak takılı değil. Takmak için: ", Keys.RELOAD, ""), true);
-        }
-    }
-
-    @Override
     public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
         return !player.isCreative();
     }

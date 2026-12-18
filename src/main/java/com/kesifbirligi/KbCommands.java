@@ -92,6 +92,7 @@ public class KbCommands {
                 line(text, "/kb titan temizle <hedef>", "Omurilik sıvısını siler. köylü: baktığın köylü.");
                 line(text, "/kb titan dayanıklılık ver <oyuncu>", "Şifterin dayanıklılığını fuller.");
                 line(text, "/kb titan dayanıklılık al <oyuncu>", "Şifterin dayanıklılığını sıfırlar, dönüşemez.");
+                line(text, "/kb titan varyant [seçim]", "Kendi titanının görünümünü gösterir ya da değiştirir (sonraki dönüşümde geçerli).");
             }
             default -> {
                 line(text, "/kb kimlik", "Kimlik dosyanı açar.");

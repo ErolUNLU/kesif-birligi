@@ -4,7 +4,10 @@
   "package": "com.kesifbirligi.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "kesif_birligi.refmap.json",
-  "mixins": [],
+  "mixins": [
+    "TitanVehicleMovementMixin",
+    "FallingBlockMixin"
+  ],
   "client": [
     "CameraMixin"
   ],

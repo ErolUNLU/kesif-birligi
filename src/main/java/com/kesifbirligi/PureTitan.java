@@ -1067,10 +1067,14 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         grabCooldown = 60;
         setTarget(null);
         java.util.List<TitanPowers.Power> taken = Titans.powersOf(getServer(), victim.getUUID());
+        int jawVariant = victim instanceof Player && taken.contains(TitanPowers.Power.CENE) ? JawTitan.variantOf(victim) : -1;
         victim.invulnerableTime = 0;
         victim.hurt(titanDamage(), 10000.0F);
         // Titan gücü taşıyan birini yedi: güç bu titana geçer (köylünün ölümüyle silinmeden önce ayrıldı)
-        if (!taken.isEmpty() && !victim.isAlive()) Titans.inherit(this, taken, victim.getType());
+        if (!taken.isEmpty() && !victim.isAlive()) {
+            if (jawVariant >= 0) JawTitan.setVariantTag(victim, 0);
+            Titans.inherit(this, taken, victim.getType(), jawVariant);
+        }
     }
 
     /** Titanın ısırığı: zırh korumaz, ölüm mesajı "bir titan tarafından yendi" ya da "X komutasındaki bir titan". */

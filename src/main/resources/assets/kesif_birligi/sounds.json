@@ -349,5 +349,24 @@
         "name": "kesif_birligi:shifter/steam_poof"
       }
     ]
+  },
+  "shifter.impact": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/impact_1"
+      },
+      {
+        "name": "kesif_birligi:shifter/impact_2"
+      },
+      {
+        "name": "kesif_birligi:shifter/impact_3"
+      },
+      {
+        "name": "kesif_birligi:shifter/impact_4"
+      },
+      {
+        "name": "kesif_birligi:shifter/impact_5"
+      }
+    ]
   }
 }

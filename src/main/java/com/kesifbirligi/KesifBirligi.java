@@ -86,6 +86,13 @@ public class KesifBirligi {
             BLOCK_ENTITIES.register("regiment_banner", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(RegimentBanner.Entity::new,
                     java.util.stream.Stream.concat(BANNERS.values().stream(), WALL_BANNERS.values().stream())
                             .map(RegistryObject::get).toArray(net.minecraft.world.level.block.Block[]::new)).build(null));
+    /** Zırh İksiri (DAoT): eşya, yere konmuş hali ve blok varlığı. */
+    public static final RegistryObject<net.minecraft.world.level.block.Block> ARMOR_POTION_BLOCK = BLOCKS.register("armor_potion", ArmorPotionBlock::new);
+    public static final RegistryObject<net.minecraft.world.level.block.entity.BlockEntityType<ArmorPotionBlock.Entity>> ARMOR_POTION_BE =
+            BLOCK_ENTITIES.register("armor_potion", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(ArmorPotionBlock.Entity::new,
+                    ARMOR_POTION_BLOCK.get()).build(null));
+    public static final RegistryObject<Item> ARMOR_POTION = ITEMS.register("armor_potion",
+            () -> new ArmorPotionItem(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)));
     public static final RegistryObject<net.minecraft.world.item.crafting.RecipeSerializer<UniformClipRecipe>> UNIFORM_CLIP = RECIPE_SERIALIZERS.register("uniform_clip",
             () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>((id, category) -> new UniformClipRecipe(id, category, true)));
     public static final RegistryObject<net.minecraft.world.item.crafting.RecipeSerializer<UniformClipRecipe>> UNIFORM_UNCLIP = RECIPE_SERIALIZERS.register("uniform_unclip",
@@ -186,7 +193,7 @@ public class KesifBirligi {
                 "odm.trigger", "odm.hook_shoot_1", "odm.hook_shoot_2", "odm.hook_impact", "odm.retract",
                 "odm.gas_boost", "odm.flight", "odm.reeling",
                 "shift.handbite", "shift.chargeup", "shift.titanshift", "shift.attackroar", "shift.armoredroar",
-                "shifter.flesh_impact", "shifter.steam_poof"}) {
+                "shifter.flesh_impact", "shifter.steam_poof", "shifter.impact"}) {
             sound(name);
         }
 

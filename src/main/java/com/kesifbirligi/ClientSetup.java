@@ -30,6 +30,13 @@ public class ClientSetup {
             orderKey("Emir: Kapüşon"), orderKey("Titan: Dur"), orderKey("Titan: Takip"), orderKey("Titan: Saldır"),
             orderKey("Titan: Serbest"), orderKey("Titanlarım"), orderKey("Titan Gizliliği")};
 
+    /** DAoT şifter yetenek tuşları: varsayılan 1-9 (hotbar tuşlarıyla aynı; titanın içindeyken hotbar gizli). */
+    public static final KeyMapping[] ABILITY_KEYS = new KeyMapping[9];
+
+    static {
+        for (int i = 0; i < 9; i++) ABILITY_KEYS[i] = new KeyMapping("Titan Yeteneği " + (i + 1), GLFW.GLFW_KEY_1 + i, "key.categories.kesif_birligi");
+    }
+
     private static KeyMapping orderKey(String name) {
         return new KeyMapping(name, GLFW.GLFW_KEY_UNKNOWN, "key.categories.kesif_birligi");
     }
@@ -42,6 +49,13 @@ public class ClientSetup {
         event.register(RIGHT_HOOK);
         event.register(SHIFT);
         for (KeyMapping key : ORDER_KEYS) event.register(key);
+        for (KeyMapping key : ABILITY_KEYS) event.register(key);
+    }
+
+    /** DAoT titan ekranı: hotbar'ın hemen üstünde (hotbar gizlense de çizilir). */
+    @SubscribeEvent
+    public static void overlays(net.minecraftforge.client.event.RegisterGuiOverlaysEvent event) {
+        event.registerAbove(net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.HOTBAR.id(), "shifter_hud", ShifterHud::render);
     }
 
     @SubscribeEvent
@@ -69,6 +83,7 @@ public class ClientSetup {
         event.registerEntityRenderer(KesifBirligi.TITAN_DUMMY.get(), TitanDummyRenderer::new);
         event.registerEntityRenderer(KesifBirligi.JAW_TITAN.get(), ShifterTitanRenderer::new);
         event.registerBlockEntityRenderer(KesifBirligi.REGIMENT_BANNER_BE.get(), BannerRenderers.Block::new);
+        event.registerBlockEntityRenderer(KesifBirligi.ARMOR_POTION_BE.get(), ArmorPotionRenderers.Block::new);
     }
 
     @SubscribeEvent

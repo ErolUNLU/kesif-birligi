@@ -47,13 +47,17 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
     @Override
     public void render(T titan, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffer, int light) {
         Minecraft mc = Minecraft.getInstance();
-        boolean firstPerson = mc.player != null && mc.player.getVehicle() == titan && mc.options.getCameraType() == CameraType.FIRST_PERSON;
+        boolean firstPerson = mc.player != null && mc.player.getVehicle() == titan && titan.isShifter(mc.player)
+                && mc.options.getCameraType() == CameraType.FIRST_PERSON;
         GeoBone head = getGeoModel().getBone("head").orElse(null);
         if (head != null && firstPerson) hideHead(head, true);
         GeoBone nape = getGeoModel().getBone("nape_hitbox").orElse(null);
         GeoBone eye = getGeoModel().getBone("eye_hitbox").orElse(null);
+        GeoBone mouth = getGeoModel().getBone("mouth_hitbox").orElse(null);
         if (nape != null) nape.setTrackingMatrices(true);
         if (eye != null) eye.setTrackingMatrices(true);
+        if (mouth != null) mouth.setTrackingMatrices(true);
+        if (head != null) head.setTrackingMatrices(true);
         int t = titan.transformTicks();
         float grow = 1.0F;
         if (t > 0) {
@@ -65,9 +69,15 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
         super.render(titan, yaw, partialTick, pose, buffer, light);
         pose.popPose();
         if (head != null && firstPerson) hideHead(head, false);
+        double max = (titan.visualHeight() + 6.0) * (titan.visualHeight() + 6.0);
+        if (head != null) {
+            // DAoT ShifterHeadCameraAnchor: kamera başın bu noktasına bağlanır (büyürken ölçekle birlikte)
+            Vec3 off = vec(head.getWorldPosition()).subtract(titan.position());
+            if (off.lengthSqr() <= max) titan.clientHeadOffset = grow < 1.0F ? off.scale(grow) : off;
+        }
+        if (mouth != null && grow >= 1.0F) titan.setClientMouth(vec(mouth.getWorldPosition()));
         if (nape == null || eye == null || grow < 1.0F) return;
         Vec3 napePos = vec(nape.getWorldPosition()), eyePos = vec(eye.getWorldPosition());
-        double max = (titan.visualHeight() + 6.0) * (titan.visualHeight() + 6.0);
         if (napePos.distanceToSqr(titan.position()) > max || eyePos.distanceToSqr(titan.position()) > max) return;
         titan.setPartPositions(napePos, eyePos);
         if (mc.player == null || mc.player.distanceToSqr(titan) > 4096.0) return;

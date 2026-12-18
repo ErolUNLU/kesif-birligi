@@ -2,6 +2,8 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         maven { url = 'https://maven.minecraftforge.net/' }
+        // Mixin (kamera için): MixinGradle eklentisi
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
     }
 }
 rootProject.name = 'kesif_birligi'

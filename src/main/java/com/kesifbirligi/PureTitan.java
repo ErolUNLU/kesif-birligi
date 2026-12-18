@@ -403,6 +403,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         wakeUp();
         boolean explosion = source.is(DamageTypeTags.IS_EXPLOSION);
         Entity attacker = source.getEntity();
+        // Dönüşüm patlaması: sadece 20 blok içindeki titanları öldürür (patlamanın kendisi 48 bloğa kadar uzanıyordu)
+        if (explosion && attacker instanceof ShifterTitan shifter && shifter.distanceTo(this) > 20.0F) return false;
         if (attacker != null && hasPassenger(attacker)) return false;
 
         if (part.nape) {
@@ -1147,6 +1149,18 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         hurtMarked = true;
         wakeUp();
         if (canHunt(shifter)) setTarget(shifter);
+    }
+
+    /** Çene'nin geri tekmesi (DAoT applyKickbackKnockback): savrulur, bir vuruş sayılır, gözleri kararır. */
+    public void kickedByShifter(ShifterTitan shifter, Vec3 knock) {
+        if (level().isClientSide() || !isAlive()) return;
+        hitByShifter(shifter, false);
+        if (!isAlive()) return;
+        setDeltaMovement(knock);
+        hurtMarked = true;
+        eyeTicks = EYE_HURT_TICKS;
+        entityData.set(EYE_HURT, true);
+        getNavigation().stop();
     }
 
     public boolean napeWithin(AABB box) {

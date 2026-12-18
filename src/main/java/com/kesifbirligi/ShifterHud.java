@@ -1,0 +1,198 @@
+package com.kesifbirligi;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.ForgeGui;
+import net.minecraftforge.client.gui.overlay.NamedGuiOverlay;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import javax.annotation.Nullable;
+
+/**
+ * DAoT titan ekranı: titanın içindeyken hotbar, XP, kalpler, zırh, açlık, hava ve binek kalpleri gizlenir; altta yetenek
+ * barı (simgeler, tuşlar, bekleme süreleri), solda yeşil titan can barı, sağda altın dayanıklılık barı.
+ * Titanın sırtındaki biri (ağızda tutulan) için binek kalpleri yerine açlık barı görünür.
+ */
+@Mod.EventBusSubscriber(modid = KesifBirligi.MODID, value = Dist.CLIENT)
+public final class ShifterHud {
+    private static final ResourceLocation XP_ICONS = new ResourceLocation("textures/gui/icons.png");
+    private static final ResourceLocation GREEN = rl("textures/gui/hud/xp_bar_green.png");
+    private static final ResourceLocation SLOT = rl("textures/gui/shifter/abilities_slot_unselected.png");
+    private static final ResourceLocation SLOT_SELECTED = rl("textures/gui/shifter/abilities_slot_selected.png");
+    private static final ResourceLocation[] JAW_ICONS = {
+            rl("textures/gui/shifter/ability_titan_pounce.png"), rl("textures/gui/shifter/ability_titan_kickback.png"),
+            rl("textures/gui/shifter/ability_titan_slash_barrage.png"), rl("textures/gui/shifter/ability_titan_jaw_nape_hardening.png"),
+            rl("textures/gui/shifter/ability_titan_chomp.png")};
+    private static final int SLOT_SIZE = 22, SLOT_STEP = 24, BAR_WIDTH = 214;
+    private static final float LABEL_SCALE = 0.6666667F;
+    private static int lastVehicle = -1;
+
+    private ShifterHud() {
+    }
+
+    private static ResourceLocation rl(String path) {
+        return new ResourceLocation(KesifBirligi.MODID, path);
+    }
+
+    /** DAoT ShifterAbilityHUD.isAbilityBarVisible. */
+    public static boolean abilityBarVisible() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.options.hideGui) return false;
+        ShifterTitan t = ShifterView.piloted();
+        return t instanceof JawTitan && !t.isDismounting();
+    }
+
+    /** DAoT TitanHotbarHideMixin + MountHealthBarMixin. */
+    @SubscribeEvent
+    public static void hideVanilla(RenderGuiOverlayEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !(mc.player.getVehicle() instanceof ShifterTitan t)) return;
+        NamedGuiOverlay o = event.getOverlay();
+        if (o == VanillaGuiOverlay.MOUNT_HEALTH.type()) {
+            event.setCanceled(true);
+            return;
+        }
+        boolean inNape = t.isShifter(mc.player) && !t.isDismounting();
+        if (inNape && (o == VanillaGuiOverlay.HOTBAR.type() || o == VanillaGuiOverlay.EXPERIENCE_BAR.type()
+                || o == VanillaGuiOverlay.ITEM_NAME.type() || o == VanillaGuiOverlay.PLAYER_HEALTH.type()
+                || o == VanillaGuiOverlay.ARMOR_LEVEL.type() || o == VanillaGuiOverlay.FOOD_LEVEL.type()
+                || o == VanillaGuiOverlay.AIR_LEVEL.type() || o == VanillaGuiOverlay.JUMP_BAR.type())) {
+            event.setCanceled(true);
+            return;
+        }
+        if (o == VanillaGuiOverlay.FOOD_LEVEL.type()) {
+            // Titan binek sayılmaz: binek kalpleri yerine açlık barı (vanilla binerken açlığı gizler)
+            event.setCanceled(true);
+            if (mc.gui instanceof ForgeGui gui && !mc.options.hideGui && gui.shouldDrawSurvivalElements()) {
+                gui.setupOverlayRenderState(true, false);
+                gui.renderFood(event.getWindow().getGuiScaledWidth(), event.getWindow().getGuiScaledHeight(), event.getGuiGraphics());
+            }
+        }
+    }
+
+    /** Titana binince çıkan "inmek için Shift'e bas" yazısı gösterilmez (DAoT). */
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        Entity vehicle = mc.player == null ? null : mc.player.getVehicle();
+        int id = vehicle instanceof ShifterTitan ? vehicle.getId() : -1;
+        if (id != -1 && id != lastVehicle) mc.gui.setOverlayMessage(Component.empty(), false);
+        lastVehicle = id;
+    }
+
+    /** Hotbar'ın üstüne kayıtlı katman (hotbar gizlense de çizilir). */
+    public static void render(ForgeGui gui, GuiGraphics g, float partialTick, int width, int height) {
+        Minecraft mc = gui.getMinecraft();
+        if (mc.player == null || mc.options.hideGui) return;
+        gui.setupOverlayRenderState(true, false);
+        StaminaHud.draw(g, mc, width, height);
+        ShifterTitan t = ShifterView.piloted();
+        if (t == null || t.isDismounting()) return;
+        // DAoT ShifterHealthHUD: kalplerin yerinde yeşil titan can barı
+        float ratio = t.getMaxHealth() > 0.0F ? t.getHealth() / t.getMaxHealth() : 0.0F;
+        drawBar(g, width / 2 - 91, leftBarY(mc, height), 81, ratio, GREEN);
+        if (t instanceof JawTitan jaw) renderJaw(g, mc, jaw, width, height);
+    }
+
+    /** DAoT FancyBar.leftBarY. */
+    private static int leftBarY(Minecraft mc, int bottom) {
+        if (abilityBarVisible()) return bottom - 45;
+        if (mc.gameMode == null || !mc.gameMode.canHurtPlayer()) return bottom - 31;
+        float maxHealth = Math.max(mc.player.getMaxHealth(), mc.player.getHealth());
+        int absorption = Mth.ceil(mc.player.getAbsorptionAmount());
+        int rows = Mth.ceil((maxHealth + absorption) / 2.0F / 10.0F);
+        int rowHeight = Math.max(10 - (rows - 2), 3);
+        int lift = Math.max(rows - 1, 0) * rowHeight;
+        if (mc.player.getArmorValue() > 0) lift += 10;
+        return bottom - 47 - lift;
+    }
+
+    /** DAoT FancyBar.draw: XP barı biçiminde, ortası birleştirilmiş kısa bar. */
+    static void drawBar(GuiGraphics g, int x, int y, int width, float ratio, ResourceLocation fill) {
+        int left = width / 2, rightU = 182 - (width - left);
+        RenderSystem.enableBlend();
+        g.blit(XP_ICONS, x, y, 0, 64, left, 5, 256, 256);
+        g.blit(XP_ICONS, x + left, y, rightU, 64, width - left, 5, 256, 256);
+        int fw = Math.round(width * Math.max(0.0F, Math.min(1.0F, ratio)));
+        if (fw > 0) {
+            g.blit(fill, x, y, 0, 0, Math.min(fw, left), 5, 182, 5);
+            if (fw > left) g.blit(fill, x + left, y, rightU, 0, fw - left, 5, 182, 5);
+        }
+        RenderSystem.disableBlend();
+    }
+
+    /** DAoT ShifterAbilityHUD (Çene): 1 atılma, 2 geri tekme, 3 kazma, 4 ense sertleştirme, 5 ısırma. */
+    private static void renderJaw(GuiGraphics g, Minecraft mc, JawTitan jaw, int width, int height) {
+        int active = -1;
+        if (jaw.isTitanAttacking() && JawTitan.isPounce(jaw.attackNumber())) active = 0;
+        else if (jaw.isTitanAttacking() && jaw.attackNumber() == JawTitan.KICKBACK) active = 1;
+        else if (jaw.isBarraging()) active = 2;
+        else if (jaw.isChomping() || jaw.isGrabbing()) active = 4;
+        else if (jaw.napeHardened()) active = 3;
+        int[] remaining = new int[9], total = new int[9];
+        remaining[0] = jaw.pounceCooldown();
+        total[0] = JawTitan.POUNCE_COOLDOWN;
+        remaining[1] = jaw.kickbackCooldown();
+        total[1] = JawTitan.KICKBACK_COOLDOWN;
+        remaining[2] = jaw.barrageCooldown();
+        total[2] = JawTitan.BARRAGE_COOLDOWN;
+        remaining[4] = jaw.chompCooldown();
+        total[4] = JawTitan.CHOMP_COOLDOWN;
+        renderBar(g, mc, width, height, active, JAW_ICONS, remaining, total);
+    }
+
+    private static void renderBar(GuiGraphics g, Minecraft mc, int width, int height, int active, ResourceLocation[] icons,
+                                  int[] remaining, int[] total) {
+        Font font = mc.font;
+        int startX = (width - BAR_WIDTH) / 2;
+        int y = height - SLOT_SIZE - 4;
+        for (int i = 0; i < 9; i++) {
+            int slotX = startX + i * SLOT_STEP;
+            boolean cooling = remaining[i] > 0 && total[i] > 0;
+            // Tuş adı slotun üstünde
+            KeyMapping key = ClientSetup.ABILITY_KEYS[i];
+            String keyName = key.getTranslatedKeyMessage().getString().toUpperCase();
+            float labelW = font.width(keyName) * LABEL_SCALE;
+            float labelX = slotX + (SLOT_SIZE - labelW) / 2.0F, labelY = y - 9.0F * LABEL_SCALE - 2.0F;
+            g.pose().pushPose();
+            g.pose().translate(labelX, labelY, 0.0F);
+            g.pose().scale(LABEL_SCALE, LABEL_SCALE, 1.0F);
+            g.drawString(font, keyName, 0, 0, 0xCCCCCC, true);
+            g.pose().popPose();
+            float c = cooling ? 0.5F : 1.0F, a = cooling ? 0.4F : 1.0F;
+            RenderSystem.enableBlend();
+            g.setColor(c, c, c, a);
+            g.blit(i == active ? SLOT_SELECTED : SLOT, slotX, y, SLOT_SIZE, SLOT_SIZE, 0.0F, 0.0F, 48, 46, 48, 46);
+            ResourceLocation icon = icon(icons, i);
+            if (icon != null) g.blit(icon, slotX + 3, y + 3, 16, 16, 0.0F, 0.0F, 32, 32, 32, 32);
+            g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.disableBlend();
+            if (cooling) {
+                String text = (remaining[i] + 19) / 20 + "s";
+                g.pose().pushPose();
+                g.pose().translate(slotX + 11.0F, y + 11.0F, 200.0F);
+                g.pose().scale(1.2F, 1.2F, 1.0F);
+                g.drawString(font, text, -font.width(text) / 2, -9 / 2, 0xFFFFFF, true);
+                g.pose().popPose();
+            }
+        }
+    }
+
+    @Nullable
+    private static ResourceLocation icon(ResourceLocation[] icons, int i) {
+        return i < icons.length ? icons[i] : null;
+    }
+}

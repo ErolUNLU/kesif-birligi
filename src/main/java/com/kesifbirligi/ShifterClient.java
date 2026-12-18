@@ -3,6 +3,7 @@ package com.kesifbirligi;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.event.TickEvent;
@@ -19,7 +20,7 @@ import java.util.UUID;
  */
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID, value = Dist.CLIENT)
 public class ShifterClient {
-    private static boolean jumpWasDown, running;
+    private static boolean jumpWasDown, running, useDown, crouchDown;
 
     private static final class NapeState {
         Boolean lastOut;
@@ -57,14 +58,55 @@ public class ShifterClient {
                 running = run;
                 Net.CHANNEL.sendToServer(new Net.ShifterInput(run ? 2 : 3));
             }
+            // Sağ tık basılı: duvara tutunma (ve Çene'de kilitlenme)
+            boolean use = mc.options.keyUse.isDown() && !t.isDismounting();
+            if (use != useDown) {
+                useDown = use;
+                Net.CHANNEL.sendToServer(new Net.ShifterInput(use ? 4 : 5));
+            }
+            // Eğilme ayrı paketle: vanilla binek Shift'i her tick sıfırladığı için titriyordu
+            boolean crouch = mc.options.keyShift.isDown();
+            if (crouch != crouchDown) {
+                crouchDown = crouch;
+                Net.CHANNEL.sendToServer(new Net.ShifterInput(crouch ? 6 : 7));
+            }
+            abilityKeys(mc, t);
         } else {
             jumpWasDown = false;
+            for (net.minecraft.client.KeyMapping key : ClientSetup.ABILITY_KEYS) {
+                while (key.consumeClick()) {
+                }
+            }
+            boolean riding = mc.player.getVehicle() instanceof ShifterTitan;
             if (running) {
                 running = false;
-                if (mc.player.getVehicle() instanceof ShifterTitan) Net.CHANNEL.sendToServer(new Net.ShifterInput(3));
+                if (riding) Net.CHANNEL.sendToServer(new Net.ShifterInput(3));
+            }
+            if (useDown) {
+                useDown = false;
+                if (riding) Net.CHANNEL.sendToServer(new Net.ShifterInput(5));
+            }
+            if (crouchDown) {
+                crouchDown = false;
+                if (riding) Net.CHANNEL.sendToServer(new Net.ShifterInput(7));
             }
         }
         if (ShiftClient.ANIMATOR) tickNapeAnimations(mc);
+    }
+
+    /** DAoT yetenek tuşları (1-9): sunucuya gider; Çene'nin atılması fizik için burada da başlar. */
+    private static void abilityKeys(Minecraft mc, ShifterTitan t) {
+        for (int i = 0; i < ClientSetup.ABILITY_KEYS.length; i++) {
+            boolean pressed = false;
+            while (ClientSetup.ABILITY_KEYS[i].consumeClick()) pressed = true;
+            if (!pressed || t.isDismounting()) continue;
+            int target = i == 0 && t instanceof JawTitan ? JawLockOn.targetId() : -1;
+            Net.CHANNEL.sendToServer(new Net.ShifterAbility(i + 1, target));
+            if (i == 0 && t instanceof JawTitan jaw) {
+                Vec3 aim = JawLockOn.aimDirection(jaw);
+                jaw.startPounceLeapClient(aim.x, aim.z, target);
+            }
+        }
     }
 
     /** DAoT: çıkış duruşuna geçerken exit_nape, geri girerken enter_nape (yarım saniye), dışarıdayken exit_idle. */

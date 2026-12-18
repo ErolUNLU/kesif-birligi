@@ -62,8 +62,11 @@ public class Net {
     /** Dönüşüm denemesi: X tuşu (istemci -> sunucu) ve efekt aşamaları (sunucu -> istemci). */
     public record ShiftRequest() {}
 
-    /** Titan halindeyken girdi: 0 saldırı, 1 zıplama, 2 koşma başla, 3 koşma bitti. */
+    /** Titan halindeyken girdi: 0 saldırı, 1 zıplama, 2/3 koşma başla/bitti, 4/5 sağ tık basıldı/bırakıldı, 6/7 eğilme. */
     public record ShifterInput(int action) {}
+
+    /** Titan yeteneği (1-9); target: kilitlenilen varlık (Çene atılması), -1 yok. */
+    public record ShifterAbility(int slot, int target) {}
 
     /** Titan mankeninin ense/göz kemik konumları (istemci -> sunucu). */
     public record DummySync(int id, double nx, double ny, double nz, double ex, double ey, double ez) {}
@@ -263,6 +266,19 @@ public class Net {
             ServerPlayer p = ctx.get().getSender();
             ctx.get().enqueueWork(() -> {
                 if (p != null && p.getVehicle() instanceof ShifterTitan titan) titan.input(p, m.action());
+            });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(33, ShifterAbility.class, (m, buf) -> {
+            buf.writeVarInt(m.slot());
+            buf.writeVarInt(m.target());
+        }, buf -> new ShifterAbility(buf.readVarInt(), buf.readVarInt()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> {
+                if (p != null && p.getVehicle() instanceof ShifterTitan titan && titan.isShifter(p) && titan.getControllingPassenger() == p
+                        && m.slot() >= 1 && m.slot() <= 9) {
+                    titan.ability(p, m.slot(), m.target());
+                }
             });
             ctx.get().setPacketHandled(true);
         });

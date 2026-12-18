@@ -115,5 +115,7 @@
   "block.kesif_birligi.gold_cloak_wall_banner": "Altın Pelerin Sancağı",
   "block.kesif_birligi.titan_dummy": "Titan Mankeni",
   "entity.kesif_birligi.titan_dummy": "Titan Mankeni",
-  "entity.kesif_birligi.jaw_titan": "Çene Titanı"
+  "entity.kesif_birligi.jaw_titan": "Çene Titanı",
+  "item.kesif_birligi.armor_potion": "Zırh İksiri",
+  "block.kesif_birligi.armor_potion": "Zırh İksiri"
 }

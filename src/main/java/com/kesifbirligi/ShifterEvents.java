@@ -19,7 +19,15 @@ public class ShifterEvents {
     @SubscribeEvent
     public static void mount(EntityMountEvent event) {
         if (!event.isDismounting() || !(event.getEntityBeingMounted() instanceof ShifterTitan titan)) return;
+        // Sadece sunucu karar verir: istemcide iptal edilirse binicilik paketleriyle uyuşmazlık çıkar
+        if (titan.level().isClientSide()) return;
         Entity rider = event.getEntityMounting();
+        // Ağızda tutulan kendi kendine kurtulamaz, titan bırakana kadar (DAoT grab)
+        if (titan.isGrabbed(rider) && !titan.releasingGrab() && !titan.isRemoved() && titan.isAlive() && rider.isAlive()
+                && !(rider instanceof ServerPlayer gone && gone.hasDisconnected())) {
+            event.setCanceled(true);
+            return;
+        }
         if (!(rider instanceof Player p) || !titan.isShifter(p) || titan.isRemoved() || !titan.isAlive() || !p.isAlive()) return;
         if (p instanceof ServerPlayer sp && sp.hasDisconnected()) return;
         if (p.isShiftKeyDown() && !titan.dismountAllowed()) event.setCanceled(true);

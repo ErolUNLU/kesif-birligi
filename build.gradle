@@ -1,10 +1,15 @@
-plugins { id 'net.minecraftforge.gradle' version '[6.0.16,6.2)' }
+plugins {
+    id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
+    // Mixin: DAoT kamerası (titanın başına bağlı kamera) için
+    id 'org.spongepowered.mixin' version '0.7.+'
+}
 
 group = 'com.kesifbirligi'
 version = '1.0'
 base { archivesName = 'Kesif-Birligi' }
 repositories {
     mavenCentral()
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
     maven {
         url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
         content { includeGroup 'software.bernie.geckolib' }
@@ -27,8 +32,14 @@ minecraft {
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     implementation fg.deobf('software.bernie.geckolib:geckolib-forge-1.20.1:4.4.9')
     implementation fg.deobf('dev.kosmx.player-anim:player-animation-lib-forge:1.0.2-rc1+1.20')
+}
+
+mixin {
+    add sourceSets.main, 'kesif_birligi.refmap.json'
+    config 'kesif_birligi.mixins.json'
 }
 
 tasks.named('jar') { finalizedBy 'reobfJar' }

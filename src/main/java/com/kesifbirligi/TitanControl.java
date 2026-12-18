@@ -15,43 +15,68 @@ import net.minecraftforge.network.PacketDistributor;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Yeni titan emirleri: Beni Koru, Omzuna Al, İsim Ver, Seç, Nöbet; seçili titan ve titan listesi. */
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public class TitanControl {
-    /** Oyuncu -> seçili titanı. Seçiliyken emirler sadece ona gider. */
-    private static final Map<UUID, UUID> SELECTED = new HashMap<>();
+    /** Oyuncu -> seçili titanları. "Sadece seçililer" modunda emirler sadece onlara, "Seçililer hariç" modunda onların dışındakilere gider. */
+    private static final Map<UUID, Set<UUID>> SELECTED = new HashMap<>();
+    /** "Seçililer hariç" modundaki oyuncular. */
+    private static final Set<UUID> EXCLUDE = new HashSet<>();
 
     /**
-     * Emirlerin gideceği titanlar: seçili titan varsa sadece o, yoksa yakındaki bütün titanlar (nöbettekiler hariç,
-     * nöbeti sadece seçiliyken verilen emir bozar). warn: kimse yoksa oyuncuya söyler.
+     * Emirlerin gideceği titanlar. Seçim yoksa yakındaki bütün titanlar (nöbettekiler hariç). "Sadece seçililer" modunda
+     * yakındaki seçililer (nöbettekiler dahil), "Seçililer hariç" modunda seçilmemiş ve nöbette olmayanlar. warn: kimse yoksa söyler.
      */
     public static List<PureTitan> commanded(ServerPlayer p, boolean warn) {
         List<PureTitan> all = Titans.owned(p);
-        UUID sel = SELECTED.get(p.getUUID());
-        if (sel != null) {
-            for (PureTitan t : all) {
-                if (t.getUUID().equals(sel)) return new ArrayList<>(List.of(t));
-            }
-            PureTitan far = find(p.server, sel);
-            if (far == null || !p.getUUID().equals(far.getOwner())) {
-                SELECTED.remove(p.getUUID());
-                Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.Selected(-1));
-            } else {
-                if (warn) p.displayClientMessage(Component.literal("§c✖ Seçili titanın (" + label(far) + ") çok uzakta."), true);
-                return new ArrayList<>();
-            }
-        }
+        Set<UUID> set = selection(p);
         List<PureTitan> list = new ArrayList<>();
-        for (PureTitan t : all) if (t.getMode() != PureTitan.GUARD) list.add(t);
-        if (list.isEmpty() && warn) {
-            p.displayClientMessage(Component.literal(all.isEmpty() ? "§c✖ Yakınında seni dinleyen bir titan yok."
-                    : "§c✖ Bütün titanların nöbette. Nöbeti bozmak için Titanlarım menüsünden seç."), true);
+        if (set.isEmpty()) {
+            for (PureTitan t : all) if (t.getMode() != PureTitan.GUARD) list.add(t);
+            if (list.isEmpty() && warn) {
+                p.displayClientMessage(Component.literal(all.isEmpty() ? "§c✖ Yakınında seni dinleyen bir titan yok."
+                        : "§c✖ Bütün titanların nöbette. Nöbeti bozmak için Titanlarım menüsünden seç."), true);
+            }
+            return list;
+        }
+        if (EXCLUDE.contains(p.getUUID())) {
+            for (PureTitan t : all) if (t.getMode() != PureTitan.GUARD && !set.contains(t.getUUID())) list.add(t);
+            if (list.isEmpty() && warn) p.displayClientMessage(Component.literal("§c✖ Hariç tuttukların dışında yakında emir alacak titanın yok."), true);
+        } else {
+            for (PureTitan t : all) if (set.contains(t.getUUID())) list.add(t);
+            if (list.isEmpty() && warn) p.displayClientMessage(Component.literal("§c✖ Seçili titanların çok uzakta."), true);
         }
         return list;
+    }
+
+    /** Oyuncunun seçimi; ölen ya da artık onun olmayan titanlar ayıklanır. */
+    private static Set<UUID> selection(ServerPlayer p) {
+        Set<UUID> set = SELECTED.get(p.getUUID());
+        if (set == null) return Set.of();
+        boolean changed = set.removeIf(id -> {
+            PureTitan t = find(p.server, id);
+            return t == null || !t.isAlive() || !p.getUUID().equals(t.getOwner());
+        });
+        if (set.isEmpty()) SELECTED.remove(p.getUUID());
+        if (changed) syncGlow(p);
+        return set;
+    }
+
+    /** Seçili titanlar sahibinin ekranında parlar; hariç modunda kırmızı. */
+    private static void syncGlow(ServerPlayer p) {
+        Set<UUID> set = SELECTED.getOrDefault(p.getUUID(), Set.of());
+        List<Integer> ids = new ArrayList<>();
+        for (UUID id : set) {
+            if (p.serverLevel().getEntity(id) instanceof PureTitan t) ids.add(t.getId());
+        }
+        int[] arr = ids.stream().mapToInt(Integer::intValue).toArray();
+        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.Selected(arr, EXCLUDE.contains(p.getUUID())));
     }
 
     public static List<PureTitan> commanded(ServerPlayer p) {
@@ -62,7 +87,7 @@ public class TitanControl {
     public static int wheelState(ServerPlayer p) {
         int state = 0;
         if (p.getVehicle() instanceof PureTitan t && t.isCarrying(p)) state |= t.carryMode() == 1 ? 1 : 2;
-        if (SELECTED.containsKey(p.getUUID())) state |= 4;
+        if (!selection(p).isEmpty()) state |= 4;
         if (ShifterStamina.stealth(p)) state |= 8;
         return state;
     }
@@ -72,18 +97,19 @@ public class TitanControl {
         if (id == 12) sendList(p);
     }
 
-    /** Titanlarım menüsündeki butonlar: 0 seç, 2 beni koru, 3 omzuna al, 4 nöbet; id -1 ve 0: seçimi kaldır. */
+    /** Titanlarım menüsündeki butonlar: 0 seç/bırak, 2 beni koru, 3 omzuna al, 4 nöbet; id -1: 0 seçimi kaldır, 1 modu değiştir. */
     public static void action(@Nullable ServerPlayer p, int id, int action) {
         if (p == null) return;
         if (id < 0) {
-            if (SELECTED.containsKey(p.getUUID())) select(p, null);
+            if (action == 1) toggleMode(p);
+            else if (!selection(p).isEmpty()) clearSelection(p);
             sendList(p);
             return;
         }
         Entity e = p.level().getEntity(id);
         if (!(e instanceof PureTitan t) || !p.getUUID().equals(t.getOwner()) || !t.isAlive()) return;
         switch (action) {
-            case 0 -> select(p, t.getUUID().equals(SELECTED.get(p.getUUID())) ? null : t);
+            case 0 -> toggleSelect(p, t);
             case 2 -> carry(p, t, 1);
             case 3 -> carry(p, t, 2);
             case 4 -> guard(p, t);
@@ -162,25 +188,42 @@ public class TitanControl {
         if (p == null) return;
         Entity e = p.level().getEntity(id);
         if (!(e instanceof PureTitan t) || !p.getUUID().equals(t.getOwner())) return;
-        select(p, t.getUUID().equals(SELECTED.get(p.getUUID())) ? null : t);
+        toggleSelect(p, t);
         sendList(p);
     }
 
-    private static void select(ServerPlayer p, @Nullable PureTitan t) {
-        if (t == null) {
-            SELECTED.remove(p.getUUID());
-            Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.Selected(-1));
-            Titans.tell(p, "§fSeçim kaldırıldı, emirler bütün titanlarına gidecek.");
-            return;
+    private static void toggleSelect(ServerPlayer p, PureTitan t) {
+        Set<UUID> set = SELECTED.computeIfAbsent(p.getUUID(), k -> new HashSet<>());
+        boolean exclude = EXCLUDE.contains(p.getUUID());
+        if (set.remove(t.getUUID())) {
+            if (set.isEmpty()) SELECTED.remove(p.getUUID());
+            Titans.tell(p, "§f" + label(t) + (exclude ? " artık emir alacak." : " seçimden çıkarıldı.")
+                    + (set.isEmpty() ? " §7Seçim kalmadı, emirler bütün titanlarına gidecek." : ""));
+        } else {
+            set.add(t.getUUID());
+            Titans.tell(p, exclude ? "§fHariç tutuldu: §c" + label(t) + "§f. Emirler ona gitmeyecek."
+                    : "§fSeçildi: §e" + label(t) + " §7(" + set.size() + " seçili)");
         }
-        SELECTED.put(p.getUUID(), t.getUUID());
-        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.Selected(t.getId()));
-        Titans.tell(p, "§fSeçildi: §e" + label(t) + "§f. Emirler artık sadece ona gidecek.");
+        syncGlow(p);
+    }
+
+    private static void clearSelection(ServerPlayer p) {
+        SELECTED.remove(p.getUUID());
+        syncGlow(p);
+        Titans.tell(p, "§fSeçim kaldırıldı, emirler bütün titanlarına gidecek.");
+    }
+
+    private static void toggleMode(ServerPlayer p) {
+        if (!EXCLUDE.remove(p.getUUID())) EXCLUDE.add(p.getUUID());
+        syncGlow(p);
+        Titans.tell(p, EXCLUDE.contains(p.getUUID()) ? "§fMod: §cSeçililer hariç §7— emirler seçmediğin titanlara gidecek."
+                : "§fMod: §aSadece seçililer §7— emirler sadece seçtiğin titanlara gidecek.");
     }
 
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         SELECTED.remove(event.getEntity().getUUID());
+        EXCLUDE.remove(event.getEntity().getUUID());
     }
 
     // ---------- Nöbet ----------
@@ -223,17 +266,17 @@ public class TitanControl {
 
     public static void sendList(@Nullable ServerPlayer p) {
         if (p == null) return;
-        UUID sel = SELECTED.get(p.getUUID());
+        Set<UUID> sel = selection(p);
         List<Net.TitanEntry> entries = new ArrayList<>();
         for (ServerLevel level : p.server.getAllLevels()) {
             String dim = level.dimension().location().getPath();
             for (PureTitan t : level.getEntities(KesifBirligi.PURE_TITAN.get(), t -> t.isAlive() && p.getUUID().equals(t.getOwner()))) {
                 entries.add(new Net.TitanEntry(t.getId(), t.hasCustomName() ? t.getCustomName().getString() : "", t.kind().display,
-                        state(t), t.getBlockX(), t.getBlockY(), t.getBlockZ(), dim, t.getUUID().equals(sel), level == p.level(),
+                        state(t), t.getBlockX(), t.getBlockY(), t.getBlockZ(), dim, sel.contains(t.getUUID()), level == p.level(),
                         (t.getMode() == PureTitan.GUARD ? 1 : 0) | (t.isCarrying(p) ? (t.carryMode() == 1 ? 2 : 4) : 0)));
             }
         }
-        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.TitanList(entries));
+        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.TitanList(entries, EXCLUDE.contains(p.getUUID())));
     }
 
     @Nullable

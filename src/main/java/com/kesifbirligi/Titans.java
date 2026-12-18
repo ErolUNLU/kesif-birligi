@@ -949,6 +949,19 @@ public class Titans {
 
     // ---------- /titan komutları ----------
 
+    private static int stamina(CommandContext<CommandSourceStack> ctx, boolean fill) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer target = PlayerArg.resolve(ctx, "isim");
+        String who = rpName(ctx.getSource().getServer(), target.getUUID());
+        if (!ShifterStamina.isShifter(target)) {
+            ctx.getSource().sendFailure(Component.literal("Bu oyuncunun titan gücü yok: " + who));
+            return 0;
+        }
+        ShifterStamina.set(target, fill ? ShifterStamina.maxStamina(target) : 0.0F);
+        ctx.getSource().sendSuccess(() -> Component.literal(fill ? "§a✔ " + who + " dayanıklılığı dolduruldu."
+                : "§a✔ " + who + " dayanıklılığı sıfırlandı, dönüşemez."), true);
+        return 1;
+    }
+
     /** /kb titan ... */
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> titan() {
         var root = Commands.literal("titan").requires(s -> s.hasPermission(2)).executes(ctx -> KbCommands.help(ctx, "titan"));
@@ -1016,6 +1029,17 @@ public class Titans {
             return v == null ? 0 : clean(ctx, v);
         }), "köylü");
         root.then(temizle);
+
+        // dayanıklılık ver|al <oyuncu>: şifter dayanıklılığını fuller ya da sıfırlar
+        PlayerArg.literal(root, lit -> {
+            var full = Commands.literal("ver");
+            PlayerArg.player(full, "isim", target -> target.executes(ctx -> stamina(ctx, true)));
+            var empty = Commands.literal("al");
+            PlayerArg.player(empty, "isim", target -> target.executes(ctx -> stamina(ctx, false)));
+            lit.then(full);
+            lit.then(empty);
+            return lit;
+        }, "dayanıklılık");
 
         return root;
     }

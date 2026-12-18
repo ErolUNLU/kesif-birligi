@@ -20,7 +20,7 @@ public final class TitanScreens {
     }
 
     public static void openList(Net.TitanList m) {
-        Minecraft.getInstance().setScreen(new ListScreen(m.entries()));
+        Minecraft.getInstance().setScreen(new ListScreen(m.entries(), m.exclude()));
     }
 
     private static class NameScreen extends Screen {
@@ -81,11 +81,14 @@ public final class TitanScreens {
         private static final int[] ACTIONS = {0, 1, 2, 3, 4};
         private static final int BW = 38;
         private final List<Net.TitanEntry> entries;
+        /** "Seçililer hariç" modu. */
+        private final boolean exclude;
         private int scroll;
 
-        ListScreen(List<Net.TitanEntry> entries) {
+        ListScreen(List<Net.TitanEntry> entries, boolean exclude) {
             super(Component.literal("Titanlarım"));
             this.entries = entries;
+            this.exclude = exclude;
         }
 
         private int left() {
@@ -107,6 +110,8 @@ public final class TitanScreens {
                     .bounds(width / 2 + W / 2 - 90, 24, 90, 18).build();
             clear.active = anySelected;
             addRenderableWidget(clear);
+            addRenderableWidget(Button.builder(Component.literal(exclude ? "Mod: §cSeçililer hariç" : "Mod: §aSadece seçililer"),
+                    b -> Net.CHANNEL.sendToServer(new Net.TitanAction(-1, 1))).bounds(width / 2 + W / 2 - 130, 4, 130, 18).build());
             // Seni taşıyan titan varsa: aşağı inip aramadan oradan in
             for (Net.TitanEntry e : entries) {
                 if ((e.flags() & 6) == 0) continue;
@@ -132,14 +137,15 @@ public final class TitanScreens {
         public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
             renderBackground(g);
             g.drawString(font, "§6§l⚔ Titanlarım §8(" + entries.size() + ")", left(), 22, 0xFFFFFF);
-            g.drawString(font, "§7Seçili titan varken emirler sadece ona gider.", left(), 34, 0xFFFFFF);
+            g.drawString(font, exclude ? "§7Emirler seçmediğin (nöbette olmayan) titanlara gider."
+                    : "§7Birden çok seçebilirsin; emirler sadece seçililere gider.", left(), 34, 0xFFFFFF);
             if (entries.isEmpty()) g.drawCenteredString(font, "§8Hiç titanın yok.", width / 2, height / 2, 0xFFFFFF);
             int x = left(), y = top();
             for (int i = scroll; i < entries.size() && i < scroll + visible(); i++) {
                 Net.TitanEntry e = entries.get(i);
-                g.fill(x, y, x + W, y + ROW - 2, e.selected() ? 0xA0305A30 : 0x80101010);
+                g.fill(x, y, x + W, y + ROW - 2, !e.selected() ? 0x80101010 : exclude ? 0xA05A3030 : 0xA0305A30);
                 String name = e.name().isEmpty() ? "§f" + e.kind() : "§e" + e.name() + " §8(" + e.kind() + ")";
-                g.drawString(font, (e.selected() ? "§a◎ " : "") + name, x + 6, y + 3, 0xFFFFFF);
+                g.drawString(font, (e.selected() ? (exclude ? "§c✖ " : "§a◎ ") : "") + name, x + 6, y + 3, 0xFFFFFF);
                 String where = e.here() ? e.x() + " " + e.y() + " " + e.z() : e.dim() + " • " + e.x() + " " + e.z();
                 g.drawString(font, e.state() + " §8• §7" + where, x + 6, y + 13, 0xFFFFFF);
                 for (int b = 0; b < BUTTONS.length; b++) {
@@ -147,9 +153,9 @@ public final class TitanScreens {
                     boolean on = (b == 0 && e.selected()) || (b == 2 && (e.flags() & 2) != 0)
                             || (b == 3 && (e.flags() & 4) != 0) || (b == 4 && (e.flags() & 1) != 0);
                     boolean hover = mouseX >= bx && mouseX < bx + BW && mouseY >= by && mouseY < by + 18;
-                    int color = !active(e, b) ? 0xFF202020 : on ? 0xFF2E7D4F : hover ? 0xFF505050 : 0xFF353535;
+                    int color = !active(e, b) ? 0xFF202020 : on ? (b == 0 && exclude ? 0xFF8A2E2E : 0xFF2E7D4F) : hover ? 0xFF505050 : 0xFF353535;
                     g.fill(bx, by, bx + BW, by + 18, color);
-                    g.drawCenteredString(font, (active(e, b) ? "§f" : "§8") + BUTTONS[b], bx + BW / 2, by + 5, 0xFFFFFF);
+                    g.drawCenteredString(font, (active(e, b) ? "§f" : "§8") + (b == 0 && exclude ? "Hariç" : BUTTONS[b]), bx + BW / 2, by + 5, 0xFFFFFF);
                 }
                 y += ROW;
             }
@@ -161,7 +167,8 @@ public final class TitanScreens {
                     int bx = buttonX(b), by = y + 3;
                     if (mouseX >= bx && mouseX < bx + BW && mouseY >= by && mouseY < by + 18) {
                         g.renderTooltip(font, Component.literal(switch (b) {
-                            case 0 -> "Emirler sadece bu titana gitsin (tekrar bas: kaldır)";
+                            case 0 -> exclude ? "Bu titanı emirlerin dışında tut (tekrar bas: kaldır)"
+                                    : "Bu titanı seç, birden çok seçebilirsin (tekrar bas: kaldır)";
                             case 1 -> "Bu titana isim ver";
                             case 2 -> "Beni Koru: seni avucuna alır, titan ölmedikçe hasar almazsın";
                             case 3 -> "Omzuna Al: seni omzuna alır, hasar alabilirsin";

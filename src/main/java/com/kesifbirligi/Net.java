@@ -44,7 +44,8 @@ public class Net {
     public record NameSet(int id, String name) {}
 
     /** Seçili titan (istemcide hafifçe parlar), -1 seçim yok. */
-    public record Selected(int id) {}
+    /** Seçili titanların varlık numaraları; exclude: "Seçililer hariç" modu. */
+    public record Selected(int[] ids, boolean exclude) {}
 
     public record ListRequest() {}
 
@@ -54,7 +55,7 @@ public class Net {
     /** Titanlarım menüsündeki buton: 0 seç, 2 beni koru, 3 omzuna al, 4 nöbet. id -1: seçimi kaldır. */
     public record TitanAction(int id, int action) {}
 
-    public record TitanList(List<TitanEntry> entries) {}
+    public record TitanList(List<TitanEntry> entries, boolean exclude) {}
 
     public record SelectTitan(int id) {}
 
@@ -163,8 +164,11 @@ public class Net {
             ctx.get().enqueueWork(() -> TitanControl.setName(p, m.id(), m.name()));
             ctx.get().setPacketHandled(true);
         });
-        CHANNEL.registerMessage(20, Selected.class, (m, buf) -> buf.writeVarInt(m.id()), buf -> new Selected(buf.readVarInt()), (m, ctx) -> {
-            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ZekeGlowClient.selected(m.id())));
+        CHANNEL.registerMessage(20, Selected.class, (m, buf) -> {
+            buf.writeVarIntArray(m.ids());
+            buf.writeBoolean(m.exclude());
+        }, buf -> new Selected(buf.readVarIntArray(), buf.readBoolean()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ZekeGlowClient.selected(m.ids(), m.exclude())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(21, ListRequest.class, (m, buf) -> {
@@ -173,7 +177,9 @@ public class Net {
             ctx.get().enqueueWork(() -> TitanControl.sendList(p));
             ctx.get().setPacketHandled(true);
         });
-        CHANNEL.registerMessage(22, TitanList.class, (m, buf) -> buf.writeCollection(m.entries(), (b, e) -> {
+        CHANNEL.registerMessage(22, TitanList.class, (m, buf) -> {
+            buf.writeBoolean(m.exclude());
+            buf.writeCollection(m.entries(), (b, e) -> {
             b.writeVarInt(e.id());
             b.writeUtf(e.name());
             b.writeUtf(e.kind());
@@ -185,8 +191,12 @@ public class Net {
             b.writeBoolean(e.selected());
             b.writeBoolean(e.here());
             b.writeVarInt(e.flags());
-        }), buf -> new TitanList(buf.readList(b -> new TitanEntry(b.readVarInt(), b.readUtf(), b.readUtf(), b.readUtf(),
-                b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readVarInt()))), (m, ctx) -> {
+            });
+        }, buf -> {
+            boolean exclude = buf.readBoolean();
+            return new TitanList(buf.readList(b -> new TitanEntry(b.readVarInt(), b.readUtf(), b.readUtf(), b.readUtf(),
+                    b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readVarInt())), exclude);
+        }, (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> TitanScreens.openList(m)));
             ctx.get().setPacketHandled(true);
         });

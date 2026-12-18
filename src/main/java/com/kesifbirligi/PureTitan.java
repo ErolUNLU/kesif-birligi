@@ -48,6 +48,14 @@ import java.util.UUID;
  * Sahibi (kraliyet kanlı titan kullanıcısı) varsa ona saldırmaz ve onun emirlerini dinler.
  */
 public class PureTitan extends PathfinderMob implements GeoEntity {
+    /** İstemci: "Seçililer hariç" modunda hariç tutulan titanlar kırmızı parlar (sunucuda hep boş). */
+    public static final java.util.Set<Integer> RED_GLOW = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    @Override
+    public int getTeamColor() {
+        return RED_GLOW.contains(getId()) ? 0xFF4040 : super.getTeamColor();
+    }
+
     private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> HELD = SynchedEntityData.defineId(PureTitan.class, EntityDataSerializers.INT);

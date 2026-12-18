@@ -95,7 +95,12 @@ public class Orders {
             }
             return;
         }
-        if (id >= NAMES.length || (mask & (1 << id)) == 0) return;
+        if (id >= NAMES.length) return;
+        if ((mask & (1 << id)) == 0) {
+            // Kısayol tuşundan gelir (çark zaten izinli olmayanı göstermez)
+            p.displayClientMessage(Component.literal("§c✖ " + NAMES[id] + " emrini şu an kullanamazsın."), true);
+            return;
+        }
 
         if (id == 4) {
             ItemStack gun = p.getMainHandItem();

@@ -118,6 +118,10 @@ public class ClientIdentity {
             while (ClientSetup.WHEEL.consumeClick()) Net.CHANNEL.sendToServer(new Net.Action(-1));
             while (ClientSetup.RELOAD.consumeClick()) Net.CHANNEL.sendToServer(new Net.Reload());
             while (ClientSetup.SHIFT.consumeClick()) Net.CHANNEL.sendToServer(new Net.ShiftRequest());
+            for (int i = 0; i < ClientSetup.ORDER_KEYS.length; i++) {
+                // Sunucu, çarktaki gibi hak ve bekleme süresine bakar
+                while (ClientSetup.ORDER_KEYS[i].consumeClick()) Net.CHANNEL.sendToServer(new Net.Action(ClientSetup.ORDER_KEY_IDS[i]));
+            }
         }
     }
 

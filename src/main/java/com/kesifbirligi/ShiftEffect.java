@@ -97,6 +97,39 @@ public class ShiftEffect {
         Net.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), new Net.ShiftBite(p.getId()));
     }
 
+    /** Dönüşüm sürerken (ısırmadan patlamaya kadar) hareket serbest ama hasar yok; /kill ve boşluk gibi kesin ölümler hariç. */
+    @SubscribeEvent
+    public static void attacked(net.minecraftforge.event.entity.living.LivingAttackEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p && PENDING.containsKey(p.getUUID())
+                && !event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Ölümcül hasar: titan gücü ve o gücün dönüşüm maliyeti kadar enerjisi olan ölmez, istemsiz dönüşür (el ısırmadan). */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGH)
+    public static void death(net.minecraftforge.event.entity.living.LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || event.isCanceled()) return;
+        if (event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        if (PENDING.containsKey(p.getUUID()) || !ShifterStamina.isShifter(p)) return;
+        if (Titans.inTitanForm(p) || Titans.isTransforming(p)) return;
+        List<TitanPowers.Power> powers = Titans.powersOf(p.server, p.getUUID());
+        float max = ShifterStamina.maxStamina(p), stamina = ShifterStamina.get(p), cost = cost(powers);
+        if (stamina < max * cost) return;
+        event.setCanceled(true);
+        p.setHealth(Math.min(p.getMaxHealth(), 4.0F));
+        p.clearFire();
+        p.fallDistance = 0.0F;
+        ShifterStamina.set(p, stamina - max * cost);
+        int type = type(powers);
+        Pending s = new Pending(type, type == 6 && !ShifterStamina.stealth(p), p.position());
+        PENDING.put(p.getUUID(), s);
+        p.displayClientMessage(Component.literal("§c§l⚡ İstemsiz dönüşüm!"), true);
+        preshift(p, s);
+        s.preshifted = true;
+        s.ticks = PRESHIFT_TICKS;
+    }
+
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || PENDING.isEmpty()) return;
@@ -104,12 +137,6 @@ public class ShiftEffect {
             ServerPlayer p = event.getServer().getPlayerList().getPlayer(e.getKey());
             Pending s = e.getValue();
             if (p == null || !p.isAlive()) return true;
-            if (s.nuke) {
-                // Muazzam: dönüşene kadar yerinde sabit (DAoT nukeFreezeAnchors)
-                p.setDeltaMovement(Vec3.ZERO);
-                p.fallDistance = 0.0F;
-                if (p.position().distanceToSqr(s.anchor) > 0.04) p.connection.teleport(s.anchor.x, s.anchor.y, s.anchor.z, p.getYRot(), p.getXRot());
-            }
             if (--s.ticks > 0) return false;
             if (!s.preshifted) {
                 preshift(p, s);

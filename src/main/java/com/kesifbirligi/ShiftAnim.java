@@ -20,12 +20,32 @@ import javax.annotation.Nullable;
 final class ShiftAnim {
     private static final ResourceLocation LAYER = new ResourceLocation(KesifBirligi.MODID, "shift");
     private static final ResourceLocation BITE = new ResourceLocation(KesifBirligi.MODID, "bite");
+    /** DAoT ShifterPlayerAnimationHandler: enseden çıkma / girme / çıkışta bekleme. */
+    private static final ResourceLocation NAPE_LAYER = new ResourceLocation(KesifBirligi.MODID, "nape");
 
     private ShiftAnim() {
     }
 
     static void init() {
         PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER, 42, player -> new ModifierLayer<>());
+        PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(NAPE_LAYER, 110, player -> new ModifierLayer<>());
+    }
+
+    /** Ense animasyonu: exit_nape, enter_nape, exit_idle; null: durdur. */
+    @SuppressWarnings("unchecked")
+    static void nape(AbstractClientPlayer player, @Nullable String name) {
+        var data = PlayerAnimationAccess.getPlayerAssociatedData(player);
+        if (data == null) return;
+        IAnimation layer = data.get(NAPE_LAYER);
+        if (!(layer instanceof ModifierLayer<?>)) return;
+        ModifierLayer<IAnimation> modifier = (ModifierLayer<IAnimation>) layer;
+        if (name == null) {
+            modifier.setAnimation(null);
+            return;
+        }
+        KeyframeAnimation anim = PlayerAnimationRegistry.getAnimation(new ResourceLocation(KesifBirligi.MODID, name));
+        if (anim == null) return;
+        modifier.setAnimation(new KeyframeAnimationPlayer(anim).setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL));
     }
 
     /** El ısırma animasyonunu başlatır; durdurmak için çalıştırılacak işi döner. */

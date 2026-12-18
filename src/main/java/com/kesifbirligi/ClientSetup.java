@@ -67,6 +67,7 @@ public class ClientSetup {
         event.registerEntityRenderer(KesifBirligi.FLARE.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(KesifBirligi.PURE_TITAN.get(), PureTitanRenderer::new);
         event.registerEntityRenderer(KesifBirligi.TITAN_DUMMY.get(), TitanDummyRenderer::new);
+        event.registerEntityRenderer(KesifBirligi.JAW_TITAN.get(), ShifterTitanRenderer::new);
         event.registerBlockEntityRenderer(KesifBirligi.REGIMENT_BANNER_BE.get(), BannerRenderers.Block::new);
     }
 

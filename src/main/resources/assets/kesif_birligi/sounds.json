@@ -326,5 +326,28 @@
         "stream": true
       }
     ]
+  },
+  "shifter.flesh_impact": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_4"
+      },
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_5"
+      },
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_6"
+      },
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_7"
+      }
+    ]
+  },
+  "shifter.steam_poof": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/steam_poof"
+      }
+    ]
   }
 }

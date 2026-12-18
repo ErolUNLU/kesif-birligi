@@ -24,6 +24,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.entity.PartEntity;
 import software.bernie.geckolib.animatable.GeoEntity;
@@ -516,13 +517,17 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             if (level().getGameTime() < until) return false;
             ignored.remove(e.getUUID());
         }
+        if (e instanceof ShifterTitan st) {
+            // Şifter titan: sahipsizler saldırır; sahibinin kendi bedenine Serbest'te bile saldırmaz
+            return st.isAlive() && !st.isDefeated() && !st.isTransforming() && (owner == null || !owner.equals(st.getShifter()));
+        }
         if (!(e instanceof Player || e instanceof Villager)) return false;
         if (e instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
         return validPrey(e);
     }
 
     private boolean validPrey(LivingEntity e) {
-        return e.isAlive() && !(e.getVehicle() instanceof PureTitan) && !Titans.inTitanForm(e) && !isHuman(e)
+        return e.isAlive() && !(e.getVehicle() instanceof PureTitan) && !(e.getVehicle() instanceof ShifterTitan) && !Titans.inTitanForm(e) && !isHuman(e)
                 && !e.getUUID().equals(owner);
     }
 
@@ -628,6 +633,23 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     private void chase(LivingEntity target) {
         TitanKind k = kind();
         getLookControl().setLookAt(target, 30.0F, 30.0F);
+        if (target instanceof ShifterTitan shifter) {
+            // Şifter titana yumruk (DAoT: saf titan hasarı yarıya iner)
+            double reach = (getBbWidth() + 2.0) * 0.5 + k.height * 0.3 + 2.0;
+            if (distanceToSqr(shifter) <= reach * reach) {
+                getNavigation().stop();
+                if (punchCooldown <= 0) {
+                    punchCooldown = 20;
+                    swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                    level().playSound(null, shifter.getX(), shifter.getY() + 4.0, shifter.getZ(), Titans.sound("titan.punch"),
+                            SoundSource.HOSTILE, 4.0F, 0.8F + random.nextFloat() * 0.2F);
+                    shifter.hurt(damageSources().mobAttack(this), 8.0F + k.height);
+                }
+            } else if (tickCount % 10 == 0 || getNavigation().isDone()) {
+                if (!getNavigation().moveTo(shifter, 1.0)) getMoveControl().setWantedPosition(shifter.getX(), shifter.getY(), shifter.getZ(), 1.0);
+            }
+            return;
+        }
         if (target instanceof PureTitan other) {
             double reach = (getBbWidth() + other.getBbWidth()) * 0.5 + k.height * 0.3 + 1.0;
             if (distanceToSqr(other) <= reach * reach) {
@@ -1104,6 +1126,35 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         if (level() instanceof ServerLevel sl) {
             sl.getChunkSource().broadcast(e, new net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket(e));
         }
+    }
+
+    /** Şifter titanın vuruşu: ensesi menzildeyse tek vuruşta ölür, değilse yumruk gibi sayılır (DAoT). */
+    public void hitByShifter(ShifterTitan shifter, boolean nape) {
+        if (level().isClientSide() || !isAlive()) return;
+        blood(getX(), getY() + getBbHeight() * 0.7, getZ(), 40);
+        if (nape) {
+            level().playSound(null, this.nape.getX(), this.nape.getY(), this.nape.getZ(), Titans.sound("titan.slash"), SoundSource.HOSTILE, 8.0F, 0.8F);
+            lethal(damageSources().mobAttack(shifter));
+            return;
+        }
+        titanHits += 2;
+        if (titanHits >= kind().toughness()) {
+            lethal(damageSources().mobAttack(shifter));
+            return;
+        }
+        Vec3 push = position().subtract(shifter.position()).normalize().multiply(1.5, 0.0, 1.5);
+        setDeltaMovement(getDeltaMovement().add(push.x, 0.4, push.z));
+        hurtMarked = true;
+        wakeUp();
+        if (canHunt(shifter)) setTarget(shifter);
+    }
+
+    public boolean napeWithin(AABB box) {
+        return box.intersects(nape.getBoundingBox());
+    }
+
+    public Vec3 napePos() {
+        return nape.position();
     }
 
     /** Başka bir titana yumruk: 5 yumrukta ensesi parçalanır. */

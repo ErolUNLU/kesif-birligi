@@ -95,7 +95,13 @@ public class ShifterStamina {
             float stamina = get(p);
             MobEffectInstance regen = p.getEffect(MobEffects.REGENERATION);
             boolean healing = regen != null && regen.isAmbient() && p.getHealth() < p.getMaxHealth();
-            if (healing) {
+            if (p.getVehicle() instanceof ShifterTitan titan && titan.isShifter(p)) {
+                // Titan halinde dayanıklılık erir (eğilince yarısı); bitince titan yenik düşer (DAoT)
+                float drain = ShifterTitan.STAMINA_DRAIN;
+                if (titan.isTitanCrouching()) drain *= 0.5F;
+                stamina = Math.max(0.0F, stamina - drain);
+                if (stamina <= 0.0F && !titan.isDefeated()) titan.defeat();
+            } else if (healing) {
                 stamina = Math.max(0.0F, stamina - 0.12F);
             } else {
                 float rate = has(powers, TitanPowers.Power.CANAVAR) ? 0.714F : 0.238F;
@@ -111,6 +117,10 @@ public class ShifterStamina {
     }
 
     private static void regenerate(ServerPlayer p, boolean shifter, int now) {
+        if (p.getVehicle() instanceof ShifterTitan) {
+            removeOurRegen(p);
+            return;
+        }
         if (shifter && p.isAlive() && p.getHealth() < p.getMaxHealth()) {
             if (stealth(p) || get(p) <= 0.0F) {
                 removeOurRegen(p);

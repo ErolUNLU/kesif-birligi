@@ -64,6 +64,10 @@ public class KesifBirligi {
     public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
             DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, MODID);
 
+    /** Çene Titanı (şifter): DAoT boyutları 1,2 x 2,75 (model 12 blok). */
+    public static final RegistryObject<EntityType<JawTitan>> JAW_TITAN = ENTITIES.register("jaw_titan",
+            () -> EntityType.Builder.<JawTitan>of(JawTitan::new, MobCategory.MISC)
+                    .sized(1.2F, 2.75F).fireImmune().clientTrackingRange(16).build("jaw_titan"));
     public static final RegistryObject<EntityType<TitanDummy>> TITAN_DUMMY = ENTITIES.register("titan_dummy",
             () -> EntityType.Builder.<TitanDummy>of(TitanDummy::new, MobCategory.MISC)
                     .sized(2.0F, 11.5F).fireImmune().clientTrackingRange(10).build("titan_dummy"));
@@ -181,7 +185,8 @@ public class KesifBirligi {
                 "titan.shift", "titan.bite", "titan.steam", "titan.slash", "titan.stomp", "titan.punch", "blade.unsheathe", "command.stop", "command.continue", "titan.sad",
                 "odm.trigger", "odm.hook_shoot_1", "odm.hook_shoot_2", "odm.hook_impact", "odm.retract",
                 "odm.gas_boost", "odm.flight", "odm.reeling",
-                "shift.handbite", "shift.chargeup", "shift.titanshift", "shift.attackroar", "shift.armoredroar"}) {
+                "shift.handbite", "shift.chargeup", "shift.titanshift", "shift.attackroar", "shift.armoredroar",
+                "shifter.flesh_impact", "shifter.steam_poof"}) {
             sound(name);
         }
 
@@ -209,6 +214,7 @@ public class KesifBirligi {
     private static void attributes(EntityAttributeCreationEvent event) {
         event.put(PURE_TITAN.get(), PureTitan.createAttributes().build());
         event.put(TITAN_DUMMY.get(), TitanDummy.createAttributes().build());
+        event.put(JAW_TITAN.get(), ShifterTitan.createAttributes().build());
     }
 
     private static RegistryObject<SoundEvent> sound(String name) {

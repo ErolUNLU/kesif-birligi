@@ -73,6 +73,12 @@ public class ShiftEffect {
     /** X tuşu. */
     public static void request(@Nullable ServerPlayer p) {
         if (p == null || !p.isAlive() || PENDING.containsKey(p.getUUID())) return;
+        // Titan halindeyken X: enseden çıkış duruşu / geri girme (DAoT)
+        if (p.getVehicle() instanceof ShifterTitan titan) {
+            if (titan.isShifter(p)) titan.toggleDismount(p);
+            return;
+        }
+        if (p.isPassenger()) return;
         if (!ShifterStamina.isShifter(p)) {
             p.displayClientMessage(Component.literal("§c✖ Dönüşebileceğin bir titan gücün yok."), true);
             return;
@@ -172,6 +178,23 @@ public class ShiftEffect {
         for (ServerPlayer other : level.players()) {
             if (other.distanceToSqr(x, y, z) <= 1000.0 * 1000.0) Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> other), boom);
         }
-        p.displayClientMessage(Component.literal("§6⚡ Dönüşüm denemesi §7(titan bedeni henüz yok)"), true);
+        List<TitanPowers.Power> powers = Titans.powersOf(p.server, p.getUUID());
+        if (powers.contains(TitanPowers.Power.CENE)) {
+            // Çene Titanı: beden çıkar, oyuncu içine girer (DAoT spawnTestShifterTitan)
+            JawTitan titan = KesifBirligi.JAW_TITAN.get().create(level);
+            if (titan != null) {
+                float yaw = p.getYRot();
+                titan.moveTo(x, y, z, yaw, 0.0F);
+                titan.yBodyRot = yaw;
+                titan.setYHeadRot(yaw);
+                titan.setTransformTicks(80);
+                level.addFreshEntity(titan);
+                p.stopRiding();
+                titan.enter(p);
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
+                return;
+            }
+        }
+        p.displayClientMessage(Component.literal("§6⚡ Dönüşüm denemesi §7(bu titanın bedeni henüz yok)"), true);
     }
 }

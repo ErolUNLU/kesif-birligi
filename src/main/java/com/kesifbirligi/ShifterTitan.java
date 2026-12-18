@@ -1,0 +1,1213 @@
+package com.kesifbirligi;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.ForgeMod;
+import net.minecraftforge.entity.PartEntity;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.util.GeckoLibUtil;
+
+import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Dönüşülebilen (şifter) titanların ortak temeli, DAoT AttackTitanEntity'den: oyuncu içine girip WASD ile sürer,
+ * sol tık kombo, zıplama, enseden çıkış duruşu (X), çıkışta Shift ile inme, ense (3 vuruş) ve göz vuruş kutuları,
+ * yenik düşme ve etkisiz kalma, can barı, ayak sesleri. Hareket fiziği oyuncunun istemcisinde, kurallar sunucuda.
+ */
+public abstract class ShifterTitan extends Monster implements GeoEntity {
+    private static final EntityDataAccessor<Optional<UUID>> SHIFTER = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.OPTIONAL_UUID);
+    private static final EntityDataAccessor<Integer> TRANSFORM = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> FLAGS = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> ATTACK_NUM = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    protected static final int DISMOUNTING = 1, ATTACKING = 2, MOVING = 4, CROUCHING = 8, DEFEATED = 16, INCAPACITATED = 32,
+            FALLING = 64, LANDING = 128, JUMPING = 256, LOW_STAMINA = 512, RUNNING = 1024, BLINDED = 2048;
+    /** DAoT varsayılanları (ModConfig): saldırı 15 hasar, 14 blok menzil; oyuncuya en fazla 8. */
+    private static final float ATTACK_DAMAGE = 15.0F, PLAYER_DAMAGE_CAP = 8.0F;
+    private static final double ATTACK_RANGE = 14.0;
+    /** Boş kalan beden 60 saniyede buharlaşır. */
+    private static final long DESPAWN_TICKS = 1200L;
+    public static final String FALL_IMMUNE_TAG = "kb_shifter_dismount";
+    /** Titan halinde saniyede yaklaşık 2,4 dayanıklılık gider (DAoT). */
+    public static final float STAMINA_DRAIN = 0.119F;
+
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    public final ShifterPart nape, eye;
+    private final ShifterPart[] parts;
+    @Nullable
+    private ServerBossEvent bossBar;
+    private final Map<UUID, Integer> napeCooldown = new HashMap<>();
+    private final Set<UUID> hitThisSwing = new HashSet<>();
+    private int attackAnimTicks, attackCooldown, attackEffectTimer, lastCombo, dismountToggleCooldown, deathAnimTicks;
+    private int incapacitateTicks, blindTicks, stompCooldown, walkTicks, jumpAnimTicks, jumpToFallTicks, jumpCooldown,
+            landingTicks, lastNapeTick = -1;
+    private boolean attackEffectDone, jumpLaunched, jumpApplied, wasRunning;
+    private double jumpDirX, jumpDirZ, jumpVelX, jumpVelY, jumpVelZ, currentSpeed;
+    private long despawnAt = -1L;
+    /** İstemcinin modelden bildirdiği ense/göz konumları. */
+    @Nullable
+    private Vec3 syncedNape, syncedEye;
+    private long lastSync = -100L;
+    /** İstemci: zıplama yayı (fizik oyuncunun istemcisinde). */
+    protected boolean clientInJumpArc;
+
+    protected ShifterTitan(EntityType<? extends Monster> type, Level level) {
+        super(type, level);
+        noCulling = true;
+        setPersistenceRequired();
+        setMaxUpStep(5.0F);
+        nape = new ShifterPart(this, true, 1.15F);
+        eye = new ShifterPart(this, false, 1.15F);
+        parts = new ShifterPart[]{nape, eye};
+        setId(getId());
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 400.0).add(Attributes.MOVEMENT_SPEED, 0.3)
+                .add(Attributes.ATTACK_DAMAGE, 5.0).add(Attributes.FOLLOW_RANGE, 32.0).add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
+                .add(ForgeMod.ENTITY_GRAVITY.get(), 0.65);
+    }
+
+    // ---------- Titan türüne göre (Çene, Saldırı, ...) ----------
+
+    /** Ekranda ve can barında görünen ad. */
+    public abstract String titanName();
+
+    /** Modelin dosya adı (geo/shifter/<ad>.geo.json, textures/entity/shifter/<ad>.png, animations/shifter/<ad>...). */
+    public abstract String modelName();
+
+    /** Modelin gerçek boyu (kamera sarsıntısı ve büyüme efekti için). */
+    public abstract float visualHeight();
+
+    protected abstract double configHealth();
+
+    protected abstract int napeHits();
+
+    protected abstract double walkSpeed();
+
+    protected abstract double runSpeed();
+
+    protected abstract double speedLerp();
+
+    protected abstract int comboCount();
+
+    protected abstract int attackTicks(int attack);
+
+    protected abstract int attackEffectTick(int attack);
+
+    protected abstract float damageMultiplier();
+
+    protected abstract double reachScale();
+
+    /** Eğilebilir mi (Saldırı titanı eğilir, Çene eğilmez). */
+    protected abstract boolean canCrouch();
+
+    /** Binicinin yüksekliği: içerideyken başın hizası, çıkış duruşunda enseden belden yukarısı görünür. */
+    protected abstract double riderHeight(boolean dismounting);
+
+    protected abstract double riderForward(boolean dismounting);
+
+    /** Ense ve göz kemiklerinin modeldeki yeri (yedek konum, istemci bildirmezse). */
+    protected abstract Vec3 napeModel();
+
+    protected abstract Vec3 eyeModel();
+
+    /** Koşarken kaç tickte bir ayak sesi (0: yürüyüş ritmi). */
+    protected int stompInterval(boolean running) {
+        return running ? 12 : 15;
+    }
+
+    protected float jumpVertical() {
+        return 4.5F;
+    }
+
+    protected float jumpHorizontal() {
+        return 3.6F;
+    }
+
+    /** Saldırı sırasında her tick hasar verir (Çene), ya da sadece vuruş anında (Saldırı). */
+    protected boolean continuousDamage() {
+        return false;
+    }
+
+    // ---------- Veri ----------
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(SHIFTER, Optional.empty());
+        entityData.define(TRANSFORM, 0);
+        entityData.define(FLAGS, 0);
+        entityData.define(ATTACK_NUM, 0);
+    }
+
+    protected boolean flag(int bit) {
+        return (entityData.get(FLAGS) & bit) != 0;
+    }
+
+    protected void setFlag(int bit, boolean on) {
+        int f = entityData.get(FLAGS);
+        int next = on ? f | bit : f & ~bit;
+        if (next != f) entityData.set(FLAGS, next);
+    }
+
+    @Nullable
+    public UUID getShifter() {
+        return entityData.get(SHIFTER).orElse(null);
+    }
+
+    public void setShifter(@Nullable UUID id) {
+        entityData.set(SHIFTER, Optional.ofNullable(id));
+    }
+
+    public boolean isShifter(Entity e) {
+        return e != null && e.getUUID().equals(getShifter());
+    }
+
+    public int transformTicks() {
+        return entityData.get(TRANSFORM);
+    }
+
+    public void setTransformTicks(int ticks) {
+        entityData.set(TRANSFORM, ticks);
+    }
+
+    public boolean isTransforming() {
+        return transformTicks() > 0;
+    }
+
+    public boolean isDismounting() {
+        return flag(DISMOUNTING);
+    }
+
+    public boolean isTitanAttacking() {
+        return flag(ATTACKING);
+    }
+
+    public int attackNumber() {
+        return entityData.get(ATTACK_NUM);
+    }
+
+    public boolean isMoving() {
+        return flag(MOVING);
+    }
+
+    public boolean isTitanCrouching() {
+        return flag(CROUCHING);
+    }
+
+    public boolean isDefeated() {
+        return flag(DEFEATED);
+    }
+
+    public boolean isIncapacitated() {
+        return flag(INCAPACITATED);
+    }
+
+    public boolean isTitanFalling() {
+        return flag(FALLING);
+    }
+
+    public boolean isTitanJumping() {
+        return flag(JUMPING) || clientInJumpArc;
+    }
+
+    public boolean isRunning() {
+        return flag(RUNNING);
+    }
+
+    public boolean isLowStamina() {
+        return flag(LOW_STAMINA);
+    }
+
+    public boolean isBlinded() {
+        return flag(BLINDED);
+    }
+
+    /** İnmeye izin: çıkış duruşunda (etkisizken değil) ya da yenik düşünce. */
+    public boolean dismountAllowed() {
+        return isDefeated() || (isDismounting() && !isIncapacitated());
+    }
+
+    // ---------- Binme ----------
+
+    @Nullable
+    @Override
+    public LivingEntity getControllingPassenger() {
+        UUID id = getShifter();
+        if (id == null) return null;
+        for (Entity p : getPassengers()) {
+            if (p instanceof Player player && player.getUUID().equals(id)) return player;
+        }
+        return null;
+    }
+
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        return getPassengers().isEmpty() && passenger instanceof Player && isShifter(passenger);
+    }
+
+    @Override
+    protected void positionRider(Entity passenger, Entity.MoveFunction move) {
+        if (!hasPassenger(passenger)) return;
+        if (isDefeated()) {
+            // Yenik düşünce enseye yapışık kalır
+            move.accept(passenger, nape.getX(), nape.getY() + nape.getBbHeight() / 2.0 - 1.0, nape.getZ());
+            return;
+        }
+        boolean out = isDismounting();
+        double yaw = Math.toRadians(getYRot());
+        double fwd = riderForward(out);
+        move.accept(passenger, getX() - Math.sin(yaw) * fwd, getY() + riderHeight(out), getZ() + Math.cos(yaw) * fwd);
+    }
+
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        if (isDefeated()) return passenger.position();
+        return super.getDismountLocationForPassenger(passenger);
+    }
+
+    /** Dönüşüm bittiğinde: oyuncu titana girer, DAoT onPlayerShift (patlama, can barı). */
+    public void enter(ServerPlayer player) {
+        setShifter(player.getUUID());
+        despawnAt = -1L;
+        player.stopRiding();
+        player.startRiding(this, true);
+        player.setInvisible(true);
+        boolean stealth = ShifterStamina.stealth(player);
+        if (bossBar != null) bossBar.removeAllPlayers();
+        bossBar = new ServerBossEvent(Component.literal(stealth ? titanName() : titanName() + " - " + Titans.rpName(player.server, player.getUUID())),
+                BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
+        bossBar.setProgress(getHealth() / getMaxHealth());
+        if (!stealth) shiftExplosion(player);
+    }
+
+    /** DAoT: dönüşüm patlaması (gizlilikte yok). Blok kırma mobGriefing kuralına bağlı. */
+    private void shiftExplosion(ServerPlayer player) {
+        if (!(level() instanceof ServerLevel sl)) return;
+        double cx = getX(), cy = getY() + 3.0, cz = getZ();
+        boolean griefing = sl.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
+        Level.ExplosionInteraction how = griefing ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.NONE;
+        sl.explode(this, cx, cy, cz, 24.0F, false, how);
+        sl.explode(this, cx, cy + 8.0, cz, 16.0F, false, how);
+        sl.explode(this, cx, cy + 15.0, cz, 12.0F, false, how);
+        if (griefing) {
+            // Çevrede yangınlar
+            for (int dx = -16; dx <= 16; dx++) {
+                for (int dz = -16; dz <= 16; dz++) {
+                    double d = Math.sqrt(dx * dx + dz * dz);
+                    if (d > 16.0 || d <= 2.0 || random.nextFloat() >= 0.3F) continue;
+                    BlockPos base = BlockPos.containing(cx + dx, getY(), cz + dz);
+                    for (int y = 0; y <= 5; y++) {
+                        BlockPos at = base.above(y);
+                        if (sl.getBlockState(at).isAir() && sl.getBlockState(at.below()).isSolidRender(sl, at.below())) {
+                            sl.setBlock(at, Blocks.FIRE.defaultBlockState(), 3);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        for (Entity e : sl.getEntities(this, getBoundingBox().inflate(20.0))) {
+            if (e == player || e instanceof ShifterTitan || e instanceof PartEntity<?> || e.getVehicle() instanceof ShifterTitan) continue;
+            Vec3 to = e.position().subtract(position());
+            double dist = to.length();
+            if (dist <= 0.0 || dist >= 20.0) continue;
+            double k = (20.0 - dist) / 20.0;
+            if (e instanceof LivingEntity living) {
+                float dmg = (float) (15.0 * k);
+                if (e instanceof Player) dmg *= 0.3F;
+                living.hurt(damageSources().explosion(this, player), dmg);
+                if (dist < 12.0 && !(e instanceof Player)) living.setSecondsOnFire(5);
+            }
+            e.setDeltaMovement(e.getDeltaMovement().add(to.normalize().scale(k * 4.0).add(0.0, k * 1.5, 0.0)));
+            e.hurtMarked = true;
+        }
+    }
+
+    @Override
+    protected void removePassenger(Entity passenger) {
+        super.removePassenger(passenger);
+        if (level().isClientSide() || !(passenger instanceof ServerPlayer p) || !isShifter(p)) return;
+        // Tamamen indi: beden boş kalır, 60 saniyede buharlaşır
+        p.setInvisible(false);
+        p.fallDistance = 0.0F;
+        p.addTag(FALL_IMMUNE_TAG);
+        setShifter(null);
+        setFlag(DISMOUNTING, isDefeated());
+        setFlag(INCAPACITATED, false);
+        setFlag(MOVING, false);
+        setFlag(ATTACKING, false);
+        despawnAt = level().getGameTime() + DESPAWN_TICKS;
+        if (bossBar != null) {
+            bossBar.removeAllPlayers();
+            bossBar = null;
+        }
+        playSound(Titans.sound("shifter.steam_poof"), 2.0F, 1.0F);
+        ((ServerLevel) level()).sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1.0, p.getZ(), 30, 0.4, 0.6, 0.4, 0.03);
+    }
+
+    /** X tuşu titan halindeyken: çıkış duruşu / geri girme (DAoT startDismounting / cancelDismounting). */
+    public void toggleDismount(ServerPlayer p) {
+        if (!isShifter(p) || isDefeated() || isIncapacitated() || isTransforming() || dismountToggleCooldown > 0) return;
+        dismountToggleCooldown = 20;
+        boolean out = !isDismounting();
+        setFlag(DISMOUNTING, out);
+        setFlag(MOVING, false);
+        setFlag(ATTACKING, false);
+        setFlag(CROUCHING, false);
+        attackAnimTicks = 0;
+        p.setInvisible(!out);
+        double yaw = Math.toRadians(getYRot());
+        level().playSound(null, getX() - Math.sin(yaw) * 1.5, getY() + riderHeight(true), getZ() + Math.cos(yaw) * 1.5,
+                SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.PLAYERS, 1.0F, 1.0F);
+        p.displayClientMessage(Component.literal(out ? "§7Enseden çıktın. §fShift§7: in, §fX§7: geri gir." : "§7Enseye geri girdin."), true);
+    }
+
+    // ---------- Sürüş (istemcide oyuncu, DAoT hızları) ----------
+
+    @Override
+    protected Vec3 getRiddenInput(Player player, Vec3 travel) {
+        if (isTransforming() || isDismounting() || isDefeated()) return Vec3.ZERO;
+        float forward = player.zza, strafe = player.xxa;
+        if (forward == 0.0F && strafe == 0.0F) return Vec3.ZERO;
+        // Kameraya göre yön, titanın kendi yönüne çevrilir
+        float rel = (float) Math.toRadians(player.getYRot() - getYRot());
+        float sin = Mth.sin(rel), cos = Mth.cos(rel);
+        return new Vec3(strafe * cos - forward * sin, 0.0, strafe * sin + forward * cos);
+    }
+
+    @Override
+    protected float getRiddenSpeed(Player player) {
+        boolean run = isRunning() && !isTitanCrouching();
+        double target = isTitanCrouching() ? walkSpeed() * 0.5 : run ? runSpeed() : walkSpeed();
+        double step = speedLerp();
+        currentSpeed = currentSpeed < target ? Math.min(currentSpeed + step, target) : Math.max(currentSpeed - step, target);
+        double speed = currentSpeed;
+        if (isBlinded()) speed *= 2.0 / 3.0;
+        return (float) speed;
+    }
+
+    @Override
+    protected void tickRidden(Player player, Vec3 input) {
+        super.tickRidden(player, input);
+        if (isTransforming() || isDismounting() || isDefeated()) return;
+        // Titan gittiği yöne döner
+        Vec3 move = getDeltaMovement();
+        if (move.horizontalDistanceSqr() > 1.0E-4) {
+            float target = (float) (Math.atan2(-move.x, move.z) * Mth.RAD_TO_DEG);
+            float yaw = getYRot() + 0.25F * Mth.wrapDegrees(target - getYRot());
+            setYRot(yaw);
+            yBodyRot = yaw;
+            yHeadRot = yaw;
+        }
+    }
+
+    @Override
+    protected float tickHeadTurn(float bodyRot, float headTurn) {
+        if (getControllingPassenger() != null) {
+            yBodyRot = getYRot();
+            yHeadRot = getYRot();
+            return headTurn;
+        }
+        return super.tickHeadTurn(bodyRot, headTurn);
+    }
+
+    /** Zıplama: istemcide hemen (fizik), sunucuda paketle (ses, animasyon). */
+    public void triggerJump(Player player) {
+        if (!onGround() || isTransforming() || isDismounting() || isDefeated() || isIncapacitated() || isTitanFalling()
+                || jumpAnimTicks > 0 || jumpCooldown > 0 || clientInJumpArc) return;
+        jumpDirX = 0.0;
+        jumpDirZ = 0.0;
+        float forward = player.zza, strafe = player.xxa;
+        if (Math.abs(forward) > 0.01F || Math.abs(strafe) > 0.01F) {
+            float yaw = player.getYRot() * Mth.DEG_TO_RAD;
+            double hx = strafe * Mth.cos(yaw) - forward * Mth.sin(yaw);
+            double hz = forward * Mth.cos(yaw) + strafe * Mth.sin(yaw);
+            double len = Math.sqrt(hx * hx + hz * hz);
+            if (len > 0.001) {
+                jumpDirX = hx / len;
+                jumpDirZ = hz / len;
+            }
+        }
+        jumpAnimTicks = 10;
+        jumpLaunched = false;
+        jumpApplied = false;
+        jumpToFallTicks = 12;
+        if (level().isClientSide()) clientInJumpArc = true;
+        else setFlag(JUMPING, true);
+    }
+
+    @Override
+    public void travel(Vec3 travel) {
+        boolean jumpArc = jumpAnimTicks > 0 || (clientInJumpArc || flag(JUMPING)) && !onGround();
+        if (jumpArc) {
+            if (jumpLaunched && !jumpApplied) {
+                setDeltaMovement(jumpVelX, jumpVelY, jumpVelZ);
+                jumpApplied = true;
+            }
+            if (jumpLaunched && getControllingPassenger() instanceof Player rider) {
+                // Havada hafif yön kontrolü
+                float forward = rider.zza, strafe = rider.xxa;
+                if (Math.abs(forward) > 0.01F || Math.abs(strafe) > 0.01F) {
+                    float yaw = rider.getYRot() * Mth.DEG_TO_RAD;
+                    double ax = strafe * Mth.cos(yaw) - forward * Mth.sin(yaw);
+                    double az = forward * Mth.cos(yaw) + strafe * Mth.sin(yaw);
+                    double len = Math.sqrt(ax * ax + az * az);
+                    if (len > 0.001) {
+                        Vec3 v = getDeltaMovement();
+                        setDeltaMovement(v.x + ax / len * 0.04, v.y, v.z + az / len * 0.04);
+                    }
+                }
+            }
+            double gravity = getAttributeValue(ForgeMod.ENTITY_GRAVITY.get());
+            Vec3 v = getDeltaMovement();
+            setDeltaMovement(v.x * 0.91, (v.y - gravity) * 0.98, v.z * 0.91);
+            move(net.minecraft.world.entity.MoverType.SELF, getDeltaMovement());
+            return;
+        }
+        jumpApplied = false;
+        super.travel(travel);
+    }
+
+    // ---------- Saldırı ----------
+
+    /** Sol tık: DAoT kombo (1-2-3...). */
+    public void triggerAttack() {
+        if (isDefeated() || isIncapacitated() || isTransforming() || isDismounting() || attackCooldown > 0) return;
+        int next = lastCombo >= comboCount() ? 1 : lastCombo + 1;
+        lastCombo = next;
+        int ticks = attackTicks(next);
+        entityData.set(ATTACK_NUM, next);
+        setFlag(ATTACKING, true);
+        attackAnimTicks = ticks;
+        attackCooldown = ticks;
+        attackEffectTimer = 0;
+        attackEffectDone = false;
+        hitThisSwing.clear();
+    }
+
+    private void tickAttack() {
+        if (attackCooldown > 0) attackCooldown--;
+        if (attackAnimTicks > 0 && --attackAnimTicks <= 0) {
+            setFlag(ATTACKING, false);
+            hitThisSwing.clear();
+        }
+        if (!isTitanAttacking()) return;
+        int num = attackNumber();
+        if (continuousDamage()) applyAttackDamage(hitThisSwing);
+        if (attackEffectDone) return;
+        attackEffectTimer++;
+        int effect = attackEffectTick(num);
+        int swingStart = Math.max(1, effect - 4);
+        if ((num == 1 || num == 2) && attackEffectTimer >= swingStart && effect > swingStart) {
+            destroyBlocksAlongSwing(Math.min(1.0F, (float) (attackEffectTimer - swingStart) / (effect - swingStart)));
+        }
+        if (attackEffectTimer >= effect) {
+            playAttackImpactSound();
+            if (!continuousDamage()) applyAttackDamage(hitThisSwing);
+            drainStamina(5.0F);
+            if (num == 3) groundSmash();
+            attackEffectDone = true;
+        }
+    }
+
+    protected void drainStamina(float amount) {
+        if (getControllingPassenger() instanceof ServerPlayer sp) ShifterStamina.set(sp, ShifterStamina.get(sp) - amount);
+    }
+
+    private void playAttackImpactSound() {
+        double yaw = Math.toRadians(getYRot()), r = reachScale();
+        level().playSound(null, getX() - Math.sin(yaw) * 6.0 * r, getY() + 3.0 * r, getZ() + Math.cos(yaw) * 6.0 * r,
+                Titans.sound("shifter.flesh_impact"), SoundSource.HOSTILE, 8.0F, 0.9F + random.nextFloat() * 0.1F);
+    }
+
+    /** DAoT applyAttackDamage: önündeki her canlıya bir kez; saf titanın ensesi menzildeyse tek vuruşta ölür. */
+    protected void applyAttackDamage(Set<UUID> alreadyHit) {
+        double yaw = Math.toRadians(getYRot());
+        Vec3 forward = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
+        double range = ATTACK_RANGE * reachScale();
+        AABB box = getBoundingBox().inflate(range, 10.0 * reachScale(), range);
+        UUID shifter = getShifter();
+        for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, box)) {
+            if (target == this || alreadyHit.contains(target.getUUID()) || target.getVehicle() == this
+                    || (shifter != null && target.getUUID().equals(shifter))) continue;
+            if (target instanceof Player p && p.getVehicle() instanceof ShifterTitan) continue;
+            Vec3 to = target.position().subtract(position());
+            if (to.normalize().dot(forward) <= 0.2 || to.horizontalDistance() >= range) continue;
+            alreadyHit.add(target.getUUID());
+            if (target instanceof PureTitan pure) {
+                pure.hitByShifter(this, pure.napeWithin(box) && napeInFront(pure, forward, range));
+                continue;
+            }
+            float dmg = ATTACK_DAMAGE;
+            if (target instanceof ShifterTitan) dmg = num3() ? ATTACK_DAMAGE * 2.0F / 3.0F : ATTACK_DAMAGE / 3.0F;
+            dmg *= damageMultiplier();
+            if (target instanceof Player) dmg = Math.min(dmg, PLAYER_DAMAGE_CAP);
+            target.hurt(damageSources().mobAttack(this), dmg);
+            level().playSound(null, target.getX(), target.getY(), target.getZ(), Titans.sound("shifter.flesh_impact"), SoundSource.HOSTILE,
+                    4.0F, 0.9F + random.nextFloat() * 0.2F);
+            if (target instanceof ShifterTitan other) {
+                Vec3 h = new Vec3(to.x, 0.0, to.z).normalize();
+                other.setDeltaMovement(other.getDeltaMovement().add(h.scale(1.0).add(0.0, 0.3, 0.0)));
+            } else {
+                target.setDeltaMovement(target.getDeltaMovement().add(to.normalize().multiply(1.5, 0.5, 1.5)));
+                target.hurtMarked = true;
+            }
+        }
+    }
+
+    private boolean num3() {
+        return attackNumber() == 3;
+    }
+
+    private boolean napeInFront(PureTitan pure, Vec3 forward, double range) {
+        Vec3 n = pure.napePos().subtract(position());
+        return n.horizontalDistance() < range + 2.0 && n.normalize().dot(forward) > 0.0;
+    }
+
+    private boolean griefing() {
+        return level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
+    }
+
+    private boolean breakable(BlockPos pos, BlockState state) {
+        return !state.isAir() && state.getDestroySpeed(level(), pos) >= 0.0F && !state.is(BlockTags.WITHER_IMMUNE)
+                && !(state.getBlock() instanceof LiquidBlock);
+    }
+
+    /** DAoT destroyBlocksAlongSwing: kol savrulurken önündeki blokları kırar. */
+    private void destroyBlocksAlongSwing(float progress) {
+        if (!(level() instanceof ServerLevel sl) || !griefing()) return;
+        double yaw = Math.toRadians(getYRot());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx, r = reachScale();
+        double side = (1.0 - progress) * 5.0 * r, fwd = (3.0 + progress * 7.0) * r;
+        double armHeight = (11.0 - (isTitanCrouching() ? 5.0 : 0.0) - progress * 4.0) * r;
+        int baseY = Mth.floor(getY() + armHeight);
+        double[][] points = {{fwd * 0.5, side * 0.5}, {fwd, side}};
+        int[] radii = {Math.max(1, (int) Math.round(4.0 * r)), Math.max(1, (int) Math.round(2.0 * r))};
+        for (int i = 0; i < points.length; i++) {
+            double cx = getX() + fx * points[i][0] + rx * points[i][1], cz = getZ() + fz * points[i][0] + rz * points[i][1];
+            int rad = radii[i];
+            for (int dx = -rad; dx <= rad; dx++) {
+                for (int dz = -rad; dz <= rad; dz++) {
+                    for (int dy = -1; dy <= 3; dy++) {
+                        BlockPos pos = BlockPos.containing(cx + dx, baseY + dy, cz + dz);
+                        BlockState st = sl.getBlockState(pos);
+                        if (breakable(pos, st)) sl.destroyBlock(pos, false, this);
+                    }
+                }
+            }
+        }
+    }
+
+    /** DAoT performGroundsmash (3. vuruş): önünde yere çukur açar. */
+    private void groundSmash() {
+        if (!(level() instanceof ServerLevel sl)) return;
+        double yaw = Math.toRadians(getYRot());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        double cx = getX() + fx * 5.0, cz = getZ() + fz * 5.0;
+        int groundY = Mth.floor(getY());
+        if (griefing()) {
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    if (dx * fx + dz * fz < -1.0 || dx * dx + dz * dz > 9) continue;
+                    for (int dy = 0; dy >= -2; dy--) {
+                        BlockPos pos = BlockPos.containing(cx + dx, groundY + dy, cz + dz);
+                        BlockState st = sl.getBlockState(pos);
+                        if (breakable(pos, st)) sl.destroyBlock(pos, false, this);
+                    }
+                }
+            }
+        }
+        sl.playSound(null, cx, groundY, cz, SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 2.0F, 0.5F);
+    }
+
+    // ---------- Hasar ----------
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (level().isClientSide()) return false;
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
+        Entity attacker = source.getEntity();
+        if (attacker != null && (isShifter(attacker) || attacker.getVehicle() == this)) return false;
+        if (source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypeTags.IS_EXPLOSION)) return false;
+        if (attacker instanceof ShifterTitan) {
+            takeTitanDamage(amount, attacker);
+            return false;
+        }
+        if (attacker instanceof PureTitan) {
+            takeTitanDamage(amount * 0.5F, attacker);
+            return false;
+        }
+        if (attacker instanceof LivingEntity) return false;
+        return super.hurt(source, amount);
+    }
+
+    private void takeTitanDamage(float amount, Entity attacker) {
+        if (isDefeated() || isTransforming()) return;
+        setHealth(Math.max(0.0F, getHealth() - amount));
+        if (getHealth() <= 0.0F) defeat();
+    }
+
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return isDefeated() || super.isInvulnerableTo(source);
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        // Ölmez, yenik düşer (DAoT)
+        defeat();
+    }
+
+    /** DAoT: titan yenik düşer, çöker; içindeki çok yorgun kalır ve Shift ile iner. */
+    public void defeat() {
+        if (level().isClientSide() || isDefeated()) return;
+        setFlag(DEFEATED, true);
+        setFlag(INCAPACITATED, false);
+        setFlag(ATTACKING, false);
+        setFlag(BLINDED, false);
+        setFlag(MOVING, false);
+        setHealth(1.0F);
+        incapacitateTicks = 0;
+        blindTicks = 0;
+        deathAnimTicks = 0;
+        attackAnimTicks = 0;
+        attackCooldown = 0;
+        setFlag(DISMOUNTING, true);
+        if (bossBar != null) {
+            bossBar.removeAllPlayers();
+            bossBar = null;
+        }
+        if (getControllingPassenger() instanceof ServerPlayer p) {
+            p.setInvisible(false);
+            p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 900, 4));
+            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 900, 2));
+            p.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 900, 4));
+            p.removeEffect(MobEffects.BLINDNESS);
+            p.sendSystemMessage(Component.literal("§cTitanın yenik düştü! İnmek için eğil (Shift)."));
+        }
+    }
+
+    /** Ense 3 vuruşta: titan 10 saniye etkisiz kalır, içindeki enseden açığa çıkar; o sırada enseye vurulursa yenik düşer. */
+    public void incapacitate() {
+        if (level().isClientSide() || isDefeated() || isIncapacitated()) return;
+        setFlag(INCAPACITATED, true);
+        incapacitateTicks = 200;
+        setFlag(ATTACKING, false);
+        attackAnimTicks = 0;
+        attackCooldown = 0;
+        blindTicks = 0;
+        setFlag(BLINDED, false);
+        setFlag(DISMOUNTING, true);
+        if (getControllingPassenger() instanceof ServerPlayer p) {
+            p.setInvisible(false);
+            p.removeEffect(MobEffects.BLINDNESS);
+            p.displayClientMessage(Component.literal("§6Titanın etkisiz kaldı! 10 saniye dayan..."), true);
+        }
+    }
+
+    private void recover() {
+        setFlag(INCAPACITATED, false);
+        incapacitateTicks = 0;
+        setFlag(DISMOUNTING, false);
+        if (getControllingPassenger() instanceof ServerPlayer p) {
+            p.setInvisible(true);
+            p.displayClientMessage(Component.literal("§aTitanın toparlanıyor!"), true);
+        }
+    }
+
+    /** Enseye vuruş (DAoT AttackTitanNapeEntity + hurtFromNape). */
+    boolean hitNape(ShifterPart part, DamageSource source) {
+        if (level().isClientSide() || tickCount == lastNapeTick || isTransforming() || isDefeated()) return false;
+        if (source.is(DamageTypeTags.IS_FALL)) return false;
+        if (source.is(DamageTypeTags.IS_EXPLOSION)) {
+            lastNapeTick = tickCount;
+            blood(part, 40);
+            hurtFromNape(source);
+            return true;
+        }
+        if (!(source.getEntity() instanceof LivingEntity attacker)) return false;
+        if (isShifter(attacker) || attacker.getVehicle() == this || attacker instanceof ShifterTitan) return false;
+        if (napeCooldown.containsKey(attacker.getUUID())) return false;
+        // Önden ense kesilmez
+        double yaw = Math.toRadians(yBodyRot);
+        double tx = attacker.getX() - getX(), tz = attacker.getZ() - getZ(), len = Math.sqrt(tx * tx + tz * tz);
+        if (len > 0.01 && (-Math.sin(yaw) * tx + Math.cos(yaw) * tz) / len > 0.5) return false;
+        if (!BladeItem.isLoaded(attacker.getMainHandItem())) {
+            if (attacker instanceof Player p) p.displayClientMessage(Component.literal("§7Enseyi kesmek için bıçak kullan!"), true);
+            return false;
+        }
+        level().playSound(null, part.getX(), part.getY(), part.getZ(), Titans.sound("titan.slash"), SoundSource.PLAYERS, 8.0F,
+                0.9F + random.nextFloat() * 0.1F);
+        blood(part, 40);
+        napeCooldown.put(attacker.getUUID(), 20);
+        lastNapeTick = tickCount;
+        hurtFromNape(source);
+        return true;
+    }
+
+    private void hurtFromNape(DamageSource source) {
+        if (isDismounting()) {
+            // Açıktaki şiftere vuruş: yenik düşer
+            defeat();
+            return;
+        }
+        float perHit = getMaxHealth() / Math.max(1, napeHits());
+        float dmg = Math.max(0.0F, Math.min(perHit, getHealth() - 1.0F));
+        setHealth(getHealth() - dmg);
+        if (getHealth() <= 1.01F) incapacitate();
+    }
+
+    /** Göze vuruş: 6 saniye kör (DAoT triggerBlindness). */
+    boolean hitEye(ShifterPart part, DamageSource source, float amount) {
+        if (level().isClientSide() || isTransforming() || isDefeated() || isBlinded()) return false;
+        if (source.is(DamageTypeTags.IS_FALL)) return false;
+        if (!source.is(DamageTypeTags.IS_EXPLOSION)) {
+            if (!(source.getEntity() instanceof LivingEntity attacker)) return false;
+            if (isShifter(attacker) || attacker.getVehicle() == this) return false;
+            boolean arrow = source.getDirectEntity() instanceof AbstractArrow;
+            if (!arrow && amount < 6.0F && !BladeItem.isLoaded(attacker.getMainHandItem())) {
+                if (attacker instanceof Player p) p.displayClientMessage(Component.literal("§7Gözlere vurmak için daha güçlü bir silah lazım!"), true);
+                return false;
+            }
+            level().playSound(null, part.getX(), part.getY(), part.getZ(), Titans.sound("titan.slash"), SoundSource.PLAYERS, 8.0F,
+                    0.9F + random.nextFloat() * 0.1F);
+        }
+        blood(part, 40);
+        blindTicks = 120;
+        setFlag(BLINDED, true);
+        if (getControllingPassenger() instanceof ServerPlayer p) {
+            p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 120, 0, false, false, true));
+            p.displayClientMessage(Component.literal("§cKör oldun!"), true);
+        }
+        return true;
+    }
+
+    private void blood(Entity at, int count) {
+        if (level() instanceof ServerLevel sl) {
+            sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
+                    at.getX(), at.getY() + 0.25, at.getZ(), count, 0.4, 0.5, 0.4, 0.1);
+        }
+    }
+
+    @Override
+    public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+        if (!level().isClientSide() && distance > 3.0F) {
+            setFlag(FALLING, false);
+            setFlag(LANDING, true);
+            landingTicks = 14;
+            jumpCooldown = 10;
+        }
+        return false;
+    }
+
+    // ---------- Vuruş kutuları ----------
+
+    @Override
+    public boolean isMultipartEntity() {
+        return true;
+    }
+
+    @Override
+    public PartEntity<?>[] getParts() {
+        return parts;
+    }
+
+    @Override
+    public void setId(int id) {
+        super.setId(id);
+        if (parts != null) {
+            for (int i = 0; i < parts.length; i++) parts[i].setId(id + i + 1);
+        }
+    }
+
+    /** Modeldeki noktanın dünyadaki yeri (animasyonsuz yedek). */
+    private Vec3 world(Vec3 model) {
+        double a = Math.toRadians(180.0F - yBodyRot);
+        double x = model.x * Math.cos(a) + model.z * Math.sin(a);
+        double z = -model.x * Math.sin(a) + model.z * Math.cos(a);
+        return position().add(x, model.y, z);
+    }
+
+    public void setPartPositions(Vec3 napePos, Vec3 eyePos) {
+        place(nape, napePos);
+        place(eye, eyePos);
+    }
+
+    public void sync(Vec3 napePos, Vec3 eyePos) {
+        double max = (visualHeight() + 6.0) * (visualHeight() + 6.0);
+        if (napePos.distanceToSqr(position()) > max || eyePos.distanceToSqr(position()) > max) return;
+        syncedNape = napePos;
+        syncedEye = eyePos;
+        lastSync = level().getGameTime();
+    }
+
+    private static void place(ShifterPart part, Vec3 center) {
+        double cy = center.y - part.getBbHeight() / 2.0;
+        part.setPos(center.x, cy, center.z);
+        part.xo = center.x;
+        part.yo = cy;
+        part.zo = center.z;
+        part.xOld = center.x;
+        part.yOld = cy;
+        part.zOld = center.z;
+    }
+
+    // ---------- Tick ----------
+
+    @Override
+    public void tick() {
+        if (!level().isClientSide() && firstTick) {
+            double hp = configHealth();
+            getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
+            setHealth((float) hp);
+        }
+        super.tick();
+        boolean fresh = syncedNape != null && level().getGameTime() - lastSync < 10;
+        if (!level().isClientSide()) {
+            place(nape, fresh ? syncedNape : world(napeModel()));
+            place(eye, fresh ? syncedEye : world(eyeModel()));
+        } else if (tickCount < 2 || nape.position().distanceToSqr(position()) > (visualHeight() + 6.0) * (visualHeight() + 6.0)) {
+            place(nape, world(napeModel()));
+            place(eye, world(eyeModel()));
+        }
+        int t = transformTicks();
+        if (t > 0) setTransformTicks(t - 1);
+        tickJump();
+        if (level().isClientSide()) {
+            clientSteam();
+            return;
+        }
+        serverTick();
+    }
+
+    private void tickJump() {
+        if (jumpAnimTicks > 0) {
+            jumpAnimTicks--;
+            if (10 - jumpAnimTicks >= 4 && !jumpLaunched) {
+                jumpLaunched = true;
+                float h = jumpHorizontal();
+                jumpVelX = jumpDirX * h;
+                jumpVelY = jumpVertical();
+                jumpVelZ = jumpDirZ * h;
+                if (!level().isClientSide()) playSound(Titans.sound("titan.stomp"), 6.0F, 0.7F);
+            }
+        }
+        if (level().isClientSide()) {
+            if (clientInJumpArc && jumpLaunched && jumpAnimTicks <= 0 && onGround()) {
+                clientInJumpArc = false;
+                jumpLaunched = false;
+            }
+            return;
+        }
+        if (flag(JUMPING) && jumpLaunched && jumpAnimTicks <= 0) {
+            if (jumpToFallTicks > 0) {
+                jumpToFallTicks--;
+            } else {
+                setFlag(JUMPING, false);
+                setFlag(FALLING, true);
+                jumpLaunched = false;
+            }
+        }
+        if (onGround() && isTitanFalling()) setFlag(FALLING, false);
+        if (!onGround() && !flag(LANDING) && !flag(JUMPING) && !isTitanFalling() && fallDistance >= 6.0F) setFlag(FALLING, true);
+        if (landingTicks > 0 && --landingTicks <= 0) setFlag(LANDING, false);
+        if (jumpCooldown > 0) jumpCooldown--;
+    }
+
+    private void serverTick() {
+        ServerLevel sl = (ServerLevel) level();
+        LivingEntity controller = getControllingPassenger();
+        if (dismountToggleCooldown > 0) dismountToggleCooldown--;
+        napeCooldown.replaceAll((k, v) -> v - 1);
+        napeCooldown.values().removeIf(v -> v <= 0);
+        if (blindTicks > 0 && --blindTicks <= 0) setFlag(BLINDED, false);
+
+        if (controller instanceof ServerPlayer p) {
+            if (p.isDeadOrDying()) {
+                // İçindeki öldü: beden boş kalır
+                p.stopRiding();
+                return;
+            }
+            boolean input = Math.abs(p.zza) > 0.01F || Math.abs(p.xxa) > 0.01F;
+            boolean canMove = !isTransforming() && !isDismounting() && !isDefeated();
+            setFlag(MOVING, input && canMove);
+            if (!input || !canMove) setFlag(RUNNING, false);
+            boolean crouch = canCrouch() && canMove && p.isShiftKeyDown() && !isTitanAttacking();
+            if (crouch != isTitanCrouching()) {
+                setFlag(CROUCHING, crouch);
+                playSound(SoundEvents.ARMOR_EQUIP_LEATHER, 3.0F, 0.5F);
+            }
+            if (!isDismounting() && !isDefeated()) p.setInvisible(true);
+            float max = ShifterStamina.maxStamina(p);
+            setFlag(LOW_STAMINA, ShifterStamina.get(p) / max < 0.1F);
+        } else {
+            setFlag(MOVING, getDeltaMovement().horizontalDistanceSqr() > 0.001);
+            setFlag(RUNNING, false);
+        }
+
+        tickAttack();
+
+        if (bossBar != null) {
+            if (!isDefeated() && getHealth() < getMaxHealth()) setHealth(Math.min(getMaxHealth(), getHealth() + 0.05F));
+            bossBar.setProgress(Mth.clamp(getHealth() / getMaxHealth(), 0.0F, 1.0F));
+            for (ServerPlayer sp : sl.players()) {
+                if (sp.distanceToSqr(this) < 128.0 * 128.0) bossBar.addPlayer(sp);
+                else bossBar.removePlayer(sp);
+            }
+        }
+        if (isDefeated() && deathAnimTicks >= 0) {
+            deathAnimTicks++;
+            if (deathAnimTicks == 15 || deathAnimTicks == 36) stomp();
+        }
+        if (isIncapacitated() && !isDefeated() && incapacitateTicks > 0 && --incapacitateTicks <= 0) recover();
+
+        if (getShifter() == null) {
+            if (despawnAt < 0L) despawnAt = level().getGameTime() + DESPAWN_TICKS;
+            if (tickCount % 4 == 0) {
+                sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + visualHeight() * random.nextFloat(), getZ(), 3,
+                        1.2, 0.8, 1.2, 0.02);
+            }
+            if (level().getGameTime() >= despawnAt) {
+                discard();
+                return;
+            }
+        } else {
+            despawnAt = -1L;
+        }
+        // Çıkış duruşunda enseden buhar
+        if (isDismounting() && tickCount % 3 == 0) {
+            sl.sendParticles(ParticleTypes.CLOUD, nape.getX(), nape.getY() + 0.5, nape.getZ(), 2, 0.3, 0.3, 0.3, 0.02);
+        }
+        tickStomp(controller);
+    }
+
+    private void tickStomp(@Nullable LivingEntity controller) {
+        if (isDismounting() || isTransforming() || !onGround()) {
+            walkTicks = 0;
+            return;
+        }
+        if (stompCooldown > 0) stompCooldown--;
+        boolean moving = isMoving() || getDeltaMovement().horizontalDistanceSqr() > 0.001;
+        if (!moving) {
+            walkTicks = 0;
+            return;
+        }
+        walkTicks++;
+        boolean running = isRunning();
+        if (running != wasRunning) stompCooldown = 0;
+        wasRunning = running;
+        if (walkTicks >= 10 && stompCooldown <= 0) {
+            stomp();
+            stompCooldown = stompInterval(running);
+        }
+    }
+
+    /** DAoT triggerStompEffects: yakındakileri iter, toz kaldırır, ayak sesi ve yer sarsıntısı. */
+    protected void stomp() {
+        if (!(level() instanceof ServerLevel sl)) return;
+        for (Player p : sl.getEntitiesOfClass(Player.class, getBoundingBox().inflate(12.0))) {
+            if (p.getVehicle() == this) continue;
+            double k = Math.max(0.0, 1.0 - p.distanceTo(this) / 12.0);
+            if (k <= 0.0) continue;
+            p.setDeltaMovement(p.getDeltaMovement().add(p.position().subtract(position()).normalize().multiply(k * 0.2, 0.0, k * 0.2)));
+            p.hurtMarked = true;
+        }
+        BlockState ground = sl.getBlockState(blockPosition().below());
+        if (!ground.isAir()) {
+            sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), getX(), getY() + 0.1, getZ(), 40, 0.8, 0.1, 0.8, 0.15);
+            sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, getX(), getY() + 0.2, getZ(), 8, 0.6, 0.1, 0.6, 0.02);
+        }
+        float volume = isRunning() ? 8.0F : 5.3F;
+        if (isTitanCrouching()) volume *= 0.5F;
+        SoundEvent stomp = Titans.sound("titan.stomp");
+        sl.playSound(null, getX(), getY(), getZ(), stomp, SoundSource.HOSTILE, volume, 0.5F + random.nextFloat() * 0.1F);
+        for (ServerPlayer p : sl.players()) {
+            double d = p.distanceTo(this);
+            if (d > 64.0) continue;
+            float falloff = (float) (1.0 - d / 64.0);
+            float size = Math.min(1.5F, visualHeight() / 15.0F);
+            Net.CHANNEL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p),
+                    new Net.Shake(8, size * size * falloff * falloff * (p.getVehicle() == this ? 0.4F : 0.8F)));
+        }
+    }
+
+    /** İstemci: dönüşürken gövdeden buhar. */
+    private void clientSteam() {
+        if (!isTransforming()) return;
+        for (int i = 0; i < 6; i++) {
+            double h = random.nextDouble() * visualHeight();
+            level().addParticle(ParticleTypes.CLOUD, getX() + random.nextGaussian() * 1.2, getY() + h, getZ() + random.nextGaussian() * 1.2,
+                    0.0, 0.05 + random.nextDouble() * 0.05, 0.0);
+        }
+    }
+
+    // ---------- Sunucu girdisi (paket) ----------
+
+    public void input(ServerPlayer p, int action) {
+        if (!isShifter(p) || getControllingPassenger() != p) return;
+        switch (action) {
+            case 0 -> triggerAttack();
+            case 1 -> triggerJump(p);
+            case 2 -> setFlag(RUNNING, !isDismounting() && !isDefeated());
+            case 3 -> setFlag(RUNNING, false);
+            default -> {
+            }
+        }
+    }
+
+    // ---------- Diğer ----------
+
+    @Override
+    protected void registerGoals() {
+    }
+
+    @Override
+    protected boolean shouldDespawnInPeaceful() {
+        return false;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
+    }
+
+    @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
+    public boolean isPushable() {
+        return false;
+    }
+
+    @Override
+    protected void doPush(Entity entity) {
+    }
+
+    @Override
+    public void push(Entity entity) {
+    }
+
+    @Override
+    public boolean canBeLeashed(Player player) {
+        return false;
+    }
+
+    @Override
+    public boolean canBeAffected(MobEffectInstance effect) {
+        return false;
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (bossBar != null) {
+            bossBar.removeAllPlayers();
+            bossBar = null;
+        }
+        super.remove(reason);
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return cache;
+    }
+
+    /** Ense ya da göz vuruş kutusu (DAoT AttackTitanNapeEntity / AttackTitanEyeEntity, 1.15 blok). */
+    public static class ShifterPart extends PartEntity<ShifterTitan> {
+        public final boolean isNape;
+        private final net.minecraft.world.entity.EntityDimensions size;
+
+        public ShifterPart(ShifterTitan parent, boolean nape, float size) {
+            super(parent);
+            this.isNape = nape;
+            this.size = net.minecraft.world.entity.EntityDimensions.fixed(size, size);
+            refreshDimensions();
+        }
+
+        @Override
+        protected void defineSynchedData() {
+        }
+
+        @Override
+        protected void readAdditionalSaveData(CompoundTag tag) {
+        }
+
+        @Override
+        protected void addAdditionalSaveData(CompoundTag tag) {
+        }
+
+        @Override
+        public boolean isPickable() {
+            return true;
+        }
+
+        @Override
+        public boolean hurt(DamageSource source, float amount) {
+            return isNape ? getParent().hitNape(this, source) : getParent().hitEye(this, source, amount);
+        }
+
+        @Override
+        public boolean is(Entity entity) {
+            return this == entity || getParent() == entity;
+        }
+
+        @Override
+        public net.minecraft.world.entity.EntityDimensions getDimensions(Pose pose) {
+            return size;
+        }
+
+        @Override
+        public boolean shouldBeSaved() {
+            return false;
+        }
+    }
+}

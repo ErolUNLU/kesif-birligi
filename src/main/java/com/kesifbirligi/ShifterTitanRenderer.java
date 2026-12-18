@@ -1,0 +1,94 @@
+package com.kesifbirligi;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.renderer.GeoEntityRenderer;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * DAoT TestShifterTitanRenderer: modeli çizer, birinci şahısta kendi başını gizler, ense/göz kemiklerini vuruş kutularına
+ * uygular ve sunucuya bildirir. Dönüşürken gövde büyüyerek belirir (DAoT ShiftFormRender'ın sadeleşmişi).
+ */
+public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRenderer<T> {
+    private static final Map<Integer, Long> LAST_SEND = new HashMap<>();
+    /** DAoT: dönüşüm boyunca 75 tickte büyür. */
+    private static final float FORM_TICKS = 75.0F;
+
+    public ShifterTitanRenderer(EntityRendererProvider.Context context) {
+        super(context, new GeoModel<T>() {
+            @Override
+            public ResourceLocation getModelResource(T titan) {
+                return new ResourceLocation(KesifBirligi.MODID, "geo/shifter/" + titan.modelName() + ".geo.json");
+            }
+
+            @Override
+            public ResourceLocation getTextureResource(T titan) {
+                return new ResourceLocation(KesifBirligi.MODID, "textures/entity/shifter/" + titan.modelName() + ".png");
+            }
+
+            @Override
+            public ResourceLocation getAnimationResource(T titan) {
+                return new ResourceLocation(KesifBirligi.MODID, "animations/shifter/" + titan.modelName() + ".animation.json");
+            }
+        });
+        shadowRadius = 1.5F;
+    }
+
+    @Override
+    public void render(T titan, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffer, int light) {
+        Minecraft mc = Minecraft.getInstance();
+        boolean firstPerson = mc.player != null && mc.player.getVehicle() == titan && mc.options.getCameraType() == CameraType.FIRST_PERSON;
+        GeoBone head = getGeoModel().getBone("head").orElse(null);
+        if (head != null && firstPerson) hideHead(head, true);
+        GeoBone nape = getGeoModel().getBone("nape_hitbox").orElse(null);
+        GeoBone eye = getGeoModel().getBone("eye_hitbox").orElse(null);
+        if (nape != null) nape.setTrackingMatrices(true);
+        if (eye != null) eye.setTrackingMatrices(true);
+        int t = titan.transformTicks();
+        float grow = 1.0F;
+        if (t > 0) {
+            float p = Math.min(1.0F, (80 - t + partialTick) / FORM_TICKS);
+            grow = Math.max(0.05F, p * (2.0F - p));
+        }
+        pose.pushPose();
+        if (grow < 1.0F) pose.scale(grow, grow, grow);
+        super.render(titan, yaw, partialTick, pose, buffer, light);
+        pose.popPose();
+        if (head != null && firstPerson) hideHead(head, false);
+        if (nape == null || eye == null || grow < 1.0F) return;
+        Vec3 napePos = vec(nape.getWorldPosition()), eyePos = vec(eye.getWorldPosition());
+        double max = (titan.visualHeight() + 6.0) * (titan.visualHeight() + 6.0);
+        if (napePos.distanceToSqr(titan.position()) > max || eyePos.distanceToSqr(titan.position()) > max) return;
+        titan.setPartPositions(napePos, eyePos);
+        if (mc.player == null || mc.player.distanceToSqr(titan) > 4096.0) return;
+        long tick = titan.level().getGameTime();
+        Long last = LAST_SEND.get(titan.getId());
+        if (last != null && last == tick) return;
+        LAST_SEND.put(titan.getId(), tick);
+        if (LAST_SEND.size() > 256) LAST_SEND.clear();
+        Net.CHANNEL.sendToServer(new Net.DummySync(titan.getId(), napePos.x, napePos.y, napePos.z, eyePos.x, eyePos.y, eyePos.z));
+    }
+
+    /** Birinci şahısta başın küpleri gizlenir; ense/göz kemikleri hesaplanmaya devam etsin diye çocuk kemikler dolaşılır. */
+    private static void hideHead(GeoBone head, boolean hide) {
+        head.setHidden(hide);
+        head.setChildrenHidden(false);
+        for (GeoBone child : head.getChildBones()) {
+            if (!child.getName().endsWith("_hitbox")) child.setHidden(hide);
+        }
+    }
+
+    private static Vec3 vec(Vector3d v) {
+        return new Vec3(v.x, v.y, v.z);
+    }
+}

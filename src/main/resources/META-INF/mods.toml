@@ -25,7 +25,7 @@ side="BOTH"
 
 [[dependencies.kesif_birligi]]
 modId="playeranimator"
-mandatory=false
+mandatory=true
 versionRange="[1.0.2-rc1,)"
 ordering="NONE"
 side="CLIENT"

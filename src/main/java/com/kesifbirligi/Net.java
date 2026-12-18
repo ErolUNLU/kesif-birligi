@@ -62,6 +62,9 @@ public class Net {
     /** Dönüşüm denemesi: X tuşu (istemci -> sunucu) ve efekt aşamaları (sunucu -> istemci). */
     public record ShiftRequest() {}
 
+    /** Titan halindeyken girdi: 0 saldırı, 1 zıplama, 2 koşma başla, 3 koşma bitti. */
+    public record ShifterInput(int action) {}
+
     /** Titan mankeninin ense/göz kemik konumları (istemci -> sunucu). */
     public record DummySync(int id, double nx, double ny, double nz, double ex, double ey, double ez) {}
 
@@ -256,6 +259,13 @@ public class Net {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShiftClient.boom(m.entityId(), m.x(), m.y(), m.z(), m.type())));
             ctx.get().setPacketHandled(true);
         });
+        CHANNEL.registerMessage(32, ShifterInput.class, (m, buf) -> buf.writeVarInt(m.action()), buf -> new ShifterInput(buf.readVarInt()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> {
+                if (p != null && p.getVehicle() instanceof ShifterTitan titan) titan.input(p, m.action());
+            });
+            ctx.get().setPacketHandled(true);
+        });
         CHANNEL.registerMessage(31, DummySync.class, (m, buf) -> {
             buf.writeVarInt(m.id());
             buf.writeDouble(m.nx());
@@ -266,8 +276,16 @@ public class Net {
             buf.writeDouble(m.ez());
         }, buf -> new DummySync(buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble()), (m, ctx) -> {
             ServerPlayer p = ctx.get().getSender();
-            ctx.get().enqueueWork(() -> TitanDummy.handleSync(p, m.id(), new net.minecraft.world.phys.Vec3(m.nx(), m.ny(), m.nz()),
-                    new net.minecraft.world.phys.Vec3(m.ex(), m.ey(), m.ez())));
+            ctx.get().enqueueWork(() -> {
+                net.minecraft.world.phys.Vec3 napePos = new net.minecraft.world.phys.Vec3(m.nx(), m.ny(), m.nz());
+                net.minecraft.world.phys.Vec3 eyePos = new net.minecraft.world.phys.Vec3(m.ex(), m.ey(), m.ez());
+                // Hem titan mankeni hem şifter titanlar aynı bildirimi kullanır
+                if (p != null && p.level().getEntity(m.id()) instanceof ShifterTitan titan) {
+                    if (titan.distanceToSqr(p) <= 4096.0) titan.sync(napePos, eyePos);
+                } else {
+                    TitanDummy.handleSync(p, m.id(), napePos, eyePos);
+                }
+            });
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(13, Reload.class, (m, buf) -> {}, buf -> new Reload(), (m, ctx) -> {

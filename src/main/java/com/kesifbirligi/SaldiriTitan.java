@@ -70,6 +70,8 @@ public class SaldiriTitan extends ShifterTitan {
     private static final RawAnimation THROW_CHARGE = RawAnimation.begin().thenLoop("throw_charge");
     private static final RawAnimation THROW = RawAnimation.begin().thenPlayAndHold("throw");
     private static final RawAnimation EAT = RawAnimation.begin().thenPlayAndHold("eat");
+    private static final RawAnimation ROAR = RawAnimation.begin().thenPlayAndHold("roar");
+    private static final RawAnimation PUNCH = RawAnimation.begin().thenPlayAndHold("punch");
 
     private static final EntityDataAccessor<Boolean> ARMED = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
     /** 0 yok, 1 eller sert, 2 eller sert ve tırmanıyor. */
@@ -82,8 +84,11 @@ public class SaldiriTitan extends ShifterTitan {
     private static final EntityDataAccessor<Boolean> WAS_MOVING = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
     /** Binicinin Zırh İksiri içmiş olup olmadığı (yetenek çubuğunda 6. yuva kilidi için). */
     private static final EntityDataAccessor<Boolean> RIDER_HARDENING = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> ROARING = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
 
-    public static final int GROUNDSMASH_NUM = 3, KICK_NUM = 4, PROTECT_NUM = 5, JAB_L_NUM = 10, JAB_R_NUM = 11;
+    public static final int GROUNDSMASH_NUM = 3, KICK_NUM = 4, PROTECT_NUM = 5, PUNCH_NUM = 6, JAB_L_NUM = 10, JAB_R_NUM = 11;
+    /** DAoT triggerRoar: 93 tick kükreme. */
+    private static final int ROAR_TICKS = 93;
     private static final int ABILITY_TICKS = 35, JAB_TICKS = 20;
     private static final int THROW_TICKS = 20, THROW_LAUNCH_TICK = 12, EAT_TICKS = 60, EAT_DROP_TICK = 24, EAT_DAMAGE_TICK = 30;
     private static final float EAT_DAMAGE = 30.0F, KICK_DAMAGE = 20.0F;
@@ -93,7 +98,7 @@ public class SaldiriTitan extends ShifterTitan {
     private static final EntityDimensions DISMOUNTED_DIMS = EntityDimensions.scalable(3.0F, 7.5F);
 
     private boolean nextJabRight;
-    private int throwTicks, eatTicks, climbAnimTicks;
+    private int throwTicks, eatTicks, climbAnimTicks, roarTicks;
     private boolean eatDropDone, eatDamageDone;
     private float climbTargetYaw = Float.NaN;
     private double rideForward = 1.0, speed = 0.3;
@@ -130,6 +135,7 @@ public class SaldiriTitan extends ShifterTitan {
         entityData.define(FULLY_DISMOUNTED, false);
         entityData.define(WAS_MOVING, false);
         entityData.define(RIDER_HARDENING, false);
+        entityData.define(ROARING, false);
     }
 
     // ---------- Tür ayarları ----------
@@ -201,6 +207,7 @@ public class SaldiriTitan extends ShifterTitan {
             case 1 -> 20;
             case 2 -> 18;
             case GROUNDSMASH_NUM, KICK_NUM -> ABILITY_TICKS;
+            case PUNCH_NUM -> 20;
             case JAB_L_NUM, JAB_R_NUM -> JAB_TICKS;
             case PROTECT_NUM -> Integer.MAX_VALUE;
             default -> 20;
@@ -214,6 +221,7 @@ public class SaldiriTitan extends ShifterTitan {
             case 2 -> 12;
             case GROUNDSMASH_NUM -> 14;
             case KICK_NUM -> 18;
+            case PUNCH_NUM -> 8;
             case JAB_L_NUM, JAB_R_NUM -> 10;
             case PROTECT_NUM -> Integer.MAX_VALUE;
             default -> 10;
@@ -283,12 +291,17 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     protected boolean fullBodyAttack(int num) {
-        return num == GROUNDSMASH_NUM || num == KICK_NUM || num == PROTECT_NUM;
+        return num == GROUNDSMASH_NUM || num == KICK_NUM || num == PROTECT_NUM || num == PUNCH_NUM;
+    }
+
+    @Override
+    protected boolean heavyHit(int num) {
+        return num == GROUNDSMASH_NUM || num == PUNCH_NUM;
     }
 
     @Override
     protected float attackStamina(int num) {
-        return num == GROUNDSMASH_NUM || num == KICK_NUM ? 15.0F : 5.0F;
+        return num == GROUNDSMASH_NUM || num == KICK_NUM || num == PUNCH_NUM ? 15.0F : 5.0F;
     }
 
     @Override
@@ -347,6 +360,10 @@ public class SaldiriTitan extends ShifterTitan {
         return entityData.get(FULLY_DISMOUNTED);
     }
 
+    public boolean isRoaring() {
+        return entityData.get(ROARING);
+    }
+
     public boolean riderHasHardening() {
         return entityData.get(RIDER_HARDENING);
     }
@@ -358,7 +375,25 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     protected boolean riddenInputBlocked() {
-        return isProtecting();
+        return isProtecting() || isRoaring();
+    }
+
+    /** Çıkış duruşunda titan kullanıcısı tam ensede durur: belden yukarısı ensenin dışında. */
+    @Override
+    protected Vec3 dismountRiderPos(Entity rider) {
+        if (!isShifter(rider)) return null;
+        return new Vec3(nape.getX(), nape.getY() + nape.getBbHeight() / 2.0 - 0.9, nape.getZ());
+    }
+
+    // ---------- Kükreme (DAoT triggerRoar, tuşu R) ----------
+
+    @Override
+    protected void roarInput() {
+        if (level().isClientSide() || isRoaring() || isDefeated() || isIncapacitated() || isTransforming() || isDismounting()
+                || isTitanAttacking() || isTitanClimbing() || isGrabbing() || !onGround()) return;
+        entityData.set(ROARING, true);
+        roarTicks = ROAR_TICKS;
+        level().playSound(null, getX(), getEyeY(), getZ(), Titans.sound("shifter.attack_roar"), SoundSource.HOSTILE, 8.0F, 1.0F);
     }
 
     @Override
@@ -394,7 +429,7 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     public void triggerAttack() {
-        if (isDefeated() || isIncapacitated()) return;
+        if (isDefeated() || isIncapacitated() || isRoaring()) return;
         if (isProtecting()) {
             cancelProtect();
             return;
@@ -421,7 +456,7 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     public void ability(ServerPlayer player, int slot, int target) {
-        if (level().isClientSide() || isDefeated()) return;
+        if (level().isClientSide() || isDefeated() || isRoaring()) return;
         // DAoT handleTitanAbility: 6 ve 9 Zırh İksiri ister
         if ((slot == 6 || slot == 9) && !player.getTags().contains(JawTitan.HARDENING_TAG)) {
             player.sendSystemMessage(Component.literal("§cBu yetenek için önce Zırh İksiri içmelisin."));
@@ -452,6 +487,8 @@ public class SaldiriTitan extends ShifterTitan {
         switch (slot) {
             case 1 -> beginAttack(GROUNDSMASH_NUM, ABILITY_TICKS);
             case 2 -> beginAttack(KICK_NUM, ABILITY_TICKS);
+            // Ağır yumruk: DAoT'ta simgesi var ama işlevsizdi; modeldeki "punch" animasyonuyla tek, sert yumruk
+            case 4 -> beginAttack(PUNCH_NUM, 20);
             case 3 -> {
                 entityData.set(PROTECTING, true);
                 beginAttack(PROTECT_NUM, Integer.MAX_VALUE);
@@ -483,6 +520,7 @@ public class SaldiriTitan extends ShifterTitan {
             return;
         }
         super.attackImpact(num);
+        if (num == PUNCH_NUM) impactShake(0.6F);
     }
 
     /** DAoT performKick: önündeki 10 bloktakileri savurur; ensesi menzildeki saf titan ölür. */
@@ -681,7 +719,7 @@ public class SaldiriTitan extends ShifterTitan {
     /** DAoT getRiddenSpeed: yürüme 0,3 (DAoT varyant temposu ile 0,2), koşma 0,85, eğilme 0,15. */
     @Override
     protected float getRiddenSpeed(Player player) {
-        if (isLanding() || isDefeated() || isThrowCharging() || isThrowing() || isEating()) {
+        if (isLanding() || isDefeated() || isRoaring() || isThrowCharging() || isThrowing() || isEating()) {
             speed = 0.0;
             return 0.0F;
         }
@@ -757,6 +795,13 @@ public class SaldiriTitan extends ShifterTitan {
             if (isArmed()) entityData.set(ARMED, false);
             if (isProtecting()) cancelProtect();
         }
+        if (roarTicks > 0) {
+            roarTicks--;
+            if (roarTicks <= 0 || isDefeated() || isIncapacitated() || isDismounting()) {
+                roarTicks = 0;
+                entityData.set(ROARING, false);
+            }
+        }
         boolean canClimb = isArmsHardened() && !isDismounting() && !isTransforming() && !isTitanJumping() && !inJumpArc()
                 && !isGrabbing() && !isThrowing() && !isThrowCharging() && !isEating() && detectWallInFront();
         if (canClimb != isTitanClimbing()) entityData.set(CLIMBING, canClimb);
@@ -823,7 +868,7 @@ public class SaldiriTitan extends ShifterTitan {
     private PlayState movementPredicate(AnimationState<SaldiriTitan> state) {
         state.getController().transitionLength(crouchTransition > 0 ? 4 : 7);
         state.getController().setAnimationSpeed(1.0);
-        if (isDefeated() || isTransforming() || isDismounting() || isFullyDismounted()) return PlayState.STOP;
+        if (isDefeated() || isTransforming() || isDismounting() || isFullyDismounted() || isRoaring()) return PlayState.STOP;
         if (isTitanJumping() && !onGround()) return state.setAndContinue(JUMP);
         if (isTitanFalling()) return state.setAndContinue(FALLING);
         if (isLanding()) return state.setAndContinue(LAND);
@@ -840,6 +885,7 @@ public class SaldiriTitan extends ShifterTitan {
         state.getController().transitionLength(crouchTransition > 0 ? 4 : 7);
         if (isDefeated()) return state.setAndContinue(DEATH);
         if (isTransforming()) return state.setAndContinue(SHIFT);
+        if (isRoaring()) return state.setAndContinue(ROAR);
         if (isTitanClimbing()) return PlayState.STOP;
         if (isLanding()) {
             state.getController().transitionLength(2);
@@ -863,6 +909,7 @@ public class SaldiriTitan extends ShifterTitan {
                 case GROUNDSMASH_NUM -> state.setAndContinue(wasMoving ? GROUNDSMASH : GROUNDSMASH_IDLE);
                 case KICK_NUM -> state.setAndContinue(wasMoving ? KICK : KICK_IDLE);
                 case PROTECT_NUM -> state.setAndContinue(PROTECT);
+                case PUNCH_NUM -> state.setAndContinue(PUNCH);
                 case JAB_L_NUM -> state.setAndContinue(JAB_L);
                 case JAB_R_NUM -> state.setAndContinue(JAB_R);
                 default -> state.setAndContinue(ATTACK1);

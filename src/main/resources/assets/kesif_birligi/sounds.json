@@ -375,6 +375,13 @@
       }
     ]
   },
+  "shifter.attack_roar": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/attacktitanroar"
+      }
+    ]
+  },
   "shifter.slash": {
     "sounds": [
       {

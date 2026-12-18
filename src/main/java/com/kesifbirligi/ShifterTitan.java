@@ -261,6 +261,16 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         return flag(LANDING);
     }
 
+    /** Kükreme tuşu (DAoT: sadece Saldırı Titanı). */
+    protected void roarInput() {
+    }
+
+    /** Çıkış duruşunda binicinin ayak hizası (null: riderHeight/riderForward ile). */
+    @Nullable
+    protected Vec3 dismountRiderPos(Entity rider) {
+        return null;
+    }
+
     /** Binicinin hareket girdisi yok sayılır (DAoT: korunurken). */
     protected boolean riddenInputBlocked() {
         return false;
@@ -448,6 +458,11 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             return;
         }
         boolean out = isDismounting();
+        Vec3 napeSpot = out ? dismountRiderPos(passenger) : null;
+        if (napeSpot != null) {
+            move.accept(passenger, napeSpot.x, napeSpot.y, napeSpot.z);
+            return;
+        }
         double yaw = Math.toRadians(getYRot());
         double fwd = riderForward(out);
         move.accept(passenger, getX() - Math.sin(yaw) * fwd, getY() + riderHeight(out), getZ() + Math.cos(yaw) * fwd);
@@ -974,7 +989,12 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     }
 
     private boolean num3() {
-        return attackNumber() == 3;
+        return heavyHit(attackNumber());
+    }
+
+    /** Diğer titanlara 2/3 hasar veren ağır vuruş (DAoT: yere vurma). */
+    protected boolean heavyHit(int num) {
+        return num == 3;
     }
 
     private boolean napeInFront(PureTitan pure, Vec3 forward, double range) {
@@ -1627,6 +1647,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             case 6 -> crouchInput = true;
             case 7 -> crouchInput = false;
             case 8, 9, 10, 11 -> ShifterDodge.tryStart(p, action - 8);
+            case 12 -> roarInput();
             default -> {
             }
         }

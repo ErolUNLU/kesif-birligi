@@ -204,7 +204,7 @@ public class KesifBirligi {
                 "odm.trigger", "odm.hook_shoot_1", "odm.hook_shoot_2", "odm.hook_impact", "odm.retract",
                 "odm.gas_boost", "odm.flight", "odm.reeling",
                 "shift.handbite", "shift.chargeup", "shift.titanshift", "shift.attackroar", "shift.armoredroar",
-                "shifter.flesh_impact", "shifter.steam_poof", "shifter.impact", "shifter.flesh_hit", "shifter.slash"}) {
+                "shifter.flesh_impact", "shifter.steam_poof", "shifter.impact", "shifter.flesh_hit", "shifter.slash", "shifter.attack_roar"}) {
             sound(name);
         }
 

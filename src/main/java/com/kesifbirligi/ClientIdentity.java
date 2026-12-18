@@ -116,7 +116,13 @@ public class ClientIdentity {
     public static void keys(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.END && Minecraft.getInstance().player != null) {
             while (ClientSetup.WHEEL.consumeClick()) Net.CHANNEL.sendToServer(new Net.Action(-1));
-            while (ClientSetup.RELOAD.consumeClick()) Net.CHANNEL.sendToServer(new Net.Reload());
+            // Titanın içindeyken R bıçak takmaz; Saldırı Titanı'nda kükreme (DAoT varsayılanı da R)
+            ShifterTitan titan = ShifterView.piloted();
+            boolean inTitan = Minecraft.getInstance().player.getVehicle() instanceof ShifterTitan;
+            while (ClientSetup.RELOAD.consumeClick()) {
+                if (titan instanceof SaldiriTitan && !titan.isDismounting()) Net.CHANNEL.sendToServer(new Net.ShifterInput(12));
+                else if (!inTitan) Net.CHANNEL.sendToServer(new Net.Reload());
+            }
             while (ClientSetup.SHIFT.consumeClick()) Net.CHANNEL.sendToServer(new Net.ShiftRequest());
             for (int i = 0; i < ClientSetup.ORDER_KEYS.length; i++) {
                 // Sunucu, çarktaki gibi hak ve bekleme süresine bakar

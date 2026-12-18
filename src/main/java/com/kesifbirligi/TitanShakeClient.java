@@ -13,6 +13,9 @@ import net.minecraftforge.fml.common.Mod;
 public class TitanShakeClient {
     private static final double RANGE = 64.0;
     private static float shake, shakeO;
+    /** DAoT CameraShakeHandler: 120 blok içinde kükreyen Saldırı Titanı ekranı sallar. */
+    private static int roarKeep, roarCounter;
+    private static float roarEnv, roarEnvO;
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
@@ -35,6 +38,32 @@ public class TitanShakeClient {
         }
         target = Math.min(target, 1.2F);
         shake += (target - shake) * 0.15F;
+        roarEnvO = roarEnv;
+        roarCounter++;
+        if (p != null && mc.level != null) {
+            for (SaldiriTitan t : mc.level.getEntitiesOfClass(SaldiriTitan.class, p.getBoundingBox().inflate(120.0))) {
+                if (t.isRoaring() && p.distanceTo(t) < 120.0F) {
+                    roarKeep = 4;
+                    break;
+                }
+            }
+        }
+        if (roarKeep > 0) {
+            roarKeep--;
+            roarEnv = Math.min(1.0F, roarEnv + 0.25F);
+        } else {
+            roarEnv = Math.max(0.0F, roarEnv - 0.25F);
+        }
+    }
+
+    @SubscribeEvent
+    public static void roarCamera(ViewportEvent.ComputeCameraAngles event) {
+        float t = (float) event.getPartialTick();
+        float env = roarEnvO + (roarEnv - roarEnvO) * t;
+        if (env <= 0.0F) return;
+        float phase = roarCounter + t;
+        event.setPitch(event.getPitch() + (float) Math.sin(phase * 1.7) * 2.5F * env);
+        event.setYaw(event.getYaw() - (float) Math.cos(phase * 1.3) * 2.5F * 0.5F * env);
     }
 
     @SubscribeEvent

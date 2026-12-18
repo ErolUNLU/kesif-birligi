@@ -158,7 +158,7 @@ public class JawTitan extends ShifterTitan {
         for (int i = 0; i < VARIANT_IDS.length; i++) {
             if (i != exclude) pool.add(i);
         }
-        int chosen = pool.get(e.getRandom().nextInt(pool.size()));
+        int chosen = pool.get(e.level().random.nextInt(pool.size()));
         setVariantTag(e, chosen);
         return VARIANT_NAMES[chosen];
     }

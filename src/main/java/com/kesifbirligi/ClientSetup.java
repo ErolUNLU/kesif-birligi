@@ -84,6 +84,7 @@ public class ClientSetup {
         event.registerEntityRenderer(KesifBirligi.PURE_TITAN.get(), PureTitanRenderer::new);
         event.registerEntityRenderer(KesifBirligi.TITAN_DUMMY.get(), TitanDummyRenderer::new);
         event.registerEntityRenderer(KesifBirligi.JAW_TITAN.get(), ShifterTitanRenderer::new);
+        event.registerEntityRenderer(KesifBirligi.ATTACK_TITAN.get(), SaldiriTitanRenderer::new);
         event.registerBlockEntityRenderer(KesifBirligi.REGIMENT_BANNER_BE.get(), BannerRenderers.Block::new);
         event.registerBlockEntityRenderer(KesifBirligi.ARMOR_POTION_BE.get(), ArmorPotionRenderers.Block::new);
     }
@@ -93,6 +94,10 @@ public class ClientSetup {
         event.registerSpriteSet(KesifBirligi.SIGNAL_SMOKE.get(),
                 sprites -> (SimpleParticleType type, ClientLevel level, double x, double y, double z,
                             double r, double g, double b) -> new Smoke(level, x, y, z, sprites, (float) r, (float) g, (float) b));
+        // DAoT NapeSteamParticle sağlayıcıları (boyut, saydamlık çarpanı)
+        event.registerSpriteSet(KesifBirligi.NAPE_STEAM.get(), sprites -> new NapeSteamParticle.Provider(sprites, 1.0F, 1.0F));
+        event.registerSpriteSet(KesifBirligi.SHIFTER_TRAIL.get(), sprites -> new NapeSteamParticle.Provider(sprites, 1.0F, 0.5F));
+        event.registerSpriteSet(KesifBirligi.PLAYER_DISMOUNT.get(), sprites -> new NapeSteamParticle.Provider(sprites, 0.5F, 0.5F));
     }
 
     private static class Smoke extends TextureSheetParticle {

@@ -33,7 +33,7 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
 
             @Override
             public ResourceLocation getTextureResource(T titan) {
-                return new ResourceLocation(KesifBirligi.MODID, "textures/entity/shifter/" + titan.modelName() + ".png");
+                return new ResourceLocation(KesifBirligi.MODID, "textures/entity/shifter/" + titan.textureName() + ".png");
             }
 
             @Override
@@ -53,7 +53,7 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
         if (head != null && firstPerson) hideHead(head, true);
         GeoBone nape = getGeoModel().getBone("nape_hitbox").orElse(null);
         GeoBone eye = getGeoModel().getBone("eye_hitbox").orElse(null);
-        GeoBone mouth = getGeoModel().getBone("mouth_hitbox").orElse(null);
+        GeoBone mouth = getGeoModel().getBone(titan.grabBoneName()).orElse(null);
         if (nape != null) nape.setTrackingMatrices(true);
         if (eye != null) eye.setTrackingMatrices(true);
         if (mouth != null) mouth.setTrackingMatrices(true);

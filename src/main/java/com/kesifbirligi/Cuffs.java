@@ -54,6 +54,22 @@ public class Cuffs {
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
     private static final Map<UUID, UUID> CARRIED = new ConcurrentHashMap<>(); // kelepçeli -> taşıyan
     private static final Map<UUID, Long> COOLDOWN = new ConcurrentHashMap<>();
+    /** DAoT DefeatedCarryTracker: titanı yenilen kullanıcı 45 saniye kelepçesiz taşınabilir. */
+    private static final Map<UUID, Integer> DEFEATED = new ConcurrentHashMap<>();
+    public static final int DEFEAT_TICKS = 900;
+
+    public static void markDefeated(ServerPlayer p) {
+        DEFEATED.put(p.getUUID(), DEFEAT_TICKS);
+    }
+
+    public static boolean isDefeated(Entity e) {
+        return DEFEATED.containsKey(e.getUUID());
+    }
+
+    /** Taşınabilir: kelepçeli ya da titanı yeni yenilmiş. */
+    private static boolean carryable(Entity e) {
+        return isCuffed(e) || isDefeated(e);
+    }
 
     public static boolean isCuffed(Entity e) {
         return CUFFED.contains(e.getUUID()) || e.getTags().contains(TAG);
@@ -191,11 +207,29 @@ public class Cuffs {
             }
         }
 
+        // DAoT DefeatedCarryTracker.tick: süre boyunca halsizlik, yavaşlık ve kazma yorgunluğu sürer; bitince bırakılır
+        for (UUID id : new java.util.ArrayList<>(DEFEATED.keySet())) {
+            int remaining = DEFEATED.getOrDefault(id, 0) - 1;
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (remaining > 0) {
+                DEFEATED.put(id, remaining);
+                if (p == null) continue;
+                net.minecraft.world.effect.MobEffectInstance weakness = p.getEffect(net.minecraft.world.effect.MobEffects.WEAKNESS);
+                if (weakness != null && weakness.getAmplifier() >= 4) continue;
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, remaining, 4, false, false, true));
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, remaining, 2, false, false, true));
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN, remaining, 4, false, false, true));
+                continue;
+            }
+            DEFEATED.remove(id);
+            if (p == null || !isCuffed(p)) stopCarry(id);
+        }
+
         for (Map.Entry<UUID, UUID> entry : CARRIED.entrySet()) {
             UUID cuffedId = entry.getKey();
             ServerPlayer carrier = server.getPlayerList().getPlayer(entry.getValue());
             Entity cuffed = carrier == null ? null : carrier.serverLevel().getEntity(cuffedId);
-            if (carrier == null || !carrier.isAlive() || cuffed == null || !cuffed.isAlive() || !isCuffed(cuffed)) {
+            if (carrier == null || !carrier.isAlive() || cuffed == null || !cuffed.isAlive() || !carryable(cuffed)) {
                 CARRIED.remove(cuffedId);
                 continue;
             }
@@ -242,11 +276,14 @@ public class Cuffs {
             }
             return;
         }
-        if (!isCuffed(target)) return;
+        if (!carryable(target)) return;
+        boolean defeatedOnly = !isCuffed(target);
+        // Kelepçesiz yenik titan kullanıcısını sadece eğilip sağ tıklayınca taşırsın (DAoT)
+        if (defeatedOnly && !p.isShiftKeyDown()) return;
 
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
-        if (held.getItem() instanceof HandcuffsKeyItem) {
+        if (!defeatedOnly && held.getItem() instanceof HandcuffsKeyItem) {
             uncuff(target, p);
             sp.displayClientMessage(Component.literal("§a✔ Kelepçeler çözüldü."), true);
         } else if (p.isShiftKeyDown() && !cooling(p)) {
@@ -255,12 +292,15 @@ public class Cuffs {
                 sp.displayClientMessage(Component.literal("§c✖ Bu mahkumu zaten başkası taşıyor."), true);
             } else if (carrier != null) {
                 stopCarry(target.getUUID());
-                sp.displayClientMessage(Component.literal("§7Mahkumu bıraktın."), true);
+                sp.displayClientMessage(Component.literal(defeatedOnly ? "§7Titan kullanıcısını bıraktın." : "§7Mahkumu bıraktın."), true);
             } else if (carriedBy(p.getUUID()) != null) {
-                sp.displayClientMessage(Component.literal("§c✖ Zaten bir mahkum taşıyorsun."), true);
+                sp.displayClientMessage(Component.literal("§c✖ Zaten birini taşıyorsun."), true);
             } else {
+                // Hâlâ titanının ensesindeyse oradan alınır
+                if (target.getVehicle() instanceof ShifterTitan) target.stopRiding();
                 CARRIED.put(target.getUUID(), p.getUUID());
-                sp.displayClientMessage(Component.literal("§7⛓ Mahkumu taşıyorsun. Bırakmak için eğilip sağ tıkla."), true);
+                sp.displayClientMessage(Component.literal(defeatedOnly ? "§7Yenilen titan kullanıcısını taşıyorsun. Bırakmak için eğilip sağ tıkla."
+                        : "§7⛓ Mahkumu taşıyorsun. Bırakmak için eğilip sağ tıkla."), true);
             }
         }
     }
@@ -272,8 +312,10 @@ public class Cuffs {
         if (carried == null) return false;
         if (p.getItemInHand(hand).getItem() instanceof HandcuffsKeyItem) {
             Entity target = sp.serverLevel().getEntity(carried);
-            if (target != null) uncuff(target, p);
-            return true;
+            if (target != null && isCuffed(target)) {
+                uncuff(target, p);
+                return true;
+            }
         }
         if (p.isShiftKeyDown() && !cooling(p)) {
             stopCarry(carried);
@@ -336,6 +378,7 @@ public class Cuffs {
 
     @SubscribeEvent
     public static void death(LivingDeathEvent event) {
+        DEFEATED.remove(event.getEntity().getUUID());
         if (isCuffed(event.getEntity())) uncuff(event.getEntity(), null);
     }
 

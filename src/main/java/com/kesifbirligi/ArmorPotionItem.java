@@ -52,7 +52,7 @@ public class ArmorPotionItem extends Item implements GeoItem {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
-        tip.add(Component.literal("Bazı şifterlere sertleşme yeteneği verir").withStyle(ChatFormatting.LIGHT_PURPLE));
+        tip.add(Component.literal("Bazı titan kullanıcılarına sertleşme yeteneği verir").withStyle(ChatFormatting.LIGHT_PURPLE));
     }
 
     /** Eğilip sağ tık: yere konur. */
@@ -97,7 +97,7 @@ public class ArmorPotionItem extends Item implements GeoItem {
             Long last = REJECTED.get(player.getUUID());
             if (last == null || now - last >= 20L) {
                 REJECTED.put(player.getUUID(), now);
-                String msg = anyPower(player) ? "Bu şifter sertleşme kullanamaz" : "Şifter gücü gerekli";
+                String msg = anyPower(player) ? "Bu titan sertleşme kullanamaz" : "Titan gücü gerekli";
                 player.sendSystemMessage(Component.literal(msg).withStyle(ChatFormatting.RED));
             }
             player.stopUsingItem();
@@ -125,7 +125,7 @@ public class ArmorPotionItem extends Item implements GeoItem {
         if (!level.isClientSide() && player instanceof ServerPlayer sp) {
             if (canUse(sp) && !sp.getTags().contains(JawTitan.HARDENING_TAG)) {
                 sp.addTag(JawTitan.HARDENING_TAG);
-                sp.sendSystemMessage(Component.literal("Şifter Sertleşmesi Kazanıldı").withStyle(ChatFormatting.AQUA));
+                sp.sendSystemMessage(Component.literal("Titan Sertleşmesi Kazanıldı").withStyle(ChatFormatting.AQUA));
             }
             if (!sp.getAbilities().instabuild) stack.shrink(1);
         }

@@ -68,6 +68,10 @@ public class KesifBirligi {
     public static final RegistryObject<EntityType<JawTitan>> JAW_TITAN = ENTITIES.register("jaw_titan",
             () -> EntityType.Builder.<JawTitan>of(JawTitan::new, MobCategory.MISC)
                     .sized(1.2F, 2.75F).fireImmune().clientTrackingRange(16).build("jaw_titan"));
+    /** Saldırı Titanı (DAoT AttackTitanEntity): 2,3 x 15 (DAoT getDimensions 3 x 15, eğilince 10). */
+    public static final RegistryObject<EntityType<SaldiriTitan>> ATTACK_TITAN = ENTITIES.register("attack_titan",
+            () -> EntityType.Builder.<SaldiriTitan>of(SaldiriTitan::new, MobCategory.MISC)
+                    .sized(2.3F, 15.0F).fireImmune().clientTrackingRange(16).build("attack_titan"));
     public static final RegistryObject<EntityType<TitanDummy>> TITAN_DUMMY = ENTITIES.register("titan_dummy",
             () -> EntityType.Builder.<TitanDummy>of(TitanDummy::new, MobCategory.MISC)
                     .sized(2.0F, 11.5F).fireImmune().clientTrackingRange(10).build("titan_dummy"));
@@ -129,6 +133,13 @@ public class KesifBirligi {
     public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, MODID);
     public static final RegistryObject<SimpleParticleType> SIGNAL_SMOKE = PARTICLES.register("signal_smoke",
             () -> new SimpleParticleType(true));
+    /** DAoT ense buharı, titan izi buharı ve inen oyuncunun dumanı. */
+    public static final RegistryObject<SimpleParticleType> NAPE_STEAM = PARTICLES.register("nape_steam",
+            () -> new SimpleParticleType(false));
+    public static final RegistryObject<SimpleParticleType> SHIFTER_TRAIL = PARTICLES.register("shifter_trail",
+            () -> new SimpleParticleType(false));
+    public static final RegistryObject<SimpleParticleType> PLAYER_DISMOUNT = PARTICLES.register("player_dismount",
+            () -> new SimpleParticleType(false));
     static {
         ITEMS.register("identity_reset_scroll", () -> new ResetScrollItem(new Item.Properties().stacksTo(1)));
         ledger("survey_corps_archives", Job.Regiment.SCOUT);
@@ -222,6 +233,7 @@ public class KesifBirligi {
         event.put(PURE_TITAN.get(), PureTitan.createAttributes().build());
         event.put(TITAN_DUMMY.get(), TitanDummy.createAttributes().build());
         event.put(JAW_TITAN.get(), ShifterTitan.createAttributes().build());
+        event.put(ATTACK_TITAN.get(), SaldiriTitan.createAttackAttributes().build());
     }
 
     private static RegistryObject<SoundEvent> sound(String name) {

@@ -693,7 +693,7 @@ public class JawTitan extends ShifterTitan {
         for (Entity e : level().getEntities(this, getBoundingBox().inflate(6.0, 3.0, 6.0))) {
             if (isOwn(e) || e instanceof PartEntity<?>) continue;
             boolean titan = e instanceof PureTitan || e instanceof ShifterTitan;
-            if (!titan && !grabbable(e)) continue;
+            if (!titan && !canBeGrabbed(e)) continue;
             if (!e.isAlive()) continue;
             double dx = e.getX() - getX(), dz = e.getZ() - getZ();
             double forward = dx * fx + dz * fz;
@@ -711,17 +711,14 @@ public class JawTitan extends ShifterTitan {
         }
     }
 
-    /** DAoT canBeGrabbedByFemale: titan olmayan canlılar (bir şifter titana binmiyorsa). */
-    private static boolean grabbable(Entity e) {
-        if (!(e instanceof LivingEntity) || !e.isAlive()) return false;
-        if (e instanceof PureTitan || e instanceof ShifterTitan || e instanceof TitanDummy) return false;
-        if (e instanceof Player p && p.isSpectator()) return false;
-        return !(e.getVehicle() instanceof ShifterTitan) && !(e.getVehicle() instanceof PureTitan);
-    }
-
     /** Kendi binicisi, ağzındaki ya da kendi vuruş kutuları. */
     private boolean isOwn(Entity e) {
         return isShifter(e) || e.getVehicle() == this || (e instanceof PartEntity<?> part && part.getParent() == this);
+    }
+
+    @Override
+    public double napeSteamLift() {
+        return 1.0;
     }
 
     @Override

@@ -196,6 +196,22 @@ public class ShiftEffect {
                 return;
             }
         }
+        if (powers.contains(TitanPowers.Power.SALDIRI)) {
+            // Saldırı Titanı (DAoT onPlayerShift)
+            SaldiriTitan titan = KesifBirligi.ATTACK_TITAN.get().create(level);
+            if (titan != null) {
+                float yaw = p.getYRot();
+                titan.moveTo(x, y, z, yaw, 0.0F);
+                titan.yBodyRot = yaw;
+                titan.setYHeadRot(yaw);
+                titan.setTransformTicks(80);
+                level.addFreshEntity(titan);
+                p.stopRiding();
+                titan.enter(p);
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
+                return;
+            }
+        }
         p.displayClientMessage(Component.literal("§6⚡ Dönüşüm denemesi §7(bu titanın bedeni henüz yok)"), true);
     }
 }

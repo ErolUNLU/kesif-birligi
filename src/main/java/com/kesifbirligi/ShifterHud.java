@@ -35,6 +35,14 @@ public final class ShifterHud {
             rl("textures/gui/shifter/ability_titan_pounce.png"), rl("textures/gui/shifter/ability_titan_kickback.png"),
             rl("textures/gui/shifter/ability_titan_slash_barrage.png"), rl("textures/gui/shifter/ability_titan_jaw_nape_hardening.png"),
             rl("textures/gui/shifter/ability_titan_chomp.png")};
+    /** DAoT Saldırı Titanı: 1 yere vurma, 4 ağır yumruk (işlevsiz), 7 tutma, 9 çılgınlık (işlevsiz). */
+    private static final ResourceLocation[] ATTACK_ICONS = {
+            rl("textures/gui/shifter/ability_titan_ground_stomp.png"), null, null,
+            rl("textures/gui/shifter/ability_titan_heavy_punch.png"), null, null,
+            rl("textures/gui/shifter/ability_titan_grab_female.png"), null,
+            rl("textures/gui/shifter/ability_titan_berserk.png")};
+    /** Simgesi olmayan yuvaların yazısı: 2 tekme (T), 3 korunma (K), 6 sertleşme. */
+    private static final String[] ATTACK_LABELS = {null, "T", "K", null, null, "Sertleş", null, null, null};
     private static final int SLOT_SIZE = 22, SLOT_STEP = 24, BAR_WIDTH = 214;
     private static final float LABEL_SCALE = 0.6666667F;
     private static int lastVehicle = -1;
@@ -51,7 +59,7 @@ public final class ShifterHud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return false;
         ShifterTitan t = ShifterView.piloted();
-        return t instanceof JawTitan && !t.isDismounting();
+        return (t instanceof JawTitan || t instanceof SaldiriTitan) && !t.isDismounting();
     }
 
     /** DAoT TitanHotbarHideMixin + MountHealthBarMixin. */
@@ -105,6 +113,7 @@ public final class ShifterHud {
         float ratio = t.getMaxHealth() > 0.0F ? t.getHealth() / t.getMaxHealth() : 0.0F;
         drawBar(g, width / 2 - 91, leftBarY(mc, height), 81, ratio, GREEN);
         if (t instanceof JawTitan jaw) renderJaw(g, mc, jaw, width, height);
+        else if (t instanceof SaldiriTitan attack) renderAttack(g, mc, attack, width, height);
     }
 
     /** DAoT FancyBar.leftBarY. */
@@ -151,17 +160,26 @@ public final class ShifterHud {
         total[2] = JawTitan.BARRAGE_COOLDOWN;
         remaining[4] = jaw.chompCooldown();
         total[4] = JawTitan.CHOMP_COOLDOWN;
-        renderBar(g, mc, width, height, active, JAW_ICONS, remaining, total);
+        renderBar(g, mc, width, height, active, JAW_ICONS, null, null, remaining, total);
+    }
+
+    /** DAoT ShifterAbilityHUD (Saldırı): tutarken/fırlatırken/yerken 7. yuva yanar; Zırh İksiri yoksa 6. yuva kilitli. */
+    private static void renderAttack(GuiGraphics g, Minecraft mc, SaldiriTitan t, int width, int height) {
+        int active = t.isGrabbing() || t.isThrowing() || t.isEating() ? 6 : -1;
+        boolean[] locked = new boolean[9];
+        locked[5] = !t.riderHasHardening();
+        renderBar(g, mc, width, height, active, ATTACK_ICONS, ATTACK_LABELS, locked, new int[9], new int[9]);
     }
 
     private static void renderBar(GuiGraphics g, Minecraft mc, int width, int height, int active, ResourceLocation[] icons,
-                                  int[] remaining, int[] total) {
+                                  @Nullable String[] labels, @Nullable boolean[] lockedSlots, int[] remaining, int[] total) {
         Font font = mc.font;
         int startX = (width - BAR_WIDTH) / 2;
         int y = height - SLOT_SIZE - 4;
         for (int i = 0; i < 9; i++) {
             int slotX = startX + i * SLOT_STEP;
             boolean cooling = remaining[i] > 0 && total[i] > 0;
+            boolean locked = lockedSlots != null && lockedSlots[i];
             // Tuş adı slotun üstünde
             KeyMapping key = ClientSetup.ABILITY_KEYS[i];
             String keyName = key.getTranslatedKeyMessage().getString().toUpperCase();
@@ -170,9 +188,10 @@ public final class ShifterHud {
             g.pose().pushPose();
             g.pose().translate(labelX, labelY, 0.0F);
             g.pose().scale(LABEL_SCALE, LABEL_SCALE, 1.0F);
-            g.drawString(font, keyName, 0, 0, 0xCCCCCC, true);
+            g.drawString(font, keyName, 0, 0, locked ? 0x666666 : 0xCCCCCC, !locked);
             g.pose().popPose();
-            float c = cooling ? 0.5F : 1.0F, a = cooling ? 0.4F : 1.0F;
+            boolean dim = locked || cooling;
+            float c = dim ? 0.5F : 1.0F, a = dim ? 0.4F : 1.0F;
             RenderSystem.enableBlend();
             g.setColor(c, c, c, a);
             g.blit(i == active ? SLOT_SELECTED : SLOT, slotX, y, SLOT_SIZE, SLOT_SIZE, 0.0F, 0.0F, 48, 46, 48, 46);
@@ -186,6 +205,18 @@ public final class ShifterHud {
                 g.pose().translate(slotX + 11.0F, y + 11.0F, 200.0F);
                 g.pose().scale(1.2F, 1.2F, 1.0F);
                 g.drawString(font, text, -font.width(text) / 2, -9 / 2, 0xFFFFFF, true);
+                g.pose().popPose();
+            }
+            // DAoT drawCenteredScaledText: simgesi olmayan yuvanın yazısı
+            String label = labels != null && i < labels.length ? labels[i] : null;
+            if (label != null && icon == null) {
+                int raw = font.width(label);
+                float scale = Math.min(0.65F, Math.min(1.0F, 18.0F / raw));
+                float tx = slotX + (SLOT_SIZE - raw * scale) / 2.0F, ty = y + (SLOT_SIZE - 9.0F * scale) / 2.0F;
+                g.pose().pushPose();
+                g.pose().translate(tx, ty, 0.0F);
+                g.pose().scale(scale, scale, 1.0F);
+                g.drawString(font, label, 0, 0, locked ? 0x555555 : 0xFFFFFF, !locked);
                 g.pose().popPose();
             }
         }

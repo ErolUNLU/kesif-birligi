@@ -90,8 +90,8 @@ public class KbCommands {
                 line(text, "/kb titan çağır <tür>", "İstediğin türde saf titan çağırır.");
                 line(text, "/kb titan enjekte <hedef> [kaynak]", "Kaynağın omurilik sıvısını hedefe enjekte eder. köylü: baktığın köylü.");
                 line(text, "/kb titan temizle <hedef>", "Omurilik sıvısını siler. köylü: baktığın köylü.");
-                line(text, "/kb titan dayanıklılık ver <oyuncu>", "Şifterin dayanıklılığını fuller.");
-                line(text, "/kb titan dayanıklılık al <oyuncu>", "Şifterin dayanıklılığını sıfırlar, dönüşemez.");
+                line(text, "/kb titan dayanıklılık ver <oyuncu>", "Titan kullanıcısının dayanıklılığını fuller.");
+                line(text, "/kb titan dayanıklılık al <oyuncu>", "Titan kullanıcısının dayanıklılığını sıfırlar, dönüşemez.");
                 line(text, "/kb titan varyant [seçim]", "Kendi titanının görünümünü gösterir ya da değiştirir (sonraki dönüşümde geçerli).");
             }
             default -> {

@@ -42,6 +42,20 @@ public final class ShifterHud {
             rl("textures/gui/shifter/ability_titan_grab_female.png"),
             rl("textures/gui/shifter/ability_titan_hardened_block.png"),
             rl("textures/gui/shifter/ability_titan_berserk.png")};
+    /** DAoT Zırhlı Titan: 1 yere vurma, 2 tekme, 3 ağır saldırı, 4 hücum, 5 zırh kırma, 6 titan fırlatma, 7 tutma, 8 tırmanma, 9 bilinç aktarımı. */
+    private static final ResourceLocation[] ARMORED_ICONS = {
+            rl("textures/gui/shifter/ability_titan_hardened_stomp.png"), rl("textures/gui/shifter/ability_armored_kick.png"),
+            rl("textures/gui/shifter/ability_titan_armored_heavy.png"), rl("textures/gui/shifter/ability_titan_breach.png"),
+            rl("textures/gui/shifter/ability_titan_armor_shatter.png"), rl("textures/gui/shifter/ability_titan_toss.png"),
+            rl("textures/gui/shifter/ability_titan_titan_hardened_grab.png"), rl("textures/gui/shifter/ability_titan_hardened_fists_tier_1.png"),
+            rl("textures/gui/shifter/ability_titan_consciousness_transfer.png")};
+    /** DAoT Savaş Çekici Titanı (6 ve 7 DAoT'ta da boş, simgeleri var). */
+    private static final ResourceLocation[] WARHAMMER_ICONS = {
+            rl("textures/gui/shifter/ability_titan_hammer_attack.png"), rl("textures/gui/shifter/ability_titan_ground_stomp_warhammer.png"),
+            rl("textures/gui/shifter/ability_titan_ground_smash_warhammer.png"), rl("textures/gui/shifter/ability_titan_piercing_thorns.png"),
+            rl("textures/gui/shifter/ability_titan_spike_field.png"), rl("textures/gui/shifter/ability_titan_hardened_block.png"),
+            rl("textures/gui/shifter/ability_titan_control_center.png"), rl("textures/gui/shifter/abilities_titan_giant_spike.png"),
+            rl("textures/gui/shifter/abilities_titan_summon_hammer.png")};
     /** Simgesi olmayan yuvaların yazısı: 2 tekme (T), 3 korunma (K), 6 sertleşme. */
     private static final String[] ATTACK_LABELS = {null, "T", "K", null, null, "Sertleş", null, null, null};
     private static final int SLOT_SIZE = 22, SLOT_STEP = 24, BAR_WIDTH = 214;
@@ -60,7 +74,7 @@ public final class ShifterHud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return false;
         ShifterTitan t = ShifterView.piloted();
-        return (t instanceof JawTitan || t instanceof SaldiriTitan) && !t.isDismounting();
+        return (t instanceof JawTitan || t instanceof SaldiriTitan || t instanceof ZirhliTitan || t instanceof SavasCekiciTitan) && !t.isDismounting();
     }
 
     /** DAoT TitanHotbarHideMixin + MountHealthBarMixin. */
@@ -115,6 +129,8 @@ public final class ShifterHud {
         drawBar(g, width / 2 - 91, leftBarY(mc, height), 81, ratio, GREEN);
         if (t instanceof JawTitan jaw) renderJaw(g, mc, jaw, width, height);
         else if (t instanceof SaldiriTitan attack) renderAttack(g, mc, attack, width, height);
+        else if (t instanceof ZirhliTitan armored) renderArmored(g, mc, armored, width, height);
+        else if (t instanceof SavasCekiciTitan hammer) renderWarhammer(g, mc, hammer, width, height);
     }
 
     /** DAoT FancyBar.leftBarY. */
@@ -171,6 +187,47 @@ public final class ShifterHud {
         locked[5] = !t.riderHasHardening();
         locked[7] = !t.riderHasHardening();
         renderBar(g, mc, width, height, active, ATTACK_ICONS, ATTACK_LABELS, locked, new int[9], new int[9]);
+    }
+
+    /** DAoT ShifterAbilityHUD (Zırhlı): bekleme süreleri 1-3; bacak zırhı kırıldıysa 5, bilinç aktarımı kullanıldıysa 9 sönük. */
+    private static void renderArmored(GuiGraphics g, Minecraft mc, ZirhliTitan t, int width, int height) {
+        int active = -1;
+        int num = t.attackNumber();
+        if (t.isGrabbing() && !t.isTossing() || t.isThrowing() || t.isEating()) active = 6;
+        else if (t.isTossing()) active = 5;
+        else if (t.isConsciousnessTransferActive()) active = 8;
+        else if (t.isClimbEnabled()) active = 7;
+        else if (t.isBreaching()) active = 3;
+        else if (t.isTitanAttacking() && num == ZirhliTitan.GROUNDSMASH_NUM) active = 0;
+        else if (t.isTitanAttacking() && num == ZirhliTitan.KICK_NUM) active = 1;
+        else if (t.isTitanAttacking() && num == ZirhliTitan.HEAVY_NUM) active = 2;
+        int[] remaining = new int[9], total = new int[9];
+        remaining[0] = t.stompCooldown();
+        total[0] = ZirhliTitan.STOMP_COOLDOWN;
+        remaining[1] = t.kickCooldown();
+        total[1] = ZirhliTitan.KICK_COOLDOWN;
+        remaining[2] = t.heavyCooldown();
+        total[2] = ZirhliTitan.HEAVY_COOLDOWN;
+        boolean[] spent = new boolean[9];
+        spent[4] = t.isLegsShattered();
+        spent[8] = t.isConsciousnessTransferUsed() && !t.isConsciousnessTransferActive();
+        renderBar(g, mc, width, height, active, ARMORED_ICONS, null, spent, remaining, total);
+    }
+
+    /** DAoT getWarhammerActiveSlot: çekiç vuruşu 1, döndürme 3, dikenler 4, tarla 5, dev diken 8. */
+    private static void renderWarhammer(GuiGraphics g, Minecraft mc, SavasCekiciTitan t, int width, int height) {
+        int active = -1;
+        if (t.isTitanAttacking()) {
+            active = switch (t.attackNumber()) {
+                case SavasCekiciTitan.HAMMER_SLAM_NUM -> 0;
+                case SavasCekiciTitan.SPIN_NUM -> 2;
+                case SavasCekiciTitan.THORNS_NUM -> 3;
+                case SavasCekiciTitan.FIELD_NUM -> 4;
+                case SavasCekiciTitan.IMPALE_NUM -> 7;
+                default -> -1;
+            };
+        }
+        renderBar(g, mc, width, height, active, WARHAMMER_ICONS, null, null, new int[9], new int[9]);
     }
 
     private static void renderBar(GuiGraphics g, Minecraft mc, int width, int height, int active, ResourceLocation[] icons,

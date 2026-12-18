@@ -58,6 +58,7 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
         if (eye != null) eye.setTrackingMatrices(true);
         if (mouth != null) mouth.setTrackingMatrices(true);
         if (head != null) head.setTrackingMatrices(true);
+        beforeRender(titan);
         int t = titan.transformTicks();
         float grow = 1.0F;
         if (t > 0) {
@@ -69,15 +70,18 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
         super.render(titan, yaw, partialTick, pose, buffer, light);
         pose.popPose();
         if (head != null && firstPerson) hideHead(head, false);
-        double max = (titan.visualHeight() + 6.0) * (titan.visualHeight() + 6.0);
+        afterRender(titan, grow >= 1.0F);
+        double max = titan.partSyncRange() * titan.partSyncRange();
+        double bodyMax = (titan.visualHeight() + 6.0) * (titan.visualHeight() + 6.0);
         if (head != null) {
             // DAoT ShifterHeadCameraAnchor: kamera başın bu noktasına bağlanır (büyürken ölçekle birlikte)
             Vec3 off = vec(head.getWorldPosition()).subtract(titan.position());
-            if (off.lengthSqr() <= max) titan.clientHeadOffset = grow < 1.0F ? off.scale(grow) : off;
+            if (off.lengthSqr() <= bodyMax) titan.clientHeadOffset = grow < 1.0F ? off.scale(grow) : off;
         }
         if (mouth != null && grow >= 1.0F) titan.setClientMouth(vec(mouth.getWorldPosition()));
-        if (nape == null || eye == null || grow < 1.0F) return;
-        Vec3 napePos = vec(nape.getWorldPosition()), eyePos = vec(eye.getWorldPosition());
+        Vec3 custom = customNapePos(titan);
+        if ((nape == null && custom == null) || eye == null || grow < 1.0F) return;
+        Vec3 napePos = custom != null ? custom : vec(nape.getWorldPosition()), eyePos = vec(eye.getWorldPosition());
         if (napePos.distanceToSqr(titan.position()) > max || eyePos.distanceToSqr(titan.position()) > max) return;
         titan.setPartPositions(napePos, eyePos);
         if (mc.player == null || mc.player.distanceToSqr(titan) > 4096.0) return;
@@ -89,6 +93,20 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
         Net.CHANNEL.sendToServer(new Net.DummySync(titan.getId(), napePos.x, napePos.y, napePos.z, eyePos.x, eyePos.y, eyePos.z));
     }
 
+    /** Çizimden önce (kemik izleme, gizleme). */
+    protected void beforeRender(T titan) {
+    }
+
+    /** Çizimden sonra (gizlenenleri geri açma, kemik bildirme). */
+    protected void afterRender(T titan, boolean grown) {
+    }
+
+    /** Ense kemiği yerine kullanılacak ense yeri (Savaş Çekici: ipin ortası), yoksa null. */
+    @javax.annotation.Nullable
+    protected Vec3 customNapePos(T titan) {
+        return null;
+    }
+
     /** Birinci şahısta başın küpleri gizlenir; ense/göz kemikleri hesaplanmaya devam etsin diye çocuk kemikler dolaşılır. */
     private static void hideHead(GeoBone head, boolean hide) {
         head.setHidden(hide);
@@ -98,7 +116,7 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
         }
     }
 
-    private static Vec3 vec(Vector3d v) {
+    protected static Vec3 vec(Vector3d v) {
         return new Vec3(v.x, v.y, v.z);
     }
 }

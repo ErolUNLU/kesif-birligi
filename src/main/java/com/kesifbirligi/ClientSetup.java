@@ -85,6 +85,10 @@ public class ClientSetup {
         event.registerEntityRenderer(KesifBirligi.TITAN_DUMMY.get(), TitanDummyRenderer::new);
         event.registerEntityRenderer(KesifBirligi.JAW_TITAN.get(), ShifterTitanRenderer::new);
         event.registerEntityRenderer(KesifBirligi.ATTACK_TITAN.get(), SaldiriTitanRenderer::new);
+        event.registerEntityRenderer(KesifBirligi.ARMORED_TITAN.get(), ZirhliTitanRenderer::new);
+        event.registerEntityRenderer(KesifBirligi.WARHAMMER_TITAN.get(), SavasCekiciRenderer::new);
+        event.registerEntityRenderer(KesifBirligi.CRYSTAL_SHELL.get(), KristalKabukRenderer::new);
+        event.registerEntityRenderer(KesifBirligi.WARHAMMER_SPIKE.get(), SavasDikenRenderer::new);
         event.registerBlockEntityRenderer(KesifBirligi.REGIMENT_BANNER_BE.get(), BannerRenderers.Block::new);
         event.registerBlockEntityRenderer(KesifBirligi.ARMOR_POTION_BE.get(), ArmorPotionRenderers.Block::new);
     }

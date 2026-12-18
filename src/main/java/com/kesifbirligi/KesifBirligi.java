@@ -72,6 +72,22 @@ public class KesifBirligi {
     public static final RegistryObject<EntityType<SaldiriTitan>> ATTACK_TITAN = ENTITIES.register("attack_titan",
             () -> EntityType.Builder.<SaldiriTitan>of(SaldiriTitan::new, MobCategory.MISC)
                     .sized(2.3F, 15.0F).fireImmune().clientTrackingRange(16).build("attack_titan"));
+    /** Zırhlı Titan (DAoT ArmoredTitanEntity): 3 x 15 (eğilince 10). */
+    public static final RegistryObject<EntityType<ZirhliTitan>> ARMORED_TITAN = ENTITIES.register("armored_titan",
+            () -> EntityType.Builder.<ZirhliTitan>of(ZirhliTitan::new, MobCategory.MISC)
+                    .sized(3.0F, 15.0F).fireImmune().clientTrackingRange(16).build("armored_titan"));
+    /** Savaş Çekici Titanı (DAoT WarhammerTitanEntity): 3 x 13 (eğilince 7). */
+    public static final RegistryObject<EntityType<SavasCekiciTitan>> WARHAMMER_TITAN = ENTITIES.register("warhammer_titan",
+            () -> EntityType.Builder.<SavasCekiciTitan>of(SavasCekiciTitan::new, MobCategory.MISC)
+                    .sized(3.0F, 13.0F).fireImmune().clientTrackingRange(16).build("warhammer_titan"));
+    /** Savaş Çekici'nin kristali (DAoT CrystalShellWarhammerEntity). */
+    public static final RegistryObject<EntityType<KristalKabuk>> CRYSTAL_SHELL = ENTITIES.register("crystal_shell_warhammer",
+            () -> EntityType.Builder.<KristalKabuk>of(KristalKabuk::new, MobCategory.MISC)
+                    .sized(1.5F, 3.0F).fireImmune().clientTrackingRange(16).updateInterval(20).build("crystal_shell_warhammer"));
+    /** Savaş Çekici'nin dikeni (DAoT WarhammerSpikeEntity). */
+    public static final RegistryObject<EntityType<SavasDiken>> WARHAMMER_SPIKE = ENTITIES.register("warhammer_spike",
+            () -> EntityType.Builder.<SavasDiken>of(SavasDiken::new, MobCategory.MISC)
+                    .sized(1.0F, 1.0F).fireImmune().clientTrackingRange(16).updateInterval(10).build("warhammer_spike"));
     public static final RegistryObject<EntityType<TitanDummy>> TITAN_DUMMY = ENTITIES.register("titan_dummy",
             () -> EntityType.Builder.<TitanDummy>of(TitanDummy::new, MobCategory.MISC)
                     .sized(2.0F, 11.5F).fireImmune().clientTrackingRange(10).build("titan_dummy"));
@@ -235,7 +251,8 @@ public class KesifBirligi {
                 "odm.trigger", "odm.hook_shoot_1", "odm.hook_shoot_2", "odm.hook_impact", "odm.retract",
                 "odm.gas_boost", "odm.flight", "odm.reeling",
                 "shift.handbite", "shift.chargeup", "shift.titanshift", "shift.attackroar", "shift.armoredroar",
-                "shifter.flesh_impact", "shifter.steam_poof", "shifter.impact", "shifter.flesh_hit", "shifter.slash", "shifter.attack_roar"}) {
+                "shifter.flesh_impact", "shifter.steam_poof", "shifter.impact", "shifter.flesh_hit", "shifter.slash", "shifter.attack_roar",
+                "shifter.armored_stomp_1", "shifter.armored_stomp_2", "shifter.armored_stomp_3", "shifter.armored_shatter"}) {
             sound(name);
         }
 
@@ -265,6 +282,8 @@ public class KesifBirligi {
         event.put(TITAN_DUMMY.get(), TitanDummy.createAttributes().build());
         event.put(JAW_TITAN.get(), ShifterTitan.createAttributes().build());
         event.put(ATTACK_TITAN.get(), SaldiriTitan.createAttackAttributes().build());
+        event.put(ARMORED_TITAN.get(), ZirhliTitan.createArmoredAttributes().build());
+        event.put(WARHAMMER_TITAN.get(), SavasCekiciTitan.createWarhammerAttributes().build());
     }
 
     private static RegistryObject<SoundEvent> sound(String name) {

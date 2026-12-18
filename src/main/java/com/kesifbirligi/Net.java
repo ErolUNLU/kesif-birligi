@@ -72,6 +72,8 @@ public class Net {
     public record ShifterMarkSync(UUID player, String type, long dismountedAt, long fadeStart) {}
     /** DAoT ShiftLightningPayload: bu şimşek dönüşüm şimşeği, sarı çizilsin. */
     public record ShiftBolt(int boltId) {}
+    /** DAoT HammerBoneSyncPayload: Savaş Çekici'nin çekiç başının yeri (istemci modelden). */
+    public record HammerSync(int titanId, double x, double y, double z) {}
 
     /** Titan yeteneği (1-9); target: kilitlenilen varlık (Çene atılması), -1 yok. */
     public record ShifterAbility(int slot, int target) {}
@@ -310,6 +312,20 @@ public class Net {
         CHANNEL.registerMessage(36, ShiftBolt.class, (m, buf) -> buf.writeVarInt(m.boltId()),
                 buf -> new ShiftBolt(buf.readVarInt()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShiftBoltClient.mark(m.boltId())));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(37, HammerSync.class, (m, buf) -> {
+            buf.writeVarInt(m.titanId());
+            buf.writeDouble(m.x());
+            buf.writeDouble(m.y());
+            buf.writeDouble(m.z());
+        }, buf -> new HammerSync(buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> {
+                if (p != null && p.level().getEntity(m.titanId()) instanceof SavasCekiciTitan titan && titan.distanceToSqr(p) <= 4096.0) {
+                    titan.syncHammer(new net.minecraft.world.phys.Vec3(m.x(), m.y(), m.z()));
+                }
+            });
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(31, DummySync.class, (m, buf) -> {

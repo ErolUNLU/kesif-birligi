@@ -72,6 +72,7 @@ public class SaldiriTitan extends ShifterTitan {
     private static final RawAnimation EAT = RawAnimation.begin().thenPlayAndHold("eat");
     private static final RawAnimation ROAR = RawAnimation.begin().thenPlayAndHold("roar");
     private static final RawAnimation PUNCH = RawAnimation.begin().thenPlayAndHold("punch");
+    private static final RawAnimation IMPALED_ANIM = RawAnimation.begin().thenLoop("impaled");
 
     private static final EntityDataAccessor<Boolean> ARMED = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
     /** 0 yok, 1 eller sert, 2 eller sert ve tırmanıyor. */
@@ -1073,6 +1074,7 @@ public class SaldiriTitan extends ShifterTitan {
         if (isRoaring()) return state.setAndContinue(ROAR);
         if (isWalling()) return state.setAndContinue(GROUNDSMASH_IDLE);
         if (isTitanClimbing()) return PlayState.STOP;
+        if (isImpaled() && !isDismounting() && !isTitanAttacking()) return state.setAndContinue(IMPALED_ANIM);
         if (isLanding()) {
             state.getController().transitionLength(2);
             return state.setAndContinue(LAND);

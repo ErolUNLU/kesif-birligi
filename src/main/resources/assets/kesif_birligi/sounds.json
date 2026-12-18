@@ -413,5 +413,33 @@
         "name": "kesif_birligi:shifter/impact_5"
       }
     ]
+  },
+  "shifter.armored_stomp_1": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/titan_stomp_armored1"
+      }
+    ]
+  },
+  "shifter.armored_stomp_2": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/titan_stomp_armored2"
+      }
+    ]
+  },
+  "shifter.armored_stomp_3": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/titan_stomp_armored3"
+      }
+    ]
+  },
+  "shifter.armored_shatter": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/armored_shatter"
+      }
+    ]
   }
 }

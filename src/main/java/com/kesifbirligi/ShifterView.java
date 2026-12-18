@@ -197,6 +197,7 @@ public final class ShifterView {
         }
         Vec3 headOffset = t.clientHeadOffset;
         Vec3 entityPos = t.getPosition(partialTick);
+        if (t.isDismounting() && t.instantEject()) return detached ? zoomedOut(camera, partialTick, mc) : null;
         if (!detached) {
             // DAoT TestShifterFirstPersonCameraMixin: başın içinden, biraz önünden bakar
             Vec3 base = headOffset != null ? entityPos.add(headOffset) : entityPos.add(0.0, 4.9, 0.0);
@@ -230,6 +231,8 @@ public final class ShifterView {
             float target = t.isDismounting() ? 1.0F : 0.0F;
             float ease = target > ejectBlend ? 0.01375F : 0.0075F;
             ejectBlend += (target - ejectBlend) * ease;
+            // Savaş Çekici: titan kullanıcısı uzaktaki kristalde, kamera kaymadan geçer
+            if (t.instantEject()) ejectBlend = target;
         }
         Vec3 pilot = entityPos.add(smoothedOffset).add(0.0, 1.0, 0.0);
         float pilotMax = stableHeight * 0.8F;

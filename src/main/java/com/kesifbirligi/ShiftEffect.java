@@ -207,6 +207,39 @@ public class ShiftEffect {
                 return;
             }
         }
+        if (powers.contains(TitanPowers.Power.ZIRHLI)) {
+            // Zırhlı Titan (DAoT spawnArmoredTitan)
+            ZirhliTitan titan = KesifBirligi.ARMORED_TITAN.get().create(level);
+            if (titan != null) {
+                float yaw = p.getYRot();
+                titan.moveTo(x, y, z, yaw, 0.0F);
+                titan.yBodyRot = yaw;
+                titan.setYHeadRot(yaw);
+                titan.setTransformTicks(80);
+                level.addFreshEntity(titan);
+                p.stopRiding();
+                titan.enter(p);
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
+                return;
+            }
+        }
+        if (powers.contains(TitanPowers.Power.SAVAS_CEKICI)) {
+            // Savaş Çekici Titanı (DAoT spawnWarhammerTitan): titan kullanıcısı dönüştüğü yerde kristalde kalır
+            SavasCekiciTitan titan = KesifBirligi.WARHAMMER_TITAN.get().create(level);
+            if (titan != null) {
+                float yaw = p.getYRot();
+                titan.moveTo(x, y, z, yaw, 0.0F);
+                titan.yBodyRot = yaw;
+                titan.setYHeadRot(yaw);
+                titan.setTransformTicks(80);
+                level.addFreshEntity(titan);
+                p.stopRiding();
+                titan.enter(p);
+                titan.spawnCrystal(level, new net.minecraft.world.phys.Vec3(x, y, z), p.getUUID());
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
+                return;
+            }
+        }
         p.displayClientMessage(Component.literal("§6⚡ Dönüşüm denemesi §7(bu titanın bedeni henüz yok)"), true);
     }
 }

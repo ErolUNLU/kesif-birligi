@@ -26,6 +26,9 @@ public class ClientSetup {
     public static final KeyMapping DODGE = new KeyMapping("Titan Kaçınma", GLFW.GLFW_KEY_LEFT_ALT, "key.categories.kesif_birligi");
     /** Kurucu'nun Yollar görüşü (titanlar duvar arkasından parlar). */
     public static final KeyMapping PATHS = new KeyMapping("Kurucu: Yollar Görüşü", GLFW.GLFW_KEY_N, "key.categories.kesif_birligi");
+    /** Yetenek sayfası (1/2) ve yetenek ekranı. */
+    public static final KeyMapping ABILITY_PAGE = new KeyMapping("Titan Yeteneği: Sayfa", GLFW.GLFW_KEY_0, "key.categories.kesif_birligi");
+    public static final KeyMapping ABILITY_SCREEN = new KeyMapping("Yetenek Ekranı", GLFW.GLFW_KEY_K, "key.categories.kesif_birligi");
     /** Emir çarkındaki emirlerin kısayolları (atanmamış gelir, Kontroller'den verilir). Değer: çarktaki emir numarası. */
     public static final int[] ORDER_KEY_IDS = {3, 5, 6, 7, 8, 9, 10, 11, 12, 13};
     public static final KeyMapping[] ORDER_KEYS = {
@@ -53,6 +56,8 @@ public class ClientSetup {
         event.register(SHIFT);
         event.register(DODGE);
         event.register(PATHS);
+        event.register(ABILITY_PAGE);
+        event.register(ABILITY_SCREEN);
         for (KeyMapping key : ORDER_KEYS) event.register(key);
         for (KeyMapping key : ABILITY_KEYS) event.register(key);
     }

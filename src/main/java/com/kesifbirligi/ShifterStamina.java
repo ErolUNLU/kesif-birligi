@@ -40,7 +40,8 @@ public class ShifterStamina {
 
     /** DAoT varsayılanları: Zırhlı 4000, Canavar 6000, diğerleri 2000. */
     public static float maxStamina(ServerPlayer p) {
-        List<TitanPowers.Power> powers = Titans.powersOf(p.server, p.getUUID());
+        TitanPowers.Power body = Titans.bodyPower(p.server, p.getUUID());
+        List<TitanPowers.Power> powers = body != null ? List.of(body) : Titans.powersOf(p.server, p.getUUID());
         if (has(powers, TitanPowers.Power.SALDIRI)) return 2000.0F;
         if (has(powers, TitanPowers.Power.ZIRHLI)) return 4000.0F;
         if (has(powers, TitanPowers.Power.MUAZZAM) || has(powers, TitanPowers.Power.DISI)) return 2000.0F;

@@ -71,6 +71,12 @@ public class ShiftEffect {
         return 6;
     }
 
+    /** Birden fazla güç varsa dönüşüm (beden, maliyet, ses) sadece ilk alınan bedenli güce göre. */
+    private static List<TitanPowers.Power> bodyList(ServerPlayer p) {
+        TitanPowers.Power body = Titans.bodyPower(p.server, p.getUUID());
+        return body != null ? List.of(body) : Titans.powersOf(p.server, p.getUUID());
+    }
+
     /** X tuşu. */
     public static void request(@Nullable ServerPlayer p) {
         if (p == null || !p.isAlive() || PENDING.containsKey(p.getUUID())) return;
@@ -85,12 +91,16 @@ public class ShiftEffect {
             return;
         }
         if (Titans.inTitanForm(p) || Titans.isTransforming(p)) return;
+        if (Paths.inPaths(p)) {
+            p.displayClientMessage(Component.literal("§c✖ Yollar'da titana dönüşülemez."), true);
+            return;
+        }
         MobEffectInstance weak = p.getEffect(MobEffects.WEAKNESS);
         if (weak != null && weak.getAmplifier() >= 4) {
             p.displayClientMessage(Component.literal("§c✖ Dönüşemeyecek kadar yorgunsun."), true);
             return;
         }
-        List<TitanPowers.Power> powers = Titans.powersOf(p.server, p.getUUID());
+        List<TitanPowers.Power> powers = bodyList(p);
         float max = ShifterStamina.maxStamina(p), stamina = ShifterStamina.get(p), cost = cost(powers);
         if (stamina < max * Math.max(0.5F, cost)) {
             p.displayClientMessage(Component.literal("§c✖ Dönüşmek için yeterli dayanıklılığın yok."), true);
@@ -120,7 +130,11 @@ public class ShiftEffect {
         if (event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
         if (PENDING.containsKey(p.getUUID()) || !ShifterStamina.isShifter(p)) return;
         if (Titans.inTitanForm(p) || Titans.isTransforming(p)) return;
-        List<TitanPowers.Power> powers = Titans.powersOf(p.server, p.getUUID());
+        // Yenik düşüp yorgun kalmışsa istemsiz dönüşemez (yorgunken öldürülürse güçleri öldürene geçer)
+        MobEffectInstance tired = p.getEffect(MobEffects.WEAKNESS);
+        if (tired != null && tired.getAmplifier() >= 4) return;
+        if (Paths.inPaths(p)) return; // Yollar'da titana dönüşülemez
+        List<TitanPowers.Power> powers = bodyList(p);
         float max = ShifterStamina.maxStamina(p), stamina = ShifterStamina.get(p), cost = cost(powers);
         if (stamina < max * cost) return;
         event.setCanceled(true);
@@ -174,7 +188,7 @@ public class ShiftEffect {
         for (ServerPlayer other : level.players()) {
             if (other.distanceToSqr(x, y, z) <= 1000.0 * 1000.0) Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> other), boom);
         }
-        List<TitanPowers.Power> powers = Titans.powersOf(p.server, p.getUUID());
+        List<TitanPowers.Power> powers = bodyList(p);
         if (powers.contains(TitanPowers.Power.CENE)) {
             // Çene Titanı: beden çıkar, oyuncu içine girer (DAoT spawnTestShifterTitan)
             JawTitan titan = KesifBirligi.JAW_TITAN.get().create(level);

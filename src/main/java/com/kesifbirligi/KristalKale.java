@@ -103,6 +103,42 @@ public final class KristalKale {
         return out;
     }
 
+    /** Kalenin merkezden en dış ucu (payandalar dahil). */
+    public static double outerReach(int innerRadius, int height, int thickness) {
+        return innerRadius + thickness + Math.max(2, height / 6) + 1.0;
+    }
+
+    /**
+     * Kale bitince titan, içindeki titan kullanıcısıyla birlikte kalenin dışına ışınlanır: önce baktığı yön, sonra sağ, sol,
+     * arka; ilk uygun (zemini olan, sıvı olmayan, gövdesi sığan) yere.
+     */
+    public static void moveOutside(ShifterTitan titan, double outer) {
+        if (!(titan.level() instanceof ServerLevel sl)) return;
+        double yaw = Math.toRadians(titan.getYRot());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        double dist = outer + titan.getBbWidth() / 2.0 + 2.0;
+        double[][] dirs = {{fx, fz}, {-fz, fx}, {fz, -fx}, {-fx, -fz}};
+        for (double[] d : dirs) {
+            double x = titan.getX() + d[0] * dist, z = titan.getZ() + d[1] * dist;
+            int y = sl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
+            BlockPos feet = BlockPos.containing(x, y, z);
+            if (!sl.getFluidState(feet.below()).isEmpty() || !sl.getFluidState(feet).isEmpty()) continue;
+            if (Math.abs(y - titan.getY()) > 20.0) continue;
+            net.minecraft.world.phys.AABB box = titan.getBoundingBox().move(x - titan.getX(), y - titan.getY(), z - titan.getZ());
+            if (!sl.noCollision(titan, box)) continue;
+            sl.sendParticles(ParticleTypes.CLOUD, titan.getX(), titan.getY() + titan.getBbHeight() * 0.5, titan.getZ(), 60,
+                    titan.getBbWidth(), titan.getBbHeight() * 0.3, titan.getBbWidth(), 0.05);
+            titan.teleportTo(x, y, z);
+            if (titan.getControllingPassenger() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                sp.connection.send(new net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket(titan));
+            }
+            BlockParticleOption shards = new BlockParticleOption(ParticleTypes.BLOCK, KesifBirligi.HARDENED_CRYSTAL_BLOCK.get().defaultBlockState());
+            sl.sendParticles(shards, x, y + 2.0, z, 60, titan.getBbWidth(), 2.0, titan.getBbWidth(), 0.1);
+            sl.sendParticles(ParticleTypes.CLOUD, x, y + titan.getBbHeight() * 0.5, z, 60, titan.getBbWidth(), titan.getBbHeight() * 0.3, titan.getBbWidth(), 0.05);
+            return;
+        }
+    }
+
     /** from..to arasındaki blokları koyar (kristal parçacıkları ve buharla); son konanı döner. */
     @Nullable
     public static BlockPos place(ServerLevel sl, List<Cell> cells, int from, int to, RandomSource random) {

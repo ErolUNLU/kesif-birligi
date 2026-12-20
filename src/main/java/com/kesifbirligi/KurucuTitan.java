@@ -52,14 +52,19 @@ public class KurucuTitan extends SaldiriTitan {
         return new Vec3(0.0, 224.32163 / 16.0, -14.56263 / 16.0);
     }
 
-    /** Bu formda kullanılabilen yuva. */
+    /** Bu formda kullanılabilen yuva: 1 yere vurma, 2 tekme, 3 korunma, 4 tutma. */
     protected boolean slotAllowed(int slot) {
-        return slot == 1 || slot == 2 || slot == 3 || slot == 7;
+        return slot >= 1 && slot <= 4;
+    }
+
+    /** Eldian Kurucu: tutma 4. tuşta (Saldırı Titanı'nda 7). */
+    protected int mapSlot(int slot) {
+        return slot == 4 ? 7 : slot;
     }
 
     @Override
     public void ability(ServerPlayer player, int slot, int target) {
         if (!slotAllowed(slot)) return;
-        super.ability(player, slot, target);
+        super.ability(player, mapSlot(slot), target);
     }
 }

@@ -66,7 +66,7 @@ public class Net {
     public record KurucuCmd(int slot) {}
 
     /** Kurucu'nun Titanlar menüsü: bütün titanlar (sunucu -> istemci). flags: 1 titan kullanıcısı. */
-    public record KurucuList(List<TitanEntry> entries, int range) {}
+    public record KurucuList(List<TitanEntry> entries, int range, boolean exclude) {}
 
     /** Titanlar menüsündeki buton: 0 seç/bırak; id -1: seçimi kaldır (istemci -> sunucu). */
     public record KurucuAction(int id, int action) {}
@@ -88,7 +88,21 @@ public class Net {
     public record HammerSync(int titanId, double x, double y, double z) {}
 
     /** Titan yeteneği (1-9); target: kilitlenilen varlık (Çene atılması), -1 yok. */
-    public record ShifterAbility(int slot, int target) {}
+    /** Yetenek tuşu: slot 1-9, page 0/1 (0 tuşuyla değişen sayfa). */
+    public record ShifterAbility(int slot, int target, int page) {}
+
+    /** Yetenek yerleşimi (sunucu -> istemci): 18 yuva, güçler (alındığı sırayla), Kurucu bedeni. */
+    public record LoadoutSync(int[] slots, int[] powers, int kurucuForm) {}
+
+    /** Yollar'a götür listesi: oyuncu, Yollar'da mı, seçili (hareket edip konuşabilir) mi. */
+    public record PathsEntry(java.util.UUID id, String name, boolean member, boolean allowed) {}
+
+    public record PathsList(List<PathsEntry> entries) {}
+
+    public record PathsBring(List<java.util.UUID> ids) {}
+
+    /** Yetenek ekranından kaydet (istemci -> sunucu); boş dizi: varsayılana dön. */
+    public record LoadoutSet(int[] slots) {}
 
     /** Titan mankeninin ense/göz kemik konumları (istemci -> sunucu). */
     public record DummySync(int id, double nx, double ny, double nz, double ex, double ey, double ez) {}
@@ -294,12 +308,13 @@ public class Net {
         CHANNEL.registerMessage(33, ShifterAbility.class, (m, buf) -> {
             buf.writeVarInt(m.slot());
             buf.writeVarInt(m.target());
-        }, buf -> new ShifterAbility(buf.readVarInt(), buf.readVarInt()), (m, ctx) -> {
+            buf.writeVarInt(m.page());
+        }, buf -> new ShifterAbility(buf.readVarInt(), buf.readVarInt(), buf.readVarInt()), (m, ctx) -> {
             ServerPlayer p = ctx.get().getSender();
             ctx.get().enqueueWork(() -> {
                 if (p != null && p.getVehicle() instanceof ShifterTitan titan && titan.isShifter(p) && titan.getControllingPassenger() == p
                         && m.slot() >= 1 && m.slot() <= 9 && !titan.founderLocked()) {
-                    titan.ability(p, m.slot(), m.target());
+                    AbilityLoadout.use(p, titan, m.page(), m.slot(), m.target());
                 }
             });
             ctx.get().setPacketHandled(true);
@@ -340,6 +355,37 @@ public class Net {
             });
             ctx.get().setPacketHandled(true);
         });
+        CHANNEL.registerMessage(42, LoadoutSync.class, (m, buf) -> {
+            buf.writeVarIntArray(m.slots());
+            buf.writeVarIntArray(m.powers());
+            buf.writeVarInt(m.kurucuForm());
+        }, buf -> new LoadoutSync(buf.readVarIntArray(), buf.readVarIntArray(), buf.readVarInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> AbilityLoadoutClient.sync(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(43, LoadoutSet.class, (m, buf) -> buf.writeVarIntArray(m.slots()),
+                buf -> new LoadoutSet(buf.readVarIntArray(64)), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> {
+                if (p != null) AbilityLoadout.set(p, m.slots());
+            });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(44, PathsList.class, (m, buf) -> buf.writeCollection(m.entries(), (b, e) -> {
+            b.writeUUID(e.id());
+            b.writeUtf(e.name());
+            b.writeBoolean(e.member());
+            b.writeBoolean(e.allowed());
+        }), buf -> new PathsList(buf.readList(b -> new PathsEntry(b.readUUID(), b.readUtf(), b.readBoolean(), b.readBoolean()))), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> PathsClient.openList(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(45, PathsBring.class, (m, buf) -> buf.writeCollection(m.ids(), (b, id) -> b.writeUUID(id)),
+                buf -> new PathsBring(buf.readList(b -> b.readUUID())), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> Paths.bringSelected(p, m.ids().size() > 500 ? m.ids().subList(0, 500) : m.ids()));
+            ctx.get().setPacketHandled(true);
+        });
         CHANNEL.registerMessage(38, KurucuHud.class, (m, buf) -> {
             buf.writeBoolean(m.open());
             buf.writeVarInt(m.selected());
@@ -360,6 +406,7 @@ public class Net {
         });
         CHANNEL.registerMessage(40, KurucuList.class, (m, buf) -> {
             buf.writeVarInt(m.range());
+            buf.writeBoolean(m.exclude());
             buf.writeCollection(m.entries(), (b, e) -> {
                 b.writeVarInt(e.id());
                 b.writeUtf(e.name());
@@ -375,8 +422,9 @@ public class Net {
             });
         }, buf -> {
             int range = buf.readVarInt();
+            boolean exclude = buf.readBoolean();
             return new KurucuList(buf.readList(b -> new TitanEntry(b.readVarInt(), b.readUtf(), b.readUtf(), b.readUtf(),
-                    b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readVarInt())), range);
+                    b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readVarInt())), range, exclude);
         }, (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KurucuClient.openList(m)));
             ctx.get().setPacketHandled(true);

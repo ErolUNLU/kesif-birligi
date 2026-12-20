@@ -133,5 +133,10 @@
   "block.kesif_birligi.armor_potion": "Zırh İksiri",
   "entity.kesif_birligi.founding_titan": "Kurucu Titan",
   "entity.kesif_birligi.founding_2_titan": "Kurucu Titan II",
-  "entity.kesif_birligi.ymirfounding": "Ymir Kurucu Titanı"
+  "entity.kesif_birligi.ymirfounding": "Ymir Kurucu Titanı",
+  "block.kesif_birligi.path_sand": "Yolların Kumu",
+  "block.kesif_birligi.dark_path_sand": "Koyu Yolların Kumu",
+  "block.kesif_birligi.path_sand_slab": "Yolların Kumu Basamağı",
+  "block.kesif_birligi.dark_path_sand_slab": "Koyu Yolların Kumu Basamağı",
+  "biome.kesif_birligi.paths": "Yollar"
 }

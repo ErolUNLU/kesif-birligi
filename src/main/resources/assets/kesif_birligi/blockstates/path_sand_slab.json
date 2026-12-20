@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "kesif_birligi:block/path_sand_slab"
+    },
+    "type=top": {
+      "model": "kesif_birligi:block/path_sand_slab_top"
+    },
+    "type=double": {
+      "model": "kesif_birligi:block/path_sand"
+    }
+  }
+}

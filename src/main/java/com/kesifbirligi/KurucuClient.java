@@ -97,7 +97,7 @@ public final class KurucuClient {
     }
 
     public static void openList(Net.KurucuList m) {
-        Minecraft.getInstance().setScreen(new ListScreen(m.entries(), m.range()));
+        Minecraft.getInstance().setScreen(new ListScreen(m.entries(), m.range(), m.exclude()));
     }
 
     /** Kurucu'nun Titanlar menüsü: bütün titanlar; seçilenlere menzil olmadan emir verilir. */
@@ -105,12 +105,14 @@ public final class KurucuClient {
         private static final int ROW = 26, W = 400, BW = 46;
         private final List<Net.TitanEntry> entries;
         private final int range;
+        private final boolean exclude;
         private int scroll;
 
-        ListScreen(List<Net.TitanEntry> entries, int range) {
+        ListScreen(List<Net.TitanEntry> entries, int range, boolean exclude) {
             super(Component.literal("Titanlar"));
             this.entries = entries;
             this.range = range;
+            this.exclude = exclude;
         }
 
         private int left() {
@@ -122,7 +124,7 @@ public final class KurucuClient {
         }
 
         private int visible() {
-            return Math.max(1, (height - top() - 20) / ROW);
+            return Math.max(1, (height - top() - 28) / ROW);
         }
 
         @Override
@@ -131,6 +133,9 @@ public final class KurucuClient {
                     .bounds(width / 2 + W / 2 - 90, 24, 90, 18).build();
             clear.active = entries.stream().anyMatch(Net.TitanEntry::selected);
             addRenderableWidget(clear);
+            // Mod: sadece seçililere ya da seçilenler hariç menzildekilere
+            addRenderableWidget(Button.builder(Component.literal(exclude ? "§cMod: Seçililer hariç" : "§aMod: Sadece seçililer"),
+                    b -> Net.CHANNEL.sendToServer(new Net.KurucuAction(-3, 0))).bounds(left(), height - 22, 150, 18).build());
             // Yok et: emrindeki saf titanlar buhar olup kaybolur
             addRenderableWidget(Button.builder(Component.literal("§cEmrindekileri yok et"), b -> {
                 Net.CHANNEL.sendToServer(new Net.KurucuAction(-2, 0));
@@ -147,13 +152,14 @@ public final class KurucuClient {
             renderBackground(g);
             long count = entries.stream().filter(Net.TitanEntry::selected).count();
             g.drawString(font, "§6§l✦ Titanlar §8(" + entries.size() + ")", left(), 22, 0xFFFFFF);
-            g.drawString(font, count > 0 ? "§7Emirler sadece seçtiğin " + count + " titana gider, menzil yok."
-                    : "§7Seçim yok: emirler " + range + " blok içindeki bütün titanlara gider.", left(), 34, 0xFFFFFF);
+            g.drawString(font, count == 0 ? "§7Seçim yok: emirler " + range + " blok içindeki bütün titanlara gider."
+                    : exclude ? "§7Emirler " + range + " blok içindeki titanlara gider, seçtiğin " + count + " titan hariç."
+                    : "§7Emirler sadece seçtiğin " + count + " titana gider, menzil yok.", left(), 34, 0xFFFFFF);
             if (entries.isEmpty()) g.drawCenteredString(font, "§8Hiç titan yok.", width / 2, height / 2, 0xFFFFFF);
             int x = left(), y = top();
             for (int i = scroll; i < entries.size() && i < scroll + visible(); i++) {
                 Net.TitanEntry e = entries.get(i);
-                g.fill(x, y, x + W, y + ROW - 2, e.selected() ? 0xA0305A30 : 0x80101010);
+                g.fill(x, y, x + W, y + ROW - 2, e.selected() ? (exclude ? 0xA05A3030 : 0xA0305A30) : 0x80101010);
                 boolean shifter = (e.flags() & 1) != 0;
                 String name = e.name().isEmpty() ? "§f" + e.kind()
                         : shifter ? "§e" + e.kind() + " §8(§f" + e.name() + "§8)" : "§e" + e.name() + " §8(" + e.kind() + ")";
@@ -162,8 +168,8 @@ public final class KurucuClient {
                 g.drawString(font, e.state() + " §8• §7" + where, x + 6, y + 13, 0xFFFFFF);
                 int bx = buttonX(), by = y + 3;
                 boolean hover = mouseX >= bx && mouseX < bx + BW && mouseY >= by && mouseY < by + 18;
-                g.fill(bx, by, bx + BW, by + 18, e.selected() ? 0xFF2E7D4F : hover ? 0xFF505050 : 0xFF353535);
-                g.drawCenteredString(font, e.selected() ? "§fSeçili" : "§fSeç", bx + BW / 2, by + 5, 0xFFFFFF);
+                g.fill(bx, by, bx + BW, by + 18, e.selected() ? (exclude ? 0xFF7D2E2E : 0xFF2E7D4F) : hover ? 0xFF505050 : 0xFF353535);
+                g.drawCenteredString(font, e.selected() ? (exclude ? "§fHariç" : "§fSeçili") : "§fSeç", bx + BW / 2, by + 5, 0xFFFFFF);
                 y += ROW;
             }
             super.render(g, mouseX, mouseY, delta);

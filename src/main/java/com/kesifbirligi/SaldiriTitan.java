@@ -793,6 +793,7 @@ public class SaldiriTitan extends ShifterTitan {
     private final java.util.List<KristalKale.Cell> wallCells = new java.util.ArrayList<>();
     private int wallTick, wallPlaced, wallTicks = 50;
     private boolean wallCollapse;
+    private double wallOuter;
 
     /** Saldırı Titanı: 12 blok yüksek, 2 kalın, iç yarıçap 5; bütün gücünü verir, sonunda çöker. */
     private void startWall(ServerPlayer player) {
@@ -814,6 +815,7 @@ public class SaldiriTitan extends ShifterTitan {
         wallPlaced = 0;
         wallTicks = ticks;
         wallCollapse = collapse;
+        wallOuter = KristalKale.outerReach(innerRadius, height, thickness);
         entityData.set(WALLING, true);
         entityData.set(WAS_MOVING, false);
         level().playSound(null, getX(), getY() + 5.0, getZ(), SoundEvents.TURTLE_EGG_BREAK, SoundSource.HOSTILE, 4.0F, 0.5F);
@@ -846,7 +848,9 @@ public class SaldiriTitan extends ShifterTitan {
             BlockPos end = wallCells.get(wallCells.size() - 1).pos();
             wallCells.clear();
             sl.playSound(null, end, SoundEvents.GLASS_PLACE, SoundSource.BLOCKS, 4.0F, 0.5F);
-            // Saldırı: bütün gücünü kaleye verdi, titan çöker, içindeki düşer
+            // Kale bitti: titan kalenin dışına çıkar (içinde mahsur kalmaz)
+            KristalKale.moveOutside(this, wallOuter);
+            // Saldırı: bütün gücünü kaleye verdi, titan dışarıda çöker, içindeki düşer
             if (wallCollapse) collapseSpent();
         }
     }

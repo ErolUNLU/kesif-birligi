@@ -63,6 +63,8 @@ public final class KurucuEmir {
         /** Muhafızlar açık: emrindeki saf titanlar Kurucu'nun etrafında halka olur. */
         boolean guards;
         long summonReady;
+        /** Titanlar menüsü modu: false sadece seçililere, true seçililer hariç menzildekilere. */
+        boolean exclude;
     }
 
     /** Ekrana gönderilen son durum (sadece değişince gönderilir). */
@@ -90,13 +92,35 @@ public final class KurucuEmir {
     /** Kraliyet kanlı Kurucu: insan halinde ya da Kurucu II / Ymir'in içindeyken (15 blokluk formda değil). */
     public static boolean canCommand(ServerPlayer p) {
         if (!p.isAlive() || !holdsFounding(p) || !isRoyal(p) || Titans.inTitanForm(p)) return false;
-        if (p.getVehicle() instanceof ShifterTitan t && t.isShifter(p)) return t instanceof Founder;
+        // Kraliyet kanlı Kurucu her bedende (yetenek ekranından emirleri başka bir titana koyduysa) emir verebilir
         return true;
     }
 
     public static double range(ServerPlayer p) {
         if (p.getVehicle() instanceof ShifterTitan t && t.isShifter(p) && t instanceof Founder f) return f.commandRange();
         return p.getTags().contains(YMIR_TAG) ? 300.0 : 250.0;
+    }
+
+    /** Başka bir Kurucu emir ekranını açtıysa diğerlerinin titan emirleri susar. */
+    public static boolean otherCommanding(ServerPlayer p) {
+        for (Map.Entry<UUID, State> e : STATES.entrySet()) {
+            if (e.getValue().hud && !e.getKey().equals(p.getUUID())) return true;
+        }
+        return false;
+    }
+
+    /** Kraliyet kısayolları (Titan: Dur/Takip/Saldır/Serbest/Titanlarım) Kurucu'da doğrudan Kurucu emri olur, ekran kapalıyken bile. */
+    public static void shortcut(ServerPlayer p, int orderId) {
+        if (!canCommand(p)) return;
+        switch (orderId) {
+            case 8 -> stop(p);
+            case 9 -> come(p);
+            case 10 -> attack(p);
+            case 11 -> free(p);
+            case 12 -> sendList(p);
+            default -> {
+            }
+        }
     }
 
     public static boolean hudOpen(ServerPlayer p) {
@@ -187,7 +211,7 @@ public final class KurucuEmir {
     private static List<Entity> targets(ServerPlayer p) {
         State s = state(p);
         List<Entity> out = new ArrayList<>();
-        if (!s.selected.isEmpty()) {
+        if (!s.selected.isEmpty() && !s.exclude) {
             for (Iterator<UUID> it = s.selected.iterator(); it.hasNext(); ) {
                 Entity e = find(p.server, it.next());
                 if (e == null || !e.isAlive()) {
@@ -206,6 +230,7 @@ public final class KurucuEmir {
         AABB box = p.getBoundingBox().inflate(r);
         for (Entity e : p.serverLevel().getEntities((Entity) null, box, e -> e instanceof PureTitan || e instanceof ShifterTitan)) {
             if (own(p, e) || !commandable(e) || e.distanceToSqr(p) > r * r) continue;
+            if (s.exclude && s.selected.contains(e.getUUID())) continue;
             out.add(e);
         }
         if (out.isEmpty()) p.displayClientMessage(Component.literal("§c✖ " + (int) r + " blok içinde emir verebileceğin bir titan yok."), true);
@@ -324,7 +349,8 @@ public final class KurucuEmir {
 
     private static void report(ServerPlayer p, String word, int count) {
         State s = state(p);
-        String where = s.selected.isEmpty() ? (int) range(p) + " blok içindeki" : "seçili";
+        String where = s.selected.isEmpty() ? (int) range(p) + " blok içindeki"
+                : s.exclude ? (int) range(p) + " blok içindeki seçili olmayan" : "seçili";
         p.displayClientMessage(Component.literal("§6✦ " + word + " §8» §f" + where + " " + count + " titan"), true);
     }
 
@@ -497,7 +523,9 @@ public final class KurucuEmir {
     public static boolean isFounder(@Nullable Entity e) {
         if (e == null || e.level().isClientSide() || e.getServer() == null) return false;
         UUID id = e instanceof ShifterTitan st ? st.getShifter() : e instanceof Player ? e.getUUID() : null;
-        return id != null && Titans.powersOf(e.getServer(), id).contains(TitanPowers.Power.KURUCU);
+        // Sadece kraliyet kanlı Kurucu korunur (Eldian Kurucu'ya saf titanlar dokunabilir)
+        return id != null && Titans.powersOf(e.getServer(), id).contains(TitanPowers.Power.KURUCU)
+                && IdentityData.get(e.getServer()).of(id).blood() == Bloodline.ROYAL;
     }
 
     /** Kurucu'nun kendisi (oyuncu) ya da bedeninin içindeki oyuncu. */
@@ -609,10 +637,20 @@ public final class KurucuEmir {
             Titans.tell(p, "§fMuhafızlar dağıldı, peşinden geliyorlar.");
             return;
         }
+        // Muhafızlar da diğer emirler gibi: seçililer (ya da seçililer hariç) veya menzildeki saf titanlar
+        List<Entity> list = targets(p);
+        if (list.isEmpty()) return;
         int count = 0;
-        for (UUID id : s.controlled) if (p.serverLevel().getEntity(id) instanceof PureTitan t && t.isAlive()) count++;
+        for (Entity e : list) {
+            if (!(e instanceof PureTitan t)) continue;
+            t.applyFounder(p.getUUID());
+            t.setOrderTarget(null);
+            t.setTarget(null);
+            s.controlled.add(t.getUUID());
+            count++;
+        }
         if (count == 0) {
-            p.displayClientMessage(Component.literal("§c✖ Emrinde saf titan yok. Önce Dur, Gel ya da Çağır ile titan topla."), true);
+            p.displayClientMessage(Component.literal("§c✖ Muhafız olabilecek saf titan yok (titan kullanıcıları muhafız olmaz)."), true);
             return;
         }
         s.guards = true;
@@ -727,7 +765,7 @@ public final class KurucuEmir {
             entries.add(new Net.TitanEntry(e.getId(), name, kind, st, e.getBlockX(), e.getBlockY(), e.getBlockZ(),
                     e.level().dimension().location().getPath(), s.selected.contains(e.getUUID()), here, flags));
         }
-        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.KurucuList(entries, (int) range(p)));
+        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.KurucuList(entries, (int) range(p), s.exclude));
     }
 
     /** Menüdeki butonlar: 0 seç/bırak; id -1: seçimi kaldır. */
@@ -736,6 +774,10 @@ public final class KurucuEmir {
         State s = state(p);
         if (id == -2) {
             despawn(p, s);
+        } else if (id == -3) {
+            s.exclude = !s.exclude;
+            p.displayClientMessage(Component.literal(s.exclude ? "§6✦ §fSeçililer hariç: emirler " + (int) range(p) + " blok içindeki seçilmeyenlere gider."
+                    : "§6✦ §fSadece seçililer: emirler seçtiğin titanlara gider."), true);
         } else if (id < 0) {
             s.selected.clear();
             p.displayClientMessage(Component.literal("§6✦ §fSeçim kaldırıldı, emirler " + (int) range(p) + " blok içindekilere gidecek."), true);

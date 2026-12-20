@@ -58,8 +58,8 @@ public final class ShifterHud {
             rl("textures/gui/shifter/abilities_titan_summon_hammer.png")};
     /** Kurucu Titan (15 blok): 1 yere vurma, 2 tekme, 3 korunma, 7 tutma. */
     private static final ResourceLocation[] FOUNDING_ICONS = {
-            rl("textures/gui/shifter/ability_titan_ground_stomp.png"), null, null, null, null, null,
-            rl("textures/gui/shifter/ability_titan_grab_female.png"), null, null};
+            rl("textures/gui/shifter/ability_titan_ground_stomp.png"), null, null,
+            rl("textures/gui/shifter/ability_titan_grab_female.png"), null, null, null, null, null};
     private static final String[] FOUNDING_LABELS = {null, "T", "K", null, null, null, null, null, null};
     /** Kurucu II (eklenti): 4 buhar, 5 dev tekme, 6 patlama (simgesi yok), 8 cehennem sıcağı (Muazzam simgeleri), 9 emir modu. */
     private static final ResourceLocation[] FOUNDING_DEV_ICONS = {
@@ -155,8 +155,9 @@ public final class ShifterHud {
         // DAoT ShifterHealthHUD: kalplerin yerinde yeşil titan can barı
         float ratio = t.getMaxHealth() > 0.0F ? t.getHealth() / t.getMaxHealth() : 0.0F;
         drawBar(g, width / 2 - 91, leftBarY(mc, height), 81, ratio, GREEN);
-        if (t instanceof JawTitan jaw) renderJaw(g, mc, jaw, width, height);
-        else if ((t instanceof KurucuDevTitan || t instanceof YmirTitan) && KurucuClient.open()) renderCommands(g, mc, width, height - SLOT_SIZE - 4, t instanceof KurucuDevTitan);
+        // Kurucu emirleri açıksa hangi bedende olursa olsun bar emirleri gösterir (yetenek ekranından başka titana konmuş olabilir)
+        if (KurucuClient.open()) renderCommands(g, mc, width, height - SLOT_SIZE - 4, t instanceof KurucuDevTitan);
+        else if (t instanceof JawTitan jaw) renderJaw(g, mc, jaw, width, height);
         else if (t instanceof KurucuDevTitan dev) renderFoundingDev(g, mc, dev, width, height);
         else if (t instanceof YmirTitan ymir) renderYmir(g, mc, ymir, width, height);
         else if (t instanceof KurucuTitan founding) renderFounding(g, mc, founding, width, height);
@@ -264,7 +265,7 @@ public final class ShifterHud {
 
     /** Kurucu Titan (15 blok): tutarken/fırlatırken/yerken 7. yuva yanar. */
     private static void renderFounding(GuiGraphics g, Minecraft mc, KurucuTitan t, int width, int height) {
-        int active = t.isGrabbing() || t.isThrowing() || t.isEating() ? 6 : -1;
+        int active = t.isGrabbing() || t.isThrowing() || t.isEating() ? 3 : -1;
         renderBar(g, mc, width, height, active, FOUNDING_ICONS, FOUNDING_LABELS, null, new int[9], new int[9]);
     }
 
@@ -312,9 +313,19 @@ public final class ShifterHud {
         g.drawCenteredString(mc.font, info, width / 2, y - 20, 0xFFFFFF);
     }
 
+    /** Bedenin barı: yetenek ekranındaki yerleşime ve 0 tuşundaki sayfaya göre dizilir. */
     private static void renderBar(GuiGraphics g, Minecraft mc, int width, int height, int active, ResourceLocation[] icons,
                                   @Nullable String[] labels, @Nullable boolean[] lockedSlots, int[] remaining, int[] total) {
-        renderBarAt(g, mc, width, height - SLOT_SIZE - 4, active, icons, labels, lockedSlots, remaining, total);
+        int y = height - SLOT_SIZE - 4;
+        ShifterTitan t = ShifterView.piloted();
+        if (t == null) {
+            renderBarAt(g, mc, width, y, active, icons, labels, lockedSlots, remaining, total);
+            return;
+        }
+        AbilityLoadoutClient.Bar bar = AbilityLoadoutClient.remap(t, active, icons, labels, lockedSlots, remaining, total);
+        renderBarAt(g, mc, width, y, bar.active(), bar.icons(), bar.labels(), bar.locked(), bar.remaining(), bar.total());
+        int x = (width - BAR_WIDTH) / 2 - 22;
+        g.drawString(mc.font, "§6" + (AbilityLoadoutClient.page() + 1), x + 8, y + 7, 0xFFFFFF, true);
     }
 
     private static void renderBarAt(GuiGraphics g, Minecraft mc, int width, int y, int active, ResourceLocation[] icons,

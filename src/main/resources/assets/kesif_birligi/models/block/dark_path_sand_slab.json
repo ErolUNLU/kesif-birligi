@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "kesif_birligi:block/dark_path_sand",
+    "top": "kesif_birligi:block/dark_path_sand",
+    "side": "kesif_birligi:block/dark_path_sand"
+  }
+}

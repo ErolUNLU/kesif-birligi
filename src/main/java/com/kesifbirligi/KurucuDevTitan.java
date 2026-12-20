@@ -121,6 +121,11 @@ public class KurucuDevTitan extends KurucuTitan implements KurucuEmir.Founder {
     }
 
     @Override
+    protected int mapSlot(int slot) {
+        return slot;
+    }
+
+    @Override
     public double commandRange() {
         return 250.0;
     }

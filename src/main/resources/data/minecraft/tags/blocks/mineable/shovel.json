@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "kesif_birligi:path_sand",
+    "kesif_birligi:dark_path_sand",
+    "kesif_birligi:path_sand_slab",
+    "kesif_birligi:dark_path_sand_slab"
+  ]
+}

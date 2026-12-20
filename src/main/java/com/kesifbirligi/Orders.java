@@ -27,7 +27,8 @@ import java.util.UUID;
 public class Orders {
     public static final String[] NAMES = {"Sasageyo!", "Hücum!", "Erwin'in Konuşması", "Kraliyet Çığlığı",
             "Fişek Rengi", "Savaş İçgüdüsü", "Adrenalin Patlaması", "Kapüşon",
-            "Titan: Dur", "Titan: Takip", "Titan: Saldır", "Titan: Serbest", "Titanlarım", "Titan Gizliliği", "Kurucu Emirleri"};
+            "Titan: Dur", "Titan: Takip", "Titan: Saldır", "Titan: Serbest", "Titanlarım", "Titan Gizliliği", "Kurucu Emirleri",
+            "Yollar: Gir/Çık", "Yollar'a Götür", "Herkesi Götür"};
     // Erwin'in konuşması sırasında zamanlı bildirimler (tick cinsinden)
     private static final int[] LINE_TICKS = {0, 80, 160, 240, 320, 380, 440, 560};
     private static final String[] LINES = {
@@ -39,7 +40,7 @@ public class Orders {
             "Askerlerim, haykırın!",
             "Askerlerim, İleri!!",
             "§lİleriiiiiiiiiiiiii!!!"};
-    private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1, 0, 0, 0, 0, 0, 0, 0};
+    private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     private static final int MAX_POWER = 600; // 30 saniyelik güç
 
     private static final Map<String, Long> COOLDOWN = new HashMap<>();
@@ -75,9 +76,10 @@ public class Orders {
         if (blood == Bloodline.ACKERMAN) mask |= 0b1100000;
         if (p.getMainHandItem().getItem() instanceof FlareGunItem) mask |= 0b10000;
         if (p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof CloakItem) mask |= 1 << 7;
-        if (!Titans.owned(p).isEmpty()) mask |= 0b11111 << 8;
+        // Kurucu'da bu beşi Kurucu emirlerinin içinde; başka bir Kurucu emir verirken de titanlar dinlemez
+        if (!Titans.owned(p).isEmpty() && !KurucuEmir.canCommand(p) && !KurucuEmir.otherCommanding(p)) mask |= 0b11111 << 8;
         if (ShifterStamina.isShifter(p)) mask |= 1 << 13;
-        if (KurucuEmir.canCommand(p)) mask |= 1 << 14;
+        if (KurucuEmir.canCommand(p)) mask |= 0b1111 << 14; // Kurucu emirleri + Yollar
         return mask;
     }
 
@@ -97,6 +99,16 @@ public class Orders {
             return;
         }
         if (id >= NAMES.length) return;
+        if (id >= 8 && id <= 12) {
+            if (KurucuEmir.canCommand(p)) {
+                KurucuEmir.shortcut(p, id);
+                return;
+            }
+            if (KurucuEmir.otherCommanding(p) && !Titans.owned(p).isEmpty()) {
+                p.displayClientMessage(Component.literal("§c✖ Kurucu emir veriyor, titanların seni dinlemiyor."), true);
+                return;
+            }
+        }
         if ((mask & (1 << id)) == 0) {
             // Kısayol tuşundan gelir (çark zaten izinli olmayanı göstermez)
             p.displayClientMessage(Component.literal("§c✖ " + NAMES[id] + " emrini şu an kullanamazsın."), true);
@@ -121,6 +133,18 @@ public class Orders {
         }
         if (id == 14) {
             KurucuEmir.toggleHud(p);
+            return;
+        }
+        if (id == 15) {
+            Paths.toggle(p);
+            return;
+        }
+        if (id == 16) {
+            Paths.openList(p);
+            return;
+        }
+        if (id == 17) {
+            Paths.bringAll(p);
             return;
         }
         if (id >= 8) {

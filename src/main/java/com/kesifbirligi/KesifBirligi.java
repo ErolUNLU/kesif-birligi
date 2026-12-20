@@ -119,6 +119,32 @@ public class KesifBirligi {
                     java.util.stream.Stream.concat(BANNERS.values().stream(), WALL_BANNERS.values().stream())
                             .map(RegistryObject::get).toArray(net.minecraft.world.level.block.Block[]::new)).build(null));
     /** Zırh İksiri (DAoT): eşya, yere konmuş hali ve blok varlığı. */
+    // Yollar boyutu (DAoT): kum, koyu kum ve yarım blokları
+    public static final DeferredRegister<com.mojang.serialization.Codec<? extends net.minecraft.world.level.chunk.ChunkGenerator>> CHUNK_GENERATORS =
+            DeferredRegister.create(Registries.CHUNK_GENERATOR, MODID);
+    public static final RegistryObject<com.mojang.serialization.Codec<PathsChunkGenerator>> PATHS_GENERATOR =
+            CHUNK_GENERATORS.register("paths", () -> PathsChunkGenerator.CODEC);
+    public static final RegistryObject<net.minecraft.world.level.block.Block> PATH_SAND = pathBlock("path_sand",
+            () -> new net.minecraft.world.level.block.SandBlock(13952753, pathProps()));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> DARK_PATH_SAND = pathBlock("dark_path_sand",
+            () -> new net.minecraft.world.level.block.SandBlock(13952753, pathProps()));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> PATH_SAND_SLAB = pathBlock("path_sand_slab",
+            () -> new net.minecraft.world.level.block.SlabBlock(pathProps()));
+    public static final RegistryObject<net.minecraft.world.level.block.Block> DARK_PATH_SAND_SLAB = pathBlock("dark_path_sand_slab",
+            () -> new net.minecraft.world.level.block.SlabBlock(pathProps()));
+
+    private static net.minecraft.world.level.block.state.BlockBehaviour.Properties pathProps() {
+        return net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().strength(0.5F)
+                .sound(net.minecraft.world.level.block.SoundType.SAND).mapColor(net.minecraft.world.level.material.MapColor.SAND);
+    }
+
+    private static RegistryObject<net.minecraft.world.level.block.Block> pathBlock(String id,
+                                                                                   java.util.function.Supplier<net.minecraft.world.level.block.Block> block) {
+        RegistryObject<net.minecraft.world.level.block.Block> registered = BLOCKS.register(id, block);
+        ITEMS.register(id, () -> new net.minecraft.world.item.BlockItem(registered.get(), new Item.Properties()));
+        return registered;
+    }
+
     public static final RegistryObject<net.minecraft.world.level.block.Block> ARMOR_POTION_BLOCK = BLOCKS.register("armor_potion", ArmorPotionBlock::new);
     public static final RegistryObject<net.minecraft.world.level.block.entity.BlockEntityType<ArmorPotionBlock.Entity>> ARMOR_POTION_BE =
             BLOCK_ENTITIES.register("armor_potion", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(ArmorPotionBlock.Entity::new,
@@ -287,6 +313,7 @@ public class KesifBirligi {
         BLOCK_ENTITIES.register(bus);
         RECIPE_SERIALIZERS.register(bus);
         PARTICLES.register(bus);
+        CHUNK_GENERATORS.register(bus);
         bus.addListener(KesifBirligi::attributes);
     }
 

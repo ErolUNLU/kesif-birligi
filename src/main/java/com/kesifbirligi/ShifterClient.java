@@ -113,9 +113,11 @@ public class ShifterClient {
             boolean pressed = false;
             while (ClientSetup.ABILITY_KEYS[i].consumeClick()) pressed = true;
             if (!pressed || t.isDismounting()) continue;
-            int target = i == 0 && t instanceof JawTitan ? JawLockOn.targetId() : -1;
-            Net.CHANNEL.sendToServer(new Net.ShifterAbility(i + 1, target));
-            if (i == 0 && t instanceof JawTitan jaw) {
+            // Yetenek ekranındaki yerleşime göre bu tuşta Çene'nin atılması varsa kilit hedefi ve sıçrama burada da
+            boolean pounce = t instanceof JawTitan && !KurucuClient.open() && AbilityLoadoutClient.isBodySlot(t, i, 1);
+            int target = pounce ? JawLockOn.targetId() : -1;
+            Net.CHANNEL.sendToServer(new Net.ShifterAbility(i + 1, target, AbilityLoadoutClient.page()));
+            if (pounce && t instanceof JawTitan jaw) {
                 Vec3 aim = JawLockOn.aimDirection(jaw);
                 jaw.startPounceLeapClient(aim.x, aim.z, target);
             }

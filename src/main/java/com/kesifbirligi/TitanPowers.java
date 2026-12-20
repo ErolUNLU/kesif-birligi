@@ -54,6 +54,13 @@ public class TitanPowers extends SavedData {
     public record Holder(UUID id, boolean villager) {}
 
     public final Map<Power, Holder> map = new EnumMap<>(Power.class);
+    /** Gücün alındığı sıra: bir kişinin ilk aldığı güç bedenidir, diğerleri yetenek ekranında. */
+    private final Map<Power, Long> order = new EnumMap<>(Power.class);
+    private long nextOrder = 1L;
+
+    public long orderOf(Power power) {
+        return order.getOrDefault(power, 0L);
+    }
 
     public static TitanPowers get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(TitanPowers::load, TitanPowers::new, "kesif_birligi_titans");
@@ -64,8 +71,13 @@ public class TitanPowers extends SavedData {
     }
 
     public void set(Power power, @Nullable Holder holder) {
-        if (holder == null) map.remove(power);
-        else map.put(power, holder);
+        if (holder == null) {
+            map.remove(power);
+            order.remove(power);
+        } else {
+            map.put(power, holder);
+            order.put(power, nextOrder++);
+        }
         setDirty();
     }
 
@@ -73,6 +85,7 @@ public class TitanPowers extends SavedData {
     public int removeAll(UUID id) {
         int before = map.size();
         map.values().removeIf(h -> h.id().equals(id));
+        order.keySet().removeIf(p -> !map.containsKey(p));
         if (map.size() != before) setDirty();
         return before - map.size();
     }
@@ -81,8 +94,13 @@ public class TitanPowers extends SavedData {
         TitanPowers data = new TitanPowers();
         for (String key : tag.getAllKeys()) {
             Power p = Power.byId(key);
+            if (p == null) continue;
             CompoundTag e = tag.getCompound(key);
-            if (p != null && e.hasUUID("Id")) data.map.put(p, new Holder(e.getUUID("Id"), e.getBoolean("Villager")));
+            if (!e.hasUUID("Id")) continue;
+            data.map.put(p, new Holder(e.getUUID("Id"), e.getBoolean("Villager")));
+            long o = e.getLong("Order");
+            data.order.put(p, o);
+            data.nextOrder = Math.max(data.nextOrder, o + 1);
         }
         return data;
     }
@@ -93,6 +111,7 @@ public class TitanPowers extends SavedData {
             CompoundTag e = new CompoundTag();
             e.putUUID("Id", h.id());
             e.putBoolean("Villager", h.villager());
+            e.putLong("Order", orderOf(p));
             tag.put(p.id, e);
         });
         return tag;

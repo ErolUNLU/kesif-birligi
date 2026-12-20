@@ -73,6 +73,11 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     private static final EntityDataAccessor<Integer> FOUNDER_CMD = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     /** Kurucu emrinin hedefinin yeri (Gel: Kurucu, Saldır: hedef). */
     private static final EntityDataAccessor<org.joml.Vector3f> FOUNDER_POS = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.VECTOR3);
+    /** Başka bir gücün bu bedende kullanılan yetenekleri: 1 hücum (Zırhlı), 2 bilinç aktarımı (Zırhlı). */
+    private static final EntityDataAccessor<Integer> CROSS_FLAGS = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    /** Hücumda koşulan tik (hız 200 tikte 1,5 kata çıkar). */
+    private static final EntityDataAccessor<Integer> CROSS_CHARGE = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    public static final int CROSS_BREACH = 1, CROSS_SHIELD = 2;
     protected static final int DISMOUNTING = 1, ATTACKING = 2, MOVING = 4, CROUCHING = 8, DEFEATED = 16, INCAPACITATED = 32,
             FALLING = 64, LANDING = 128, JUMPING = 256, LOW_STAMINA = 512, RUNNING = 1024, BLINDED = 2048, SLIDING = 4096,
             IMPALED = 8192, KNOCKED = 16384;
@@ -376,6 +381,35 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         return 1.0F;
     }
 
+    // ---------- Başka güçlerin yetenekleri (CrossAbilities) ----------
+
+    public boolean crossFlag(int bit) {
+        return (entityData.get(CROSS_FLAGS) & bit) != 0;
+    }
+
+    public void setCrossFlag(int bit, boolean on) {
+        int f = entityData.get(CROSS_FLAGS);
+        int next = on ? f | bit : f & ~bit;
+        if (next != f) entityData.set(CROSS_FLAGS, next);
+        if (bit == CROSS_BREACH && !on) setCrossCharge(0);
+    }
+
+    public int crossCharge() {
+        return entityData.get(CROSS_CHARGE);
+    }
+
+    public void setCrossCharge(int ticks) {
+        if (entityData.get(CROSS_CHARGE) != ticks) entityData.set(CROSS_CHARGE, ticks);
+    }
+
+    /** Hücumdayken önden gelen titan vuruşu: hasarın beşte biri. */
+    private boolean crossBreachFront(Entity attacker) {
+        if (!crossFlag(CROSS_BREACH)) return false;
+        double yaw = Math.toRadians(getYRot());
+        Vec3 to = new Vec3(attacker.getX() - getX(), 0.0, attacker.getZ() - getZ());
+        return to.lengthSqr() > 1.0E-4 && to.normalize().dot(new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw))) > 0.3;
+    }
+
     // ---------- Kurucu emri (Dur, Gel, Saldır) ----------
 
     public int founderCommand() {
@@ -546,6 +580,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         entityData.define(HIT_SLOW, 0);
         entityData.define(KNOCKED_YAW, 0.0F);
         entityData.define(FOUNDER_CMD, 0);
+        entityData.define(CROSS_FLAGS, 0);
+        entityData.define(CROSS_CHARGE, 0);
         entityData.define(FOUNDER_POS, new org.joml.Vector3f());
     }
 
@@ -936,6 +972,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     protected Vec3 getRiddenInput(Player player, Vec3 travel) {
         if (isTransforming() || isDismounting() || isDefeated() || isSliding() || isImpaled() || isKnocked() || riddenInputBlocked()) return Vec3.ZERO;
         if (founderLocked()) return founderWalking() ? new Vec3(0.0, 0.0, 1.0) : Vec3.ZERO;
+        if (crossFlag(CROSS_SHIELD)) return Vec3.ZERO;
         float forward = player.zza, strafe = player.xxa * strafeScale();
         if (forward == 0.0F && strafe == 0.0F) return Vec3.ZERO;
         // Kameraya göre yön, titanın kendi yönüne çevrilir
@@ -949,6 +986,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         boolean run = isRunning() && !isTitanCrouching() && !(isTitanAttacking() && fullBodyAttack(attackNumber()));
         if (founderLocked()) run = founderPos().subtract(position()).horizontalDistance() > 40.0 && runSpeed() > walkSpeed();
         double target = isTitanCrouching() ? walkSpeed() * 0.5 : run ? runSpeed() : walkSpeed();
+        if (run && crossFlag(CROSS_BREACH)) target = target * (1.0 + 0.5 * Math.min(1.0, crossCharge() / 200.0));
         double step = speedLerp();
         currentSpeed = currentSpeed < target ? Math.min(currentSpeed + step, target) : Math.max(currentSpeed - step, target);
         double speed = currentSpeed;
@@ -1429,14 +1467,16 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
         Entity attacker = source.getEntity();
         if (attacker != null && (isShifter(attacker) || attacker.getVehicle() == this)) return false;
-        if (damageImmune()) return false;
+        if (damageImmune() || crossFlag(CROSS_SHIELD)) return false;
         if (source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypeTags.IS_EXPLOSION)) return false;
         if (attacker instanceof LivingEntity && ShifterDodge.inIFrames(this)) return false;
         // Saf titanlar Kurucu'nun bedenine hiç hasar veremez
         if (attacker instanceof PureTitan && KurucuEmir.isFounder(this)) return false;
         if (attacker instanceof ShifterTitan) {
             KurucuEmir.founderBodyHit(this, attacker);
-            takeTitanDamage(titanDamageScale(attacker, amount), attacker);
+            float scaled = titanDamageScale(attacker, amount);
+            if (crossBreachFront(attacker)) scaled *= 0.2F;
+            takeTitanDamage(scaled, attacker);
             // DAoT: başka bir titanın vuruşunda sendeler ve bir saniye yavaşlar
             if (!isDefeated()) {
                 triggerHitReaction(attacker, false, false);
@@ -1902,7 +1942,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (isRemoved()) return;
 
         if (bossBar != null) {
-            if (!isDefeated() && getHealth() < getMaxHealth()) setHealth(Math.min(getMaxHealth(), getHealth() + regenPerTick()));
+            float regen = crossFlag(CROSS_SHIELD) ? 0.15F : regenPerTick();
+            if (!isDefeated() && getHealth() < getMaxHealth()) setHealth(Math.min(getMaxHealth(), getHealth() + regen));
             bossBar.setProgress(Mth.clamp(getHealth() / getMaxHealth(), 0.0F, 1.0F));
             for (ServerPlayer sp : sl.players()) {
                 if (sp.distanceToSqr(this) < 128.0 * 128.0) bossBar.addPlayer(sp);

@@ -374,6 +374,33 @@ public class Titans {
         if (isVillagerLike(e) && e.getServer() != null) TitanPowers.get(e.getServer()).removeAll(e.getUUID());
     }
 
+    /**
+     * Yenik düşüp yorgun kalan (Halsizlik V) titan kullanıcısını başka bir titan kullanıcısı öldürürse ölenin bütün güçleri,
+     * alındığı sırayla öldürenin güçlerinin arkasına geçer. Gücü olmayan biri öldürürse bir şey olmaz.
+     */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void exhaustedKill(LivingDeathEvent event) {
+        if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer victim)) return;
+        MinecraftServer server = victim.server;
+        List<TitanPowers.Power> taken = powersOf(server, victim.getUUID());
+        if (taken.isEmpty()) return;
+        net.minecraft.world.effect.MobEffectInstance tired = victim.getEffect(MobEffects.WEAKNESS);
+        if (tired == null || tired.getAmplifier() < 4) return;
+        Entity source = event.getSource().getEntity();
+        ServerPlayer killer = null;
+        if (source instanceof ServerPlayer sp) killer = sp;
+        else if (source instanceof ShifterTitan st && st.getControllingPassenger() instanceof ServerPlayer sp && st.isShifter(sp)) killer = sp;
+        if (killer == null || killer == victim || powersOf(server, killer.getUUID()).isEmpty()) return;
+        TitanPowers powers = TitanPowers.get(server);
+        for (TitanPowers.Power pw : taken) powers.set(pw, new TitanPowers.Holder(killer.getUUID(), false));
+        if (taken.contains(TitanPowers.Power.CENE)) JawTitan.assignRandomVariant(killer, -1);
+        AbilityLoadout.powersChanged(victim);
+        AbilityLoadout.powersChanged(killer);
+        String names = String.join(", ", taken.stream().map(pw -> pw.label).toList());
+        server.getPlayerList().broadcastSystemMessage(Component.literal("§6§l⚡ " + rpName(server, killer.getUUID())
+                + " §6yorgun düşen " + rpName(server, victim.getUUID()) + "'i öldürüp güçlerini aldı! §e(" + names + ")"), false);
+    }
+
     /** Vanilla ya da MCA köylüsü. */
     public static boolean isVillagerLike(Entity e) {
         if (e instanceof Villager) return true;
@@ -431,6 +458,7 @@ public class Titans {
     }
 
     public static void transform(LivingEntity e, @Nullable UUID owner) {
+        if (Paths.inPaths(e)) return; // Yollar'a titan giremez
         if (!(e.level() instanceof ServerLevel level)) return;
         clearInjection(e);
         if (Cuffs.isCuffed(e)) Cuffs.uncuff(e, null);
@@ -496,10 +524,26 @@ public class Titans {
     public static List<TitanPowers.Power> powersOf(@Nullable MinecraftServer server, UUID id) {
         List<TitanPowers.Power> list = new ArrayList<>();
         if (server == null) return list;
-        for (Map.Entry<TitanPowers.Power, TitanPowers.Holder> e : TitanPowers.get(server).map.entrySet()) {
+        TitanPowers data = TitanPowers.get(server);
+        for (Map.Entry<TitanPowers.Power, TitanPowers.Holder> e : data.map.entrySet()) {
             if (e.getValue().id().equals(id)) list.add(e.getKey());
         }
+        // Alındığı sıraya göre: ilk güç beden
+        list.sort(Comparator.comparingLong(data::orderOf));
         return list;
+    }
+
+    /** Bedeni olan güçler (henüz bedeni olmayanlar dönüşemez). */
+    public static boolean hasBody(TitanPowers.Power p) {
+        return p == TitanPowers.Power.KURUCU || p == TitanPowers.Power.SALDIRI || p == TitanPowers.Power.ZIRHLI
+                || p == TitanPowers.Power.CENE || p == TitanPowers.Power.SAVAS_CEKICI;
+    }
+
+    /** Dönüşünce girilecek beden: alınan ilk (bedeni olan) güç. */
+    @Nullable
+    public static TitanPowers.Power bodyPower(@Nullable MinecraftServer server, UUID id) {
+        for (TitanPowers.Power p : powersOf(server, id)) if (hasBody(p)) return p;
+        return null;
     }
 
     public static void inherit(PureTitan titan, List<TitanPowers.Power> taken, @Nullable EntityType<?> eatenType, int eatenJawVariant) {
@@ -517,6 +561,7 @@ public class Titans {
         ServerPlayer human = humanId != null ? server.getPlayerList().getPlayer(humanId) : null;
         if (human != null && inTitanForm(human)) {
             for (TitanPowers.Power p : taken) powers.set(p, new TitanPowers.Holder(human.getUUID(), false));
+            AbilityLoadout.powersChanged(human);
             // DAoT: Çene yeni sahibine yenen kişininkinden farklı rastgele bir varyantla geçer
             if (taken.contains(TitanPowers.Power.CENE)) JawTitan.assignRandomVariant(human, eatenJawVariant);
             leaveForm(human, false);
@@ -744,6 +789,10 @@ public class Titans {
 
     private static void attackOrder(ServerPlayer p, List<PureTitan> titans) {
         final LivingEntity look = attackLook(p);
+        if (KurucuEmir.isFounder(look) || look instanceof ShifterTitan founderBody && KurucuEmir.isFounder(founderBody)) {
+            p.displayClientMessage(Component.literal("§c✖ Titanların Kurucu'ya saldırmaz."), true);
+            return;
+        }
         List<UUID> q = queue(p);
         boolean ongoing = titans.stream().anyMatch(PureTitan::isOrdered);
 
@@ -1213,6 +1262,7 @@ public class Titans {
         String old = held.isEmpty() ? "gücü yoktu" : held.get(0).label;
         powers.removeAll(target.getUUID());
         powers.set(power, new TitanPowers.Holder(target.getUUID(), false));
+        AbilityLoadout.powersChanged(target);
         if (ShifterStamina.isShifter(target)) {
             ShifterStamina.set(target, Math.min(ShifterStamina.get(target), ShifterStamina.maxStamina(target)));
         }
@@ -1226,12 +1276,15 @@ public class Titans {
         ServerPlayer target = PlayerArg.resolve(ctx, "isim");
         TitanPowers powers = TitanPowers.get(ctx.getSource().getServer());
         if (!free(ctx, powers, power)) return 0;
-        if (!single(ctx, target.getUUID(), rpName(target.server, target.getUUID()))) return 0;
+        boolean extra = !powersOf(target.server, target.getUUID()).isEmpty();
         powers.set(power, new TitanPowers.Holder(target.getUUID(), false));
+        AbilityLoadout.powersChanged(target);
         String name = rpName(target.server, target.getUUID());
         String note = power == TitanPowers.Power.CENE ? " §7(" + JawTitan.assignRandomVariant(target, -1) + ")" : "";
-        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + " artık §6" + power.label + "§a gücüne sahip." + note), true);
-        target.sendSystemMessage(Component.literal("§6⚡ " + power.label + " gücü sana geçti."));
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + " artık §6" + power.label + "§a gücüne sahip."
+                + (extra ? " §7(ek güç)" : "") + note), true);
+        target.sendSystemMessage(Component.literal("§6⚡ " + power.label + " gücü sana geçti."
+                + (extra ? " §7Yeteneklerini yetenek ekranından (K) yerleştirebilirsin." : "")));
         return 1;
     }
 
@@ -1327,6 +1380,7 @@ public class Titans {
             }
             if (variant.equals("ymir")) p.addTag(KurucuEmir.YMIR_TAG);
             else p.removeTag(KurucuEmir.YMIR_TAG);
+            AbilityLoadout.sync(p);
             boolean royal = IdentityData.get(p.server).of(p.getUUID()).blood() == Bloodline.ROYAL;
             ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + TitanPowers.Power.KURUCU.label + " varyantı " + variant + " olarak ayarlandı."
                     + (royal ? "" : " §7(Kraliyet kanın olmadığı için yine 15 blokluk Kurucu Titan'a dönüşürsün.)")), false);
@@ -1347,7 +1401,10 @@ public class Titans {
             ctx.getSource().sendFailure(Component.literal(power.label + " zaten kimsede değil."));
             return 0;
         }
+        UUID holderId = powers.map.get(power).id();
         powers.set(power, null);
+        ServerPlayer holder = ctx.getSource().getServer().getPlayerList().getPlayer(holderId);
+        if (holder != null) AbilityLoadout.powersChanged(holder);
         ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + power.label + " gücü kaldırıldı."), true);
         return 1;
     }
@@ -1356,6 +1413,7 @@ public class Titans {
         TitanPowers powers = TitanPowers.get(ctx.getSource().getServer());
         ServerPlayer target = PlayerArg.resolve(ctx, "hedef");
         int n = powers.removeAll(target.getUUID());
+        AbilityLoadout.powersChanged(target);
         if (n == 0) {
             ctx.getSource().sendFailure(Component.literal("Bu oyuncuda titan gücü yok."));
             return 0;

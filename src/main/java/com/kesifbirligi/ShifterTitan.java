@@ -69,6 +69,10 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     private static final EntityDataAccessor<Integer> HIT_SLOW = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     /** DAoT DATA_KNOCKED_YAW: yere serilen titanın kilitli yönü. */
     private static final EntityDataAccessor<Float> KNOCKED_YAW = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.FLOAT);
+    /** Kurucu emri: 0 yok, 1 Dur, 2 Gel, 3 Saldır. */
+    private static final EntityDataAccessor<Integer> FOUNDER_CMD = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    /** Kurucu emrinin hedefinin yeri (Gel: Kurucu, Saldır: hedef). */
+    private static final EntityDataAccessor<org.joml.Vector3f> FOUNDER_POS = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.VECTOR3);
     protected static final int DISMOUNTING = 1, ATTACKING = 2, MOVING = 4, CROUCHING = 8, DEFEATED = 16, INCAPACITATED = 32,
             FALLING = 64, LANDING = 128, JUMPING = 256, LOW_STAMINA = 512, RUNNING = 1024, BLINDED = 2048, SLIDING = 4096,
             IMPALED = 8192, KNOCKED = 16384;
@@ -123,8 +127,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         noCulling = true;
         setPersistenceRequired();
         setMaxUpStep(5.0F);
-        nape = new ShifterPart(this, true, 1.15F);
-        eye = new ShifterPart(this, false, 1.15F);
+        nape = new ShifterPart(this, true, partSize());
+        eye = new ShifterPart(this, false, partSize());
         parts = new ShifterPart[]{nape, eye};
         setId(getId());
     }
@@ -349,6 +353,62 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         return visualHeight() + 6.0;
     }
 
+    /** Ense ve göz kutularının boyu (Kurucu II ve Ymir: 4,67). */
+    protected float partSize() {
+        return 1.15F;
+    }
+
+    /** Modelin çizim ölçeği (Kurucu II: 4,67 kat büyük çizilir, kutusu aynı kalır). */
+    public double renderScale() {
+        return 1.0;
+    }
+
+    /** Yana yürüme girdisinin çarpanı (Ymir: 0,2). */
+    protected float strafeScale() {
+        return 1.0F;
+    }
+
+    // ---------- Kurucu emri (Dur, Gel, Saldır) ----------
+
+    public int founderCommand() {
+        return entityData.get(FOUNDER_CMD);
+    }
+
+    /** Kurucu'nun emri altında: binici yürüyemez, saldıramaz, yetenek kullanamaz, çıkamaz. */
+    public boolean founderLocked() {
+        return founderCommand() != 0;
+    }
+
+    public Vec3 founderPos() {
+        org.joml.Vector3f v = entityData.get(FOUNDER_POS);
+        return new Vec3(v.x(), v.y(), v.z());
+    }
+
+    /** Sunucu: emri ve hedefin yerini ayarlar (0: emir kalkar). */
+    public void setFounderCommand(int cmd, @Nullable Vec3 pos) {
+        if (entityData.get(FOUNDER_CMD) != cmd) entityData.set(FOUNDER_CMD, cmd);
+        if (pos != null && pos.distanceToSqr(founderPos()) > 0.25) {
+            entityData.set(FOUNDER_POS, new org.joml.Vector3f((float) pos.x, (float) pos.y, (float) pos.z));
+        }
+        if (cmd != 0) {
+            setFlag(RUNNING, false);
+            crouchInput = false;
+        }
+    }
+
+    /** Emirle kendiliğinden yürürken durulacak uzaklık. */
+    private double founderStopDistance() {
+        return founderCommand() == 3 ? Math.max(6.0, 14.0 * reachScale() * 0.6) : 12.0 + getBbWidth() + visualHeight() * 0.2;
+    }
+
+    /** Gel ve Saldır: hedefe doğru kendiliğinden yürüyor mu. */
+    public boolean founderWalking() {
+        int cmd = founderCommand();
+        if (cmd != 2 && cmd != 3) return false;
+        Vec3 to = founderPos().subtract(position());
+        return to.horizontalDistance() > founderStopDistance();
+    }
+
     /** Çıkış duruşunda kamera oyuncuya kaymadan geçer (Savaş Çekici: oyuncu uzaktaki kristalde). */
     public boolean instantEject() {
         return false;
@@ -357,6 +417,11 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** Ense önden kesilemez (Savaş Çekici'nin ipi her yönden kesilir). */
     protected boolean napeFrontGuard() {
         return true;
+    }
+
+    /** Önden kesme yasağının ölçüldüğü nokta (Ymir: ense titandan 80 blok önde olduğu için ensenin kendisi). */
+    protected Vec3 napeGuardCenter() {
+        return position();
     }
 
     /** Yenik düşünce binicinin durduğu yer (Savaş Çekici: kristalin içi). */
@@ -472,6 +537,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         entityData.define(HIT_REACTION, 0);
         entityData.define(HIT_SLOW, 0);
         entityData.define(KNOCKED_YAW, 0.0F);
+        entityData.define(FOUNDER_CMD, 0);
+        entityData.define(FOUNDER_POS, new org.joml.Vector3f());
     }
 
     protected boolean flag(int bit) {
@@ -832,6 +899,10 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** X tuşu titan halindeyken: çıkış duruşu / geri girme (DAoT startDismounting / cancelDismounting). */
     public void toggleDismount(ServerPlayer p) {
         if (!isShifter(p) || isDefeated() || isIncapacitated() || isTransforming() || isImpaled() || isKnocked() || dismountBlocked() || dismountToggleCooldown > 0) return;
+        if (founderLocked()) {
+            p.displayClientMessage(Component.literal("§6✦ Kurucu'nun emri altındasın, titandan çıkamazsın."), true);
+            return;
+        }
         dismountToggleCooldown = 20;
         boolean out = !isDismounting();
         if (out) {
@@ -856,7 +927,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     @Override
     protected Vec3 getRiddenInput(Player player, Vec3 travel) {
         if (isTransforming() || isDismounting() || isDefeated() || isSliding() || isImpaled() || isKnocked() || riddenInputBlocked()) return Vec3.ZERO;
-        float forward = player.zza, strafe = player.xxa;
+        if (founderLocked()) return founderWalking() ? new Vec3(0.0, 0.0, 1.0) : Vec3.ZERO;
+        float forward = player.zza, strafe = player.xxa * strafeScale();
         if (forward == 0.0F && strafe == 0.0F) return Vec3.ZERO;
         // Kameraya göre yön, titanın kendi yönüne çevrilir
         float rel = (float) Math.toRadians(player.getYRot() - getYRot());
@@ -867,6 +939,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     @Override
     protected float getRiddenSpeed(Player player) {
         boolean run = isRunning() && !isTitanCrouching() && !(isTitanAttacking() && fullBodyAttack(attackNumber()));
+        if (founderLocked()) run = founderPos().subtract(position()).horizontalDistance() > 40.0 && runSpeed() > walkSpeed();
         double target = isTitanCrouching() ? walkSpeed() * 0.5 : run ? runSpeed() : walkSpeed();
         double step = speedLerp();
         currentSpeed = currentSpeed < target ? Math.min(currentSpeed + step, target) : Math.max(currentSpeed - step, target);
@@ -884,6 +957,18 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             setYRot(yaw);
             yBodyRot = yaw;
             yHeadRot = yaw;
+            return;
+        }
+        if (founderLocked()) {
+            // Kurucu emri: titan hedefe döner (Dur'da olduğu yönde kalır)
+            Vec3 to = founderPos().subtract(position());
+            if (founderCommand() != 1 && to.horizontalDistanceSqr() > 1.0) {
+                float target = (float) (Math.atan2(-to.x, to.z) * Mth.RAD_TO_DEG);
+                float yaw = getYRot() + 0.25F * Mth.wrapDegrees(target - getYRot());
+                setYRot(yaw);
+                yBodyRot = yaw;
+                yHeadRot = yaw;
+            }
             return;
         }
         if (steerRidden(player)) return;
@@ -911,7 +996,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** Zıplama: istemcide hemen (fizik), sunucuda paketle (ses, animasyon). */
     public void triggerJump(Player player) {
         if (!onGround() || isTransforming() || isDismounting() || isDefeated() || isIncapacitated() || isTitanFalling()
-                || jumpAnimTicks > 0 || jumpCooldown > 0 || clientInJumpArc || jumpBlocked() || isImpaled() || isKnocked()) return;
+                || jumpAnimTicks > 0 || jumpCooldown > 0 || clientInJumpArc || jumpBlocked() || isImpaled() || isKnocked() || founderLocked()) return;
         double dirX = 0.0, dirZ = 0.0;
         float forward = player.zza, strafe = player.xxa;
         if (Math.abs(forward) > 0.01F || Math.abs(strafe) > 0.01F) {
@@ -1475,7 +1560,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (napeCooldown.containsKey(attacker.getUUID())) return false;
         // Önden ense kesilmez
         double yaw = Math.toRadians(yBodyRot);
-        double tx = attacker.getX() - getX(), tz = attacker.getZ() - getZ(), len = Math.sqrt(tx * tx + tz * tz);
+        Vec3 guard = napeGuardCenter();
+        double tx = attacker.getX() - guard.x, tz = attacker.getZ() - guard.z, len = Math.sqrt(tx * tx + tz * tz);
         if (napeFrontGuard() && len > 0.01 && (-Math.sin(yaw) * tx + Math.cos(yaw) * tz) / len > 0.5) return false;
         if (!BladeItem.isLoaded(attacker.getMainHandItem())) {
             if (attacker instanceof Player p) p.displayClientMessage(Component.literal("§7Enseyi kesmek için bıçak kullan!"), true);
@@ -1771,7 +1857,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
                 p.stopRiding();
                 return;
             }
-            boolean input = Math.abs(p.zza) > 0.01F || Math.abs(p.xxa) > 0.01F;
+            boolean input = founderLocked() ? founderWalking() : Math.abs(p.zza) > 0.01F || Math.abs(p.xxa) > 0.01F;
             boolean canMove = !isTransforming() && !isDismounting() && !isDefeated() && !isKnocked() && !isImpaled();
             setFlag(MOVING, input && canMove);
             if (!input || !canMove) setFlag(RUNNING, false);
@@ -1789,6 +1875,12 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         }
 
         tickAttack();
+        // Kurucu'nun Saldır emri: hedef menzile girince titan kendiliğinden vurur
+        if (founderCommand() == 3 && controller != null && !isTitanAttacking() && !attackOnCooldown() && !isDismounting()
+                && !isDefeated() && !isKnocked() && !isTransforming()
+                && founderPos().subtract(position()).horizontalDistance() <= 14.0 * reachScale() * 0.85) {
+            triggerAttack();
+        }
         tickSlide();
         if (isGrabbing()) {
             Entity g = grabbed();
@@ -1892,6 +1984,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     public void input(ServerPlayer p, int action) {
         if (!isShifter(p) || getControllingPassenger() != p) return;
+        // Kurucu'nun emri altında: sadece tuş bırakmalar işlenir
+        if (founderLocked() && action != 3 && action != 5 && action != 7) return;
         switch (action) {
             case 0 -> triggerAttack();
             case 1 -> triggerJump(p);

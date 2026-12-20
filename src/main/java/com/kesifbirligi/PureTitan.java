@@ -84,6 +84,10 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     private final TitanPart[] parts;
 
     @Nullable private UUID owner;
+    /** Kurucu emri: kontrolü alan Kurucu (null: yok); emir kalkınca önceki sahibi, modu ve nöbet yeri geri gelir. */
+    @Nullable private UUID founder, prevOwner;
+    private int prevMode = FREE;
+    @Nullable private net.minecraft.core.BlockPos prevGuard;
     /** Yeni doğan her titan serbest başlar; takip için emir verilir. */
     private int mode = FREE;
     private int heldTicks, eyeTicks, grabCooldown, hintCooldown, punchCooldown, reachTicks;
@@ -290,6 +294,43 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         return mode;
     }
 
+    @Nullable
+    public UUID getFounder() {
+        return founder;
+    }
+
+    public boolean isFounderControlled() {
+        return founder != null;
+    }
+
+    /** Kurucu emri: titan geçici olarak Kurucu'nun olur (önceki sahibi ve modu saklanır). */
+    public void applyFounder(UUID id) {
+        if (founder == null) {
+            prevOwner = owner;
+            prevMode = mode;
+            prevGuard = guardPos;
+        }
+        founder = id;
+        owner = id;
+        guardPos = null;
+        if (carryMode() != 0 || wantsToCarry()) stopCarry();
+    }
+
+    /** Kurucu'nun Serbest emri: titan eski haline (sahibine ya da serbest avlanmaya) döner. */
+    public void releaseFounder() {
+        if (founder == null) return;
+        owner = prevOwner;
+        mode = prevOwner == null ? FREE : prevMode;
+        guardPos = prevGuard;
+        if (mode == GUARD && guardPos == null) mode = STAY;
+        founder = null;
+        prevOwner = null;
+        prevGuard = null;
+        orderTarget = null;
+        setTarget(null);
+        getNavigation().stop();
+    }
+
     public void setMode(int mode) {
         this.mode = mode;
     }
@@ -330,10 +371,13 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         super.addAdditionalSaveData(tag);
         tag.putInt("Kind", entityData.get(KIND));
         tag.putInt("Variant", variant());
-        tag.putInt("Mode", mode);
-        if (owner != null) tag.putUUID("Owner", owner);
+        // Kurucu emri kaydedilmez: titan eski sahibi ve moduyla kaydedilir
+        UUID savedOwner = founder != null ? prevOwner : owner;
+        net.minecraft.core.BlockPos savedGuard = founder != null ? prevGuard : guardPos;
+        tag.putInt("Mode", founder != null ? prevMode : mode);
+        if (savedOwner != null) tag.putUUID("Owner", savedOwner);
         if (getHuman() != null) tag.putUUID("Human", getHuman());
-        if (guardPos != null) tag.putLong("Guard", guardPos.asLong());
+        if (savedGuard != null) tag.putLong("Guard", savedGuard.asLong());
     }
 
     @Override

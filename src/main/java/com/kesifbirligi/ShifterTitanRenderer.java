@@ -65,8 +65,10 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
             float p = Math.min(1.0F, (80 - t + partialTick) / FORM_TICKS);
             grow = Math.max(0.05F, p * (2.0F - p));
         }
+        // Kurucu II: model 4,67 kat büyük çizilir; kemiklerin dünyadaki yerleri de aynı oranda ayakların etrafında açılır
+        float scale = (float) titan.renderScale();
         pose.pushPose();
-        if (grow < 1.0F) pose.scale(grow, grow, grow);
+        if (grow * scale != 1.0F) pose.scale(grow * scale, grow * scale, grow * scale);
         super.render(titan, yaw, partialTick, pose, buffer, light);
         pose.popPose();
         if (head != null && firstPerson) hideHead(head, false);
@@ -75,16 +77,18 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
         double bodyMax = (titan.visualHeight() + 6.0) * (titan.visualHeight() + 6.0);
         if (head != null) {
             // DAoT ShifterHeadCameraAnchor: kamera başın bu noktasına bağlanır (büyürken ölçekle birlikte)
-            Vec3 off = vec(head.getWorldPosition()).subtract(titan.position());
+            Vec3 off = vec(head.getWorldPosition()).subtract(titan.position()).scale(scale);
             if (off.lengthSqr() <= bodyMax) titan.clientHeadOffset = grow < 1.0F ? off.scale(grow) : off;
         }
-        if (mouth != null && grow >= 1.0F) titan.setClientMouth(vec(mouth.getWorldPosition()));
+        if (mouth != null && grow >= 1.0F) titan.setClientMouth(scaled(titan, vec(mouth.getWorldPosition()), scale));
         Vec3 custom = customNapePos(titan);
         if ((nape == null && custom == null) || eye == null || grow < 1.0F) return;
-        Vec3 napePos = custom != null ? custom : vec(nape.getWorldPosition()), eyePos = vec(eye.getWorldPosition());
+        Vec3 napePos = custom != null ? custom : scaled(titan, vec(nape.getWorldPosition()), scale);
+        Vec3 eyePos = scaled(titan, vec(eye.getWorldPosition()), scale);
         if (napePos.distanceToSqr(titan.position()) > max || eyePos.distanceToSqr(titan.position()) > max) return;
         titan.setPartPositions(napePos, eyePos);
-        if (mc.player == null || mc.player.distanceToSqr(titan) > 4096.0) return;
+        double near = Math.max(64.0, titan.partSyncRange());
+        if (mc.player == null || mc.player.distanceToSqr(titan) > near * near) return;
         long tick = titan.level().getGameTime();
         Long last = LAST_SEND.get(titan.getId());
         if (last != null && last == tick) return;
@@ -114,6 +118,13 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
         for (GeoBone child : head.getChildBones()) {
             if (!child.getName().endsWith("_hitbox")) child.setHidden(hide);
         }
+    }
+
+    /** DAoT Founding2TitanRenderer.scaleBonePosition: kemiğin yeri titanın ayaklarından ölçek kadar uzağa taşınır. */
+    private static Vec3 scaled(ShifterTitan titan, Vec3 bone, float scale) {
+        if (scale == 1.0F) return bone;
+        Vec3 base = titan.position();
+        return base.add(bone.subtract(base).scale(scale));
     }
 
     protected static Vec3 vec(Vector3d v) {

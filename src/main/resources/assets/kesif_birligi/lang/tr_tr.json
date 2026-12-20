@@ -130,5 +130,8 @@
   "block.kesif_birligi.ultra_hardened_slab": "Ultra Sertleşmiş Yarım Blok",
   "block.kesif_birligi.ultra_hardened_stairs": "Ultra Sertleşmiş Basamak",
   "item.kesif_birligi.armor_potion": "Zırh İksiri",
-  "block.kesif_birligi.armor_potion": "Zırh İksiri"
+  "block.kesif_birligi.armor_potion": "Zırh İksiri",
+  "entity.kesif_birligi.founding_titan": "Kurucu Titan",
+  "entity.kesif_birligi.founding_2_titan": "Kurucu Titan II",
+  "entity.kesif_birligi.ymirfounding": "Ymir Kurucu Titanı"
 }

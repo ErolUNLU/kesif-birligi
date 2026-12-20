@@ -89,6 +89,7 @@ public class TitanControl {
         if (p.getVehicle() instanceof PureTitan t && t.isCarrying(p)) state |= t.carryMode() == 1 ? 1 : 2;
         if (!selection(p).isEmpty()) state |= 4;
         if (ShifterStamina.stealth(p)) state |= 8;
+        if (KurucuEmir.hudOpen(p)) state |= 16;
         return state;
     }
 

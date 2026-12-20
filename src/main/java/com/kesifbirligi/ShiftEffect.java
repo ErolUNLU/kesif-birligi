@@ -53,7 +53,8 @@ public class ShiftEffect {
         if (powers.contains(TitanPowers.Power.MUAZZAM)) return 0.6F;
         if (powers.contains(TitanPowers.Power.ZIRHLI) || powers.contains(TitanPowers.Power.DISI)
                 || powers.contains(TitanPowers.Power.SAVAS_CEKICI)) return 0.25F;
-        if (powers.contains(TitanPowers.Power.SALDIRI) || powers.contains(TitanPowers.Power.CANAVAR)) return 0.2F;
+        if (powers.contains(TitanPowers.Power.SALDIRI) || powers.contains(TitanPowers.Power.CANAVAR)
+                || powers.contains(TitanPowers.Power.KURUCU)) return 0.2F;
         if (powers.contains(TitanPowers.Power.CENE)) return 0.15F;
         return 0.1F; // Yük
     }
@@ -62,7 +63,7 @@ public class ShiftEffect {
     private static int type(List<TitanPowers.Power> powers) {
         if (powers.contains(TitanPowers.Power.CENE)) return 0;
         if (powers.contains(TitanPowers.Power.YUK)) return 0;
-        if (powers.contains(TitanPowers.Power.SALDIRI)) return 1;
+        if (powers.contains(TitanPowers.Power.SALDIRI) || powers.contains(TitanPowers.Power.KURUCU)) return 1;
         if (powers.contains(TitanPowers.Power.DISI)) return 3;
         if (powers.contains(TitanPowers.Power.ZIRHLI)) return 2;
         if (powers.contains(TitanPowers.Power.CANAVAR)) return 4;
@@ -236,6 +237,25 @@ public class ShiftEffect {
                 p.stopRiding();
                 titan.enter(p);
                 titan.spawnCrystal(level, new net.minecraft.world.phys.Vec3(x, y, z), p.getUUID());
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
+                return;
+            }
+        }
+        if (powers.contains(TitanPowers.Power.KURUCU)) {
+            // Kurucu (Spring DAoT eklentisi): kraliyet kanı yoksa 15 blokluk Kurucu Titan, varsa seçilen form (Eren ya da Ymir)
+            boolean royal = IdentityData.get(p.server).of(p.getUUID()).blood() == Bloodline.ROYAL;
+            EntityType<? extends ShifterTitan> type = !royal ? KesifBirligi.FOUNDING_TITAN.get()
+                    : p.getTags().contains(KurucuEmir.YMIR_TAG) ? KesifBirligi.YMIR_TITAN.get() : KesifBirligi.FOUNDING2_TITAN.get();
+            ShifterTitan titan = type.create(level);
+            if (titan != null) {
+                float yaw = p.getYRot();
+                titan.moveTo(x, y, z, yaw, 0.0F);
+                titan.yBodyRot = yaw;
+                titan.setYHeadRot(yaw);
+                titan.setTransformTicks(80);
+                level.addFreshEntity(titan);
+                p.stopRiding();
+                titan.enter(p);
                 p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
                 return;
             }

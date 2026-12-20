@@ -80,6 +80,18 @@ public class KesifBirligi {
     public static final RegistryObject<EntityType<SavasCekiciTitan>> WARHAMMER_TITAN = ENTITIES.register("warhammer_titan",
             () -> EntityType.Builder.<SavasCekiciTitan>of(SavasCekiciTitan::new, MobCategory.MISC)
                     .sized(3.0F, 13.0F).fireImmune().clientTrackingRange(16).build("warhammer_titan"));
+    /** Kurucu Titan (Spring DAoT eklentisi FoundingTitanEntity): Saldırı Titanı gibi 3 x 15. */
+    public static final RegistryObject<EntityType<KurucuTitan>> FOUNDING_TITAN = ENTITIES.register("founding_titan",
+            () -> EntityType.Builder.<KurucuTitan>of(KurucuTitan::new, MobCategory.MISC)
+                    .sized(3.0F, 15.0F).fireImmune().clientTrackingRange(16).build("founding_titan"));
+    /** Kurucu Titan II (eklenti Founding2TitanEntity): model 4,67 kat büyük, kutusu Saldırı Titanı'nınki (3 x 15). */
+    public static final RegistryObject<EntityType<KurucuDevTitan>> FOUNDING2_TITAN = ENTITIES.register("founding_2_titan",
+            () -> EntityType.Builder.<KurucuDevTitan>of(KurucuDevTitan::new, MobCategory.MISC)
+                    .sized(3.0F, 15.0F).fireImmune().clientTrackingRange(16).build("founding_2_titan"));
+    /** Ymir Kurucu Titanı (eklenti YmirFoundingTitanEntity): 14 x 70. */
+    public static final RegistryObject<EntityType<YmirTitan>> YMIR_TITAN = ENTITIES.register("ymirfounding",
+            () -> EntityType.Builder.<YmirTitan>of(YmirTitan::new, MobCategory.MISC)
+                    .sized(14.0F, 70.0F).fireImmune().clientTrackingRange(16).build("ymirfounding"));
     /** Savaş Çekici'nin kristali (DAoT CrystalShellWarhammerEntity). */
     public static final RegistryObject<EntityType<KristalKabuk>> CRYSTAL_SHELL = ENTITIES.register("crystal_shell_warhammer",
             () -> EntityType.Builder.<KristalKabuk>of(KristalKabuk::new, MobCategory.MISC)
@@ -252,7 +264,8 @@ public class KesifBirligi {
                 "odm.gas_boost", "odm.flight", "odm.reeling",
                 "shift.handbite", "shift.chargeup", "shift.titanshift", "shift.attackroar", "shift.armoredroar",
                 "shifter.flesh_impact", "shifter.steam_poof", "shifter.impact", "shifter.flesh_hit", "shifter.slash", "shifter.attack_roar",
-                "shifter.armored_stomp_1", "shifter.armored_stomp_2", "shifter.armored_stomp_3", "shifter.armored_shatter", "shifter.flesh_impact_light"}) {
+                "shifter.armored_stomp_1", "shifter.armored_stomp_2", "shifter.armored_stomp_3", "shifter.armored_shatter", "shifter.flesh_impact_light",
+                "shifter.flesh_impact_4", "shifter.ymir_scream"}) {
             sound(name);
         }
 
@@ -284,6 +297,9 @@ public class KesifBirligi {
         event.put(ATTACK_TITAN.get(), SaldiriTitan.createAttackAttributes().build());
         event.put(ARMORED_TITAN.get(), ZirhliTitan.createArmoredAttributes().build());
         event.put(WARHAMMER_TITAN.get(), SavasCekiciTitan.createWarhammerAttributes().build());
+        event.put(FOUNDING_TITAN.get(), KurucuTitan.createFoundingAttributes().build());
+        event.put(FOUNDING2_TITAN.get(), KurucuTitan.createFoundingAttributes().build());
+        event.put(YMIR_TITAN.get(), YmirTitan.createYmirAttributes().build());
     }
 
     private static RegistryObject<SoundEvent> sound(String name) {

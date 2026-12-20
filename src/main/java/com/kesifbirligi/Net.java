@@ -59,6 +59,18 @@ public class Net {
 
     public record SelectTitan(int id) {}
 
+    /** Kurucu emir ekranı açık mı, seçili titan sayısı ve menzil (sunucu -> istemci). */
+    public record KurucuHud(boolean open, int selected, int range) {}
+
+    /** İnsan halindeki Kurucu'nun emir tuşu: 1-5 emir, 9 kapat (istemci -> sunucu). */
+    public record KurucuCmd(int slot) {}
+
+    /** Kurucu'nun Titanlar menüsü: bütün titanlar (sunucu -> istemci). flags: 1 titan kullanıcısı. */
+    public record KurucuList(List<TitanEntry> entries, int range) {}
+
+    /** Titanlar menüsündeki buton: 0 seç/bırak; id -1: seçimi kaldır (istemci -> sunucu). */
+    public record KurucuAction(int id, int action) {}
+
     /** Dönüşüm denemesi: X tuşu (istemci -> sunucu) ve efekt aşamaları (sunucu -> istemci). */
     public record ShiftRequest() {}
 
@@ -286,7 +298,7 @@ public class Net {
             ServerPlayer p = ctx.get().getSender();
             ctx.get().enqueueWork(() -> {
                 if (p != null && p.getVehicle() instanceof ShifterTitan titan && titan.isShifter(p) && titan.getControllingPassenger() == p
-                        && m.slot() >= 1 && m.slot() <= 9) {
+                        && m.slot() >= 1 && m.slot() <= 9 && !titan.founderLocked()) {
                     titan.ability(p, m.slot(), m.target());
                 }
             });
@@ -328,6 +340,53 @@ public class Net {
             });
             ctx.get().setPacketHandled(true);
         });
+        CHANNEL.registerMessage(38, KurucuHud.class, (m, buf) -> {
+            buf.writeBoolean(m.open());
+            buf.writeVarInt(m.selected());
+            buf.writeVarInt(m.range());
+        }, buf -> new KurucuHud(buf.readBoolean(), buf.readVarInt(), buf.readVarInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KurucuClient.hud(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(39, KurucuCmd.class, (m, buf) -> buf.writeVarInt(m.slot()), buf -> new KurucuCmd(buf.readVarInt()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> {
+                // Titanın içindeyken emirler yetenek tuşlarıyla gelir
+                if (p != null && !(p.getVehicle() instanceof ShifterTitan)) KurucuEmir.command(p, m.slot());
+            });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(40, KurucuList.class, (m, buf) -> {
+            buf.writeVarInt(m.range());
+            buf.writeCollection(m.entries(), (b, e) -> {
+                b.writeVarInt(e.id());
+                b.writeUtf(e.name());
+                b.writeUtf(e.kind());
+                b.writeUtf(e.state());
+                b.writeVarInt(e.x());
+                b.writeVarInt(e.y());
+                b.writeVarInt(e.z());
+                b.writeUtf(e.dim());
+                b.writeBoolean(e.selected());
+                b.writeBoolean(e.here());
+                b.writeVarInt(e.flags());
+            });
+        }, buf -> {
+            int range = buf.readVarInt();
+            return new KurucuList(buf.readList(b -> new TitanEntry(b.readVarInt(), b.readUtf(), b.readUtf(), b.readUtf(),
+                    b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readVarInt())), range);
+        }, (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KurucuClient.openList(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(41, KurucuAction.class, (m, buf) -> {
+            buf.writeVarInt(m.id());
+            buf.writeVarInt(m.action());
+        }, buf -> new KurucuAction(buf.readVarInt(), buf.readVarInt()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> KurucuEmir.action(p, m.id(), m.action()));
+            ctx.get().setPacketHandled(true);
+        });
         CHANNEL.registerMessage(31, DummySync.class, (m, buf) -> {
             buf.writeVarInt(m.id());
             buf.writeDouble(m.nx());
@@ -343,7 +402,8 @@ public class Net {
                 net.minecraft.world.phys.Vec3 eyePos = new net.minecraft.world.phys.Vec3(m.ex(), m.ey(), m.ez());
                 // Hem titan mankeni hem şifter titanlar aynı bildirimi kullanır
                 if (p != null && p.level().getEntity(m.id()) instanceof ShifterTitan titan) {
-                    if (titan.distanceToSqr(p) <= 4096.0) titan.sync(napePos, eyePos);
+                    double near = Math.max(64.0, titan.partSyncRange());
+                    if (titan.distanceToSqr(p) <= near * near) titan.sync(napePos, eyePos);
                 } else {
                     TitanDummy.handleSync(p, m.id(), napePos, eyePos);
                 }

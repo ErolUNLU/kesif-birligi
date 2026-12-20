@@ -56,6 +56,27 @@ public final class ShifterHud {
             rl("textures/gui/shifter/ability_titan_spike_field.png"), rl("textures/gui/shifter/ability_titan_hardened_block.png"),
             rl("textures/gui/shifter/ability_titan_control_center.png"), rl("textures/gui/shifter/abilities_titan_giant_spike.png"),
             rl("textures/gui/shifter/abilities_titan_summon_hammer.png")};
+    /** Kurucu Titan (15 blok): 1 yere vurma, 2 tekme, 3 korunma, 7 tutma. */
+    private static final ResourceLocation[] FOUNDING_ICONS = {
+            rl("textures/gui/shifter/ability_titan_ground_stomp.png"), null, null, null, null, null,
+            rl("textures/gui/shifter/ability_titan_grab_female.png"), null, null};
+    private static final String[] FOUNDING_LABELS = {null, "T", "K", null, null, null, null, null, null};
+    /** Kurucu II (eklenti): 4 buhar, 5 dev tekme, 6 patlama (simgesi yok), 8 cehennem sıcağı (Muazzam simgeleri), 9 emir modu. */
+    private static final ResourceLocation[] FOUNDING_DEV_ICONS = {
+            rl("textures/gui/shifter/ability_titan_ground_stomp.png"), null, null,
+            rl("textures/gui/shifter/ability_titan_colossal_steam.png"), rl("textures/gui/shifter/ability_titan_colossal_kick.png"), null,
+            rl("textures/gui/shifter/ability_titan_grab_female.png"), rl("textures/gui/shifter/ability_titan_infernal_heat.png"), null};
+    private static final String[] FOUNDING_DEV_LABELS = {null, "T", "K", null, null, "Patla", null, null, "Emir"};
+    /** Ymir (eklentide 1-3 simgesiz): 1 çığlık, 2 ezme, 3 yumruk, 4-8 Kurucu II gibi (7 boş), 9 emir modu. */
+    private static final ResourceLocation[] YMIR_ICONS = {null, null, null,
+            rl("textures/gui/shifter/ability_titan_colossal_steam.png"), rl("textures/gui/shifter/ability_titan_colossal_kick.png"), null,
+            null, rl("textures/gui/shifter/ability_titan_infernal_heat.png"), null};
+    private static final String[] YMIR_LABELS = {"Çığlık", "Ezme", "Yumruk", null, null, "Patla", null, null, "Emir"};
+    /** Kurucu emirleri: 1 Dur, 2 Serbest, 3 Gel, 4 Saldır (DAoT Canavar emir simgeleri), 5 Titanlar menüsü, 9 kapat. */
+    private static final ResourceLocation[] COMMAND_ICONS = {
+            rl("textures/gui/shifter/ability_titan_stop.png"), rl("textures/gui/shifter/ability_titan_continue.png"),
+            rl("textures/gui/shifter/ability_titan_regroup.png"), rl("textures/gui/shifter/ability_titan_target.png"), null, null, null, null, null};
+    private static final String[] COMMAND_LABELS = {null, null, null, null, "Liste", null, null, null, "Kapat"};
     /** Simgesi olmayan yuvaların yazısı: 2 tekme (T), 3 korunma (K), 6 sertleşme. */
     private static final String[] ATTACK_LABELS = {null, "T", "K", null, null, "Sertleş", null, null, null};
     private static final int SLOT_SIZE = 22, SLOT_STEP = 24, BAR_WIDTH = 214;
@@ -74,7 +95,8 @@ public final class ShifterHud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return false;
         ShifterTitan t = ShifterView.piloted();
-        return (t instanceof JawTitan || t instanceof SaldiriTitan || t instanceof ZirhliTitan || t instanceof SavasCekiciTitan) && !t.isDismounting();
+        return (t instanceof JawTitan || t instanceof SaldiriTitan || t instanceof ZirhliTitan || t instanceof SavasCekiciTitan
+                || t instanceof YmirTitan) && !t.isDismounting();
     }
 
     /** DAoT TitanHotbarHideMixin + MountHealthBarMixin. */
@@ -123,11 +145,20 @@ public final class ShifterHud {
         gui.setupOverlayRenderState(true, false);
         StaminaHud.draw(g, mc, width, height);
         ShifterTitan t = ShifterView.piloted();
+        if (t == null && KurucuClient.open()) {
+            // İnsan halindeki Kurucu: emir barı hotbar'ın üstünde
+            renderCommands(g, mc, width, height - 72);
+            return;
+        }
         if (t == null || t.isDismounting()) return;
         // DAoT ShifterHealthHUD: kalplerin yerinde yeşil titan can barı
         float ratio = t.getMaxHealth() > 0.0F ? t.getHealth() / t.getMaxHealth() : 0.0F;
         drawBar(g, width / 2 - 91, leftBarY(mc, height), 81, ratio, GREEN);
         if (t instanceof JawTitan jaw) renderJaw(g, mc, jaw, width, height);
+        else if ((t instanceof KurucuDevTitan || t instanceof YmirTitan) && KurucuClient.open()) renderCommands(g, mc, width, height - SLOT_SIZE - 4);
+        else if (t instanceof KurucuDevTitan dev) renderFoundingDev(g, mc, dev, width, height);
+        else if (t instanceof YmirTitan ymir) renderYmir(g, mc, ymir, width, height);
+        else if (t instanceof KurucuTitan founding) renderFounding(g, mc, founding, width, height);
         else if (t instanceof SaldiriTitan attack) renderAttack(g, mc, attack, width, height);
         else if (t instanceof ZirhliTitan armored) renderArmored(g, mc, armored, width, height);
         else if (t instanceof SavasCekiciTitan hammer) renderWarhammer(g, mc, hammer, width, height);
@@ -230,11 +261,62 @@ public final class ShifterHud {
         renderBar(g, mc, width, height, active, WARHAMMER_ICONS, null, null, new int[9], new int[9]);
     }
 
+    /** Kurucu Titan (15 blok): tutarken/fırlatırken/yerken 7. yuva yanar. */
+    private static void renderFounding(GuiGraphics g, Minecraft mc, KurucuTitan t, int width, int height) {
+        int active = t.isGrabbing() || t.isThrowing() || t.isEating() ? 6 : -1;
+        renderBar(g, mc, width, height, active, FOUNDING_ICONS, FOUNDING_LABELS, null, new int[9], new int[9]);
+    }
+
+    /** Kurucu II: buhar, dev tekme ve patlamanın bekleme süreleri; cehennem sıcağı açıkken 8 yanar. */
+    private static void renderFoundingDev(GuiGraphics g, Minecraft mc, KurucuDevTitan t, int width, int height) {
+        int state = t.foundingState();
+        int active = (state & 1) != 0 ? 3 : (state & 2) != 0 ? 4 : (state & 4) != 0 ? 7
+                : t.isGrabbing() || t.isThrowing() || t.isEating() ? 6 : -1;
+        int[] remaining = new int[9], total = new int[9];
+        remaining[3] = t.steamCooldownLeft();
+        total[3] = FoundingAbilities.STEAM_COOLDOWN_TICKS;
+        remaining[4] = t.kickCooldownLeft();
+        total[4] = FoundingAbilities.KICK_COOLDOWN_TICKS;
+        remaining[5] = t.blastCooldownLeft();
+        total[5] = FoundingAbilities.BLAST_COOLDOWN_TICKS;
+        renderBar(g, mc, width, height, active, FOUNDING_DEV_ICONS, FOUNDING_DEV_LABELS, null, remaining, total);
+    }
+
+    /** Ymir: çığlık, ezme, yumruk sürerken yanar; Muazzam yeteneklerinin bekleme süreleri. */
+    private static void renderYmir(GuiGraphics g, Minecraft mc, YmirTitan t, int width, int height) {
+        int state = t.foundingState();
+        int num = t.attackNumber();
+        int active = t.isScreaming() ? 0 : t.isTitanAttacking() && num == YmirTitan.SMASH_NUM ? 1
+                : t.isTitanAttacking() && num == YmirTitan.PUNCH_NUM ? 2
+                : (state & 1) != 0 ? 3 : (state & 2) != 0 ? 4 : (state & 4) != 0 ? 7 : -1;
+        int[] remaining = new int[9], total = new int[9];
+        remaining[3] = t.steamCooldownLeft();
+        total[3] = FoundingAbilities.STEAM_COOLDOWN_TICKS;
+        remaining[4] = t.kickCooldownLeft();
+        total[4] = FoundingAbilities.KICK_COOLDOWN_TICKS;
+        remaining[5] = t.blastCooldownLeft();
+        total[5] = FoundingAbilities.BLAST_COOLDOWN_TICKS;
+        renderBar(g, mc, width, height, active, YMIR_ICONS, YMIR_LABELS, null, remaining, total);
+    }
+
+    /** Kurucu emirleri; seçili titan varsa 5 (Titanlar) yanar. */
+    private static void renderCommands(GuiGraphics g, Minecraft mc, int width, int y) {
+        int active = KurucuClient.selected() > 0 ? 4 : -1;
+        renderBarAt(g, mc, width, y, active, COMMAND_ICONS, COMMAND_LABELS, null, new int[9], new int[9]);
+        String info = KurucuClient.selected() > 0 ? "§6✦ Kurucu emirleri §8» §a" + KurucuClient.selected() + " seçili titan"
+                : "§6✦ Kurucu emirleri §8» §7" + KurucuClient.range() + " blok";
+        g.drawCenteredString(mc.font, info, width / 2, y - 20, 0xFFFFFF);
+    }
+
     private static void renderBar(GuiGraphics g, Minecraft mc, int width, int height, int active, ResourceLocation[] icons,
                                   @Nullable String[] labels, @Nullable boolean[] lockedSlots, int[] remaining, int[] total) {
+        renderBarAt(g, mc, width, height - SLOT_SIZE - 4, active, icons, labels, lockedSlots, remaining, total);
+    }
+
+    private static void renderBarAt(GuiGraphics g, Minecraft mc, int width, int y, int active, ResourceLocation[] icons,
+                                    @Nullable String[] labels, @Nullable boolean[] lockedSlots, int[] remaining, int[] total) {
         Font font = mc.font;
         int startX = (width - BAR_WIDTH) / 2;
-        int y = height - SLOT_SIZE - 4;
         for (int i = 0; i < 9; i++) {
             int slotX = startX + i * SLOT_STEP;
             boolean cooling = remaining[i] > 0 && total[i] > 0;

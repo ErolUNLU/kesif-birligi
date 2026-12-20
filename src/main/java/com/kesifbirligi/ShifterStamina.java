@@ -29,10 +29,9 @@ public class ShifterStamina {
     public static final String STEALTH_TAG = "titan_stealth";
     private static final Map<UUID, Float> STAMINA = new HashMap<>();
 
-    /** DAoT'ta Kurucu şifter sayılmaz (yenilenme ve dayanıklılık yok). */
+    /** Dokuz gücün hepsi titan kullanıcısı yapar (Kurucu dahil: kraliyet kanı yoksa 15 blokluk Kurucu Titan'a dönüşür). */
     public static boolean isShifter(ServerPlayer p) {
-        for (TitanPowers.Power pw : Titans.powersOf(p.server, p.getUUID())) if (pw != TitanPowers.Power.KURUCU) return true;
-        return false;
+        return !Titans.powersOf(p.server, p.getUUID()).isEmpty();
     }
 
     private static boolean has(List<TitanPowers.Power> powers, TitanPowers.Power pw) {

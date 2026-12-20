@@ -454,5 +454,19 @@
         "name": "kesif_birligi:shifter/flesh_impact_3"
       }
     ]
+  },
+  "shifter.flesh_impact_4": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/flesh_impact_4"
+      }
+    ]
+  },
+  "shifter.ymir_scream": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/ymirscream"
+      }
+    ]
   }
 }

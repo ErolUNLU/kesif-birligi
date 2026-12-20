@@ -17,10 +17,10 @@ import java.util.List;
 public class WheelScreen extends Screen {
     private static final int INNER = 46, OUTER = 114, ICON = 80;
     private static final String[] ICONS = {"§a💚", "§6⚔", "§e👑", "§6👑", "§c🔫", "§c⚡", "§4🔥", "§2🧥", "§4✋", "§4👣", "§4⚔", "§4☠",
-            "§4☰", "§8👁"};
+            "§4☰", "§8👁", "§6✦"};
     private static final String[][] LABELS = {{"Sasageyo!"}, {"Hücum!"}, {"Erwin'in", "Sözü"}, {"Kraliyet", "Çığlığı"},
             {"Fişek", "Rengi"}, {"Savaş", "İçgüdüsü"}, {"Adrenalin"}, {"Kapüşon"},
-            {"Dur"}, {"Takip"}, {"Saldır"}, {"Serbest"}, {"Titanlarım"}, {"Gizlilik"}};
+            {"Dur"}, {"Takip"}, {"Saldır"}, {"Serbest"}, {"Titanlarım"}, {"Gizlilik"}, {"Kurucu", "Emirleri"}};
 
     private final Net.Wheel data;
     private final List<Integer> ids = new ArrayList<>();
@@ -102,6 +102,7 @@ public class WheelScreen extends Screen {
             if (id == 9 && data.following()) second = color + "Takibi Bırak";
             if (id == 12 && (data.titanState() & 4) != 0) second = "§a(seçili var)";
             if (id == 13) second = (data.titanState() & 8) != 0 ? "§aAçık" : "§7Kapalı";
+            if (id == 14 && (data.titanState() & 16) != 0) second = "§aAçık";
             if (cooldown(id) > 0) {
                 int s = cooldown(id);
                 second = "§cCD " + (s >= 60 ? s / 60 + ":" + String.format("%02d", s % 60) : s + "s");

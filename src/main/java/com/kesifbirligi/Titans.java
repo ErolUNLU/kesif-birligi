@@ -999,6 +999,9 @@ public class Titans {
         var varyant = Commands.literal("varyant").executes(Titans::listVariants);
         for (String id : JawTitan.VARIANT_IDS) varyant.then(Commands.literal(id).executes(ctx -> setVariant(ctx, id)));
         varyant.then(Commands.literal(DEFAULT_VARIANT).executes(ctx -> setVariant(ctx, DEFAULT_VARIANT)));
+        for (String id : new String[]{"eren", "ymir"}) {
+            if (!Arrays.asList(JawTitan.VARIANT_IDS).contains(id)) varyant.then(Commands.literal(id).executes(ctx -> setVariant(ctx, id)));
+        }
         root.then(varyant);
 
         // geridönüştür <oyuncu>
@@ -1273,6 +1276,14 @@ public class Titans {
             ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
             return JawTitan.VARIANT_IDS.length;
         }
+        if (held.contains(TitanPowers.Power.KURUCU)) {
+            boolean ymir = p.getTags().contains(KurucuEmir.YMIR_TAG);
+            boolean royal = IdentityData.get(p.server).of(p.getUUID()).blood() == Bloodline.ROYAL;
+            String msg = "§6" + TitanPowers.Power.KURUCU.label + " varyantları: §feren" + (ymir ? "" : " §7(şu anki)") + "§f, ymir"
+                    + (ymir ? " §7(şu anki)" : "") + (royal ? "" : "\n§7Kraliyet kanın yok: her zaman 15 blokluk Kurucu Titan'a dönüşürsün.");
+            ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
+            return 2;
+        }
         String label = held.get(0).label;
         ctx.getSource().sendSuccess(() -> Component.literal("§6" + label + " varyantları: §f" + DEFAULT_VARIANT + " §7(şu anki)"), false);
         return 1;
@@ -1294,6 +1305,18 @@ public class Titans {
             }
             JawTitan.setVariantTag(p, index);
             ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + TitanPowers.Power.CENE.label + " varyantı " + variant + " olarak ayarlandı."), false);
+            return 1;
+        }
+        if (held.contains(TitanPowers.Power.KURUCU)) {
+            if (!variant.equals("eren") && !variant.equals("ymir")) {
+                ctx.getSource().sendFailure(Component.literal("Bilinmeyen " + TitanPowers.Power.KURUCU.label + " varyantı. Seçenekler: eren, ymir"));
+                return 0;
+            }
+            if (variant.equals("ymir")) p.addTag(KurucuEmir.YMIR_TAG);
+            else p.removeTag(KurucuEmir.YMIR_TAG);
+            boolean royal = IdentityData.get(p.server).of(p.getUUID()).blood() == Bloodline.ROYAL;
+            ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + TitanPowers.Power.KURUCU.label + " varyantı " + variant + " olarak ayarlandı."
+                    + (royal ? "" : " §7(Kraliyet kanın olmadığı için yine 15 blokluk Kurucu Titan'a dönüşürsün.)")), false);
             return 1;
         }
         String label = held.get(0).label;

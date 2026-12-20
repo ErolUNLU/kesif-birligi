@@ -34,7 +34,7 @@ public final class ShifterMarks {
     }
 
     public static void entered(ServerPlayer player, ShifterTitan titan) {
-        String type = titan.markType();
+        String type = titan.faceMark();
         if (type == null) return;
         MarkState existing = SERVER.get(player.getUUID());
         if (existing != null && type.equals(existing.type()) && existing.dismountedAt() == -1L) return;
@@ -44,7 +44,7 @@ public final class ShifterMarks {
     }
 
     public static void fullyDismounted(ServerPlayer player, ShifterTitan titan) {
-        String type = titan.markType();
+        String type = titan.faceMark();
         if (type == null) return;
         MarkState existing = SERVER.get(player.getUUID());
         String resolved = existing != null && existing.type() != null ? existing.type() : type;

@@ -397,24 +397,28 @@ public class SavasCekiciTitan extends ShifterTitan {
     @Override
     protected Vec3 fallbackNapePos() {
         Vec3 c = liveCrystalPos();
-        if (c == null) return world(napeModel());
+        if (c == null) return world(foundingBody() ? (isCrouching() ? FOUNDING_NAPE_CROUCH : FOUNDING_NAPE) : napeModel());
         return c.add(position()).scale(0.5);
     }
 
+    /** Kurucu'nun Savaş Çekici bedeni (koza yok): ense başın arkasında. */
+    private static final Vec3 FOUNDING_NAPE = new Vec3(0.0, 12.5, 1.1), FOUNDING_NAPE_CROUCH = new Vec3(0.0, 6.6, 1.6);
+
+    /** Kozadaki titan kullanıcısına kamera kaymadan geçer; Kurucu'nun bedeninde normal titanlar gibi enseden çıkar. */
     @Override
     public boolean instantEject() {
-        return true;
+        return !foundingBody();
     }
 
-    /** İpin ortası her yönden kesilebilir. */
+    /** İpin ortası her yönden kesilebilir; Kurucu'nun bedeninde ense diğer titanlar gibi önden kesilemez. */
     @Override
     protected boolean napeFrontGuard() {
-        return false;
+        return foundingBody();
     }
 
     @Override
     public double partSyncRange() {
-        return TETHER + 10.0;
+        return foundingBody() ? super.partSyncRange() : TETHER + 10.0;
     }
 
     /** Çıkış duruşunda titan kullanıcısı kristalin içinde durur (DAoT crystal peeking). */

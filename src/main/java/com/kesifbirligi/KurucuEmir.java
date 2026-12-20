@@ -85,8 +85,13 @@ public final class KurucuEmir {
         return Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU);
     }
 
+    /** Kraliyet kanlı ya da kan yeminiyle Koordinat'ı uyanmış Kurucu (Kurucu'nun bütün güçleri açık). */
     public static boolean isRoyal(ServerPlayer p) {
-        return IdentityData.get(p.server).of(p.getUUID()).blood() == Bloodline.ROYAL;
+        return awakened(p.server, p.getUUID());
+    }
+
+    public static boolean awakened(MinecraftServer server, UUID id) {
+        return IdentityData.get(server).of(id).blood() == Bloodline.ROYAL || TitanPowers.get(server).awakened(id);
     }
 
     /** Kraliyet kanlı Kurucu: insan halinde ya da Kurucu II / Ymir'in içindeyken (15 blokluk formda değil). */
@@ -133,7 +138,9 @@ public final class KurucuEmir {
     /** Titan halinde 9, insan halinde emir çarkı: emir ekranını açar/kapatır. */
     public static void toggleHud(ServerPlayer p) {
         if (!canCommand(p)) {
-            p.displayClientMessage(Component.literal("§c✖ Kurucu emirleri için kraliyet kanlı Kurucu olmalısın."), true);
+            p.displayClientMessage(Component.literal(holdsFounding(p) && !isRoyal(p)
+                    ? "§c✖ Koordinat uyanmadı: kraliyet kanlı birinden kan yemini almalısın."
+                    : "§c✖ Kurucu emirleri için kraliyet kanlı Kurucu olmalısın."), true);
             return;
         }
         State s = state(p);
@@ -525,7 +532,7 @@ public final class KurucuEmir {
         UUID id = e instanceof ShifterTitan st ? st.getShifter() : e instanceof Player ? e.getUUID() : null;
         // Sadece kraliyet kanlı Kurucu korunur (Eldian Kurucu'ya saf titanlar dokunabilir)
         return id != null && Titans.powersOf(e.getServer(), id).contains(TitanPowers.Power.KURUCU)
-                && IdentityData.get(e.getServer()).of(id).blood() == Bloodline.ROYAL;
+                && awakened(e.getServer(), id);
     }
 
     /** Kurucu'nun kendisi (oyuncu) ya da bedeninin içindeki oyuncu. */

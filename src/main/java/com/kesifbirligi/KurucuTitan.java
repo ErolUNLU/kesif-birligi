@@ -67,4 +67,10 @@ public class KurucuTitan extends SaldiriTitan {
         if (!slotAllowed(slot)) return;
         super.ability(player, mapSlot(slot), target);
     }
+
+    /** Kurucu'nun yüz izi (Saldırı izinden farklı). */
+    @Override
+    public String markType() {
+        return "founding";
+    }
 }

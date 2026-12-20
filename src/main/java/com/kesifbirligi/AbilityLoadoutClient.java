@@ -27,15 +27,25 @@ public final class AbilityLoadoutClient {
     private static int[] powers = new int[0];
     private static int form;
     private static int page;
+    /** Dönüşülecek bedenin gücü (-1 yok) ve uyanmış Kurucu'nun beden seçebilmesi. */
+    private static int body = -1;
+    private static boolean bodySelect;
 
     private AbilityLoadoutClient() {
     }
 
     public static void sync(Net.LoadoutSync m) {
+        int[] old = slots;
         slots = m.slots().length == AbilityLoadout.SLOTS ? m.slots() : null;
         powers = m.powers();
         form = m.kurucuForm();
-        if (Minecraft.getInstance().screen instanceof AbilityScreen screen) screen.reload();
+        body = m.body();
+        bodySelect = m.bodySelect();
+        // Yerleşim değiştiyse ekran yenilenir; sadece beden değiştiyse yapılan düzenleme kaybolmaz
+        if (Minecraft.getInstance().screen instanceof AbilityScreen screen) {
+            if (!java.util.Arrays.equals(old, slots)) screen.reload();
+            screen.rebuild();
+        }
     }
 
     public static int page() {
@@ -84,6 +94,8 @@ public final class AbilityLoadoutClient {
         slots = null;
         powers = new int[0];
         page = 0;
+        body = -1;
+        bodySelect = false;
     }
 
     /** Ekrandaki bar: bedenin dizileri yerleşime göre yeniden dizilir. */
@@ -126,7 +138,7 @@ public final class AbilityLoadoutClient {
     static class AbilityScreen extends Screen {
         private static final int SLOT = 22, STEP = 24;
         private int[] edit = new int[AbilityLoadout.SLOTS];
-        private int held;
+        private int held, scroll, maxScroll;
         private final List<int[]> entries = new ArrayList<>(); // {ref, x, y}
 
         AbilityScreen() {
@@ -139,8 +151,25 @@ public final class AbilityLoadoutClient {
             held = 0;
         }
 
+        void rebuild() {
+            if (minecraft != null) init(minecraft, width, height);
+        }
+
         private int barX() {
             return width / 2 - (9 * STEP) / 2;
+        }
+
+        /** Sayfaların başladığı yer (beden seçimi varsa onun altında). */
+        private int top0() {
+            return bodySelect ? 62 : 40;
+        }
+
+        private int listTop() {
+            return top0() + 76;
+        }
+
+        private int listBottom() {
+            return height - 34;
         }
 
         @Override
@@ -153,10 +182,26 @@ public final class AbilityLoadoutClient {
             addRenderableWidget(Button.builder(Component.literal("Sıfırla"), b -> Net.CHANNEL.sendToServer(new Net.LoadoutSet(new int[0])))
                     .bounds(width / 2 - 50, y, 100, 20).build());
             addRenderableWidget(Button.builder(Component.literal("Kapat"), b -> onClose()).bounds(width / 2 + 54, y, 100, 20).build());
+            if (bodySelect) {
+                // Uyanmış Kurucu: dönüşeceği titan (Kurucu Titan'ın Eren mi Ymir mi olacağı varyant komutundan)
+                List<TitanPowers.Power> choices = AbilityLoadout.BODY_CHOICES;
+                int w = 76, total = choices.size() * (w + 4) - 4, x = width / 2 - total / 2;
+                for (TitanPowers.Power pw : choices) {
+                    boolean on = pw.ordinal() == body;
+                    String label = pw == TitanPowers.Power.KURUCU ? "Kurucu Titan" : pw.label.replace(" Titanı", "").replace(" Titan", "");
+                    Button b = Button.builder(Component.literal((on ? "§6" : "§f") + label), btn -> Net.CHANNEL.sendToServer(new Net.KurucuBody(pw.ordinal())))
+                            .bounds(x, 32, w, 18).build();
+                    b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Dönüşeceğin titan")));
+                    b.active = !on;
+                    addRenderableWidget(b);
+                    x += w + 4;
+                }
+            }
         }
 
         @Nullable
         private TitanPowers.Power body() {
+            if (body >= 0) return powerAt(body);
             for (int i : powers) {
                 TitanPowers.Power p = powerAt(i);
                 if (p != null && Titans.hasBody(p)) return p;
@@ -205,7 +250,7 @@ public final class AbilityLoadoutClient {
             String hover = null;
             int bx = barX();
             for (int pageRow = 0; pageRow < 2; pageRow++) {
-                int y = 40 + pageRow * 34;
+                int y = top0() + pageRow * 34;
                 g.drawString(font, "§e" + (pageRow + 1) + ". sayfa", bx - 50, y + 7, 0xFFFFFF);
                 for (int i = 0; i < 9; i++) {
                     int x = bx + i * STEP;
@@ -215,9 +260,12 @@ public final class AbilityLoadoutClient {
                     if (over) hover = tooltip(edit[pageRow * 9 + i]);
                 }
             }
-            // Güçlerin yetenekleri
+            // Güçlerin yetenekleri (çok güç varsa fare tekerleğiyle kayar)
             entries.clear();
-            int y = 118;
+            int top = listTop(), bottom = listBottom();
+            boolean inList = mouseY >= top && mouseY < bottom;
+            g.enableScissor(0, top - 1, width, bottom);
+            int y = top - scroll;
             TitanPowers.Power body = body();
             for (int i : powers) {
                 TitanPowers.Power pw = powerAt(i);
@@ -229,14 +277,18 @@ public final class AbilityLoadoutClient {
                     if (AbilityCatalog.get(pw, s, form) == null) continue;
                     int ref = AbilityCatalog.ref(pw, s);
                     int x = bx + col * STEP;
-                    entries.add(new int[]{ref, x, y});
-                    boolean over = mouseX >= x && mouseX < x + SLOT && mouseY >= y && mouseY < y + SLOT;
+                    if (y + SLOT > top && y < bottom) entries.add(new int[]{ref, x, y});
+                    boolean over = inList && mouseX >= x && mouseX < x + SLOT && mouseY >= y && mouseY < y + SLOT;
                     drawAbility(g, ref, x, y, held == ref);
                     if (over) hover = tooltip(ref);
                     col++;
                 }
                 y += SLOT + 6;
             }
+            g.disableScissor();
+            maxScroll = Math.max(0, y + scroll - top - (bottom - top));
+            scroll = Math.min(scroll, maxScroll);
+            if (maxScroll > 0) g.drawString(font, "§8⇅", bx + 9 * STEP + 4, top, 0xFFFFFF);
             super.render(g, mouseX, mouseY, delta);
             if (held != 0) drawAbility(g, held, mouseX - SLOT / 2, mouseY - SLOT / 2, true);
             if (hover != null) g.renderTooltip(font, Component.literal(hover), mouseX, mouseY);
@@ -258,7 +310,7 @@ public final class AbilityLoadoutClient {
             if (super.mouseClicked(mx, my, button)) return true;
             int bx = barX();
             for (int pageRow = 0; pageRow < 2; pageRow++) {
-                int y = 40 + pageRow * 34;
+                int y = top0() + pageRow * 34;
                 for (int i = 0; i < 9; i++) {
                     int x = bx + i * STEP;
                     if (mx < x || mx >= x + SLOT || my < y || my >= y + SLOT) continue;
@@ -277,6 +329,7 @@ public final class AbilityLoadoutClient {
                 }
             }
             for (int[] e : entries) {
+                if (my < listTop() || my >= listBottom()) break;
                 if (mx >= e[1] && mx < e[1] + SLOT && my >= e[2] && my < e[2] + SLOT) {
                     held = held == e[0] ? 0 : e[0];
                     return true;
@@ -284,6 +337,12 @@ public final class AbilityLoadoutClient {
             }
             held = 0;
             return false;
+        }
+
+        @Override
+        public boolean mouseScrolled(double mx, double my, double delta) {
+            scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (delta * 20)));
+            return true;
         }
 
         @Override

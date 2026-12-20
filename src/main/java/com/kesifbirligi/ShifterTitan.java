@@ -78,6 +78,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** Hücumda koşulan tik (hız 200 tikte 1,5 kata çıkar). */
     private static final EntityDataAccessor<Integer> CROSS_CHARGE = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     public static final int CROSS_BREACH = 1, CROSS_SHIELD = 2;
+    /** Uyanmış Kurucu'nun seçtiği başka bir titan bedeni (iz Kurucu izi, Savaş Çekici'nde koza yok). */
+    public static final int FOUNDING_BODY = 4;
     protected static final int DISMOUNTING = 1, ATTACKING = 2, MOVING = 4, CROUCHING = 8, DEFEATED = 16, INCAPACITATED = 32,
             FALLING = 64, LANDING = 128, JUMPING = 256, LOW_STAMINA = 512, RUNNING = 1024, BLINDED = 2048, SLIDING = 4096,
             IMPALED = 8192, KNOCKED = 16384;
@@ -392,6 +394,10 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         int next = on ? f | bit : f & ~bit;
         if (next != f) entityData.set(CROSS_FLAGS, next);
         if (bit == CROSS_BREACH && !on) setCrossCharge(0);
+    }
+
+    public boolean foundingBody() {
+        return crossFlag(FOUNDING_BODY);
     }
 
     public int crossCharge() {
@@ -2070,6 +2076,12 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         return null;
     }
 
+    /** Yüzde kalan iz: Kurucu'nun başka bir bedeni de Kurucu izi bırakır. */
+    @Nullable
+    public final String faceMark() {
+        return foundingBody() ? "founding" : markType();
+    }
+
     /** DAoT isDodgeEligibleTitan: Saldırı ailesi, Zırhlı, Dişi, Canavar ve Savaş Çekici kaçınabilir. */
     public boolean canDodge() {
         return true;
@@ -2134,6 +2146,13 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        if (foundingBody()) tag.putBoolean("FoundingBody", true);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.getBoolean("FoundingBody")) setCrossFlag(FOUNDING_BODY, true);
     }
 
     @Override

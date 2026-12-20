@@ -1096,6 +1096,16 @@ public class Titans {
         }), "köylü");
         root.then(temizle);
 
+        // uyanış <oyuncu> aç|kapat: Kurucu'nun Koordinat'ı (kan yemini yerine admin)
+        PlayerArg.literal(root, lit -> {
+            PlayerArg.player(lit, "isim", target -> {
+                target.then(Commands.literal("aç").executes(ctx -> awaken(ctx, true)));
+                target.then(Commands.literal("kapat").executes(ctx -> awaken(ctx, false)));
+                return target;
+            });
+            return lit;
+        }, "uyanış");
+
         // dayanıklılık ver|al <oyuncu>: şifter dayanıklılığını fuller ya da sıfırlar
         PlayerArg.literal(root, lit -> {
             var full = Commands.literal("ver");
@@ -1344,14 +1354,43 @@ public class Titans {
         }
         if (held.contains(TitanPowers.Power.KURUCU)) {
             boolean ymir = p.getTags().contains(KurucuEmir.YMIR_TAG);
-            boolean royal = IdentityData.get(p.server).of(p.getUUID()).blood() == Bloodline.ROYAL;
+            boolean royal = KurucuEmir.isRoyal(p);
             String msg = "§6" + TitanPowers.Power.KURUCU.label + " varyantları: §feren" + (ymir ? "" : " §7(şu anki)") + "§f, ymir"
-                    + (ymir ? " §7(şu anki)" : "") + (royal ? "" : "\n§7Kraliyet kanın yok: her zaman 15 blokluk Kurucu Titan'a dönüşürsün.");
+                    + (ymir ? " §7(şu anki)" : "") + (royal ? "" : "\n§7Koordinat uyanmadı: her zaman 15 blokluk Kurucu Titan'a dönüşürsün.");
             ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
             return 2;
         }
         String label = held.get(0).label;
         ctx.getSource().sendSuccess(() -> Component.literal("§6" + label + " varyantları: §f" + DEFAULT_VARIANT + " §7(şu anki)"), false);
+        return 1;
+    }
+
+    private static int awaken(CommandContext<CommandSourceStack> ctx, boolean on) throws CommandSyntaxException {
+        ServerPlayer target = PlayerArg.resolve(ctx, "isim");
+        MinecraftServer server = target.server;
+        if (!powersOf(server, target.getUUID()).contains(TitanPowers.Power.KURUCU)) {
+            ctx.getSource().sendFailure(Component.literal(rpName(server, target.getUUID()) + " Kurucu Titan gücünü taşımıyor."));
+            return 0;
+        }
+        TitanPowers powers = TitanPowers.get(server);
+        if (on) {
+            if (powers.awakened(target.getUUID())) {
+                ctx.getSource().sendFailure(Component.literal("Koordinat zaten uyanmış."));
+                return 0;
+            }
+            BloodOath.awaken(target, null);
+        } else {
+            if (!powers.awakened(target.getUUID())) {
+                ctx.getSource().sendFailure(Component.literal("Koordinat zaten uyanmamış."
+                        + (KurucuEmir.isRoyal(target) ? " (Kraliyet kanı olduğu için Kurucu'nun güçleri zaten açık.)" : "")));
+                return 0;
+            }
+            powers.setAwakened(null);
+            AbilityLoadout.sync(target);
+            target.displayClientMessage(Component.literal("§7Koordinat uykuya daldı."), false);
+        }
+        String name = rpName(server, target.getUUID());
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + " için Koordinat " + (on ? "uyandırıldı." : "kapatıldı.")), true);
         return 1;
     }
 
@@ -1381,9 +1420,9 @@ public class Titans {
             if (variant.equals("ymir")) p.addTag(KurucuEmir.YMIR_TAG);
             else p.removeTag(KurucuEmir.YMIR_TAG);
             AbilityLoadout.sync(p);
-            boolean royal = IdentityData.get(p.server).of(p.getUUID()).blood() == Bloodline.ROYAL;
+            boolean royal = KurucuEmir.isRoyal(p);
             ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + TitanPowers.Power.KURUCU.label + " varyantı " + variant + " olarak ayarlandı."
-                    + (royal ? "" : " §7(Kraliyet kanın olmadığı için yine 15 blokluk Kurucu Titan'a dönüşürsün.)")), false);
+                    + (royal ? "" : " §7(Koordinat uyanmadığı için yine 15 blokluk Kurucu Titan'a dönüşürsün.)")), false);
             return 1;
         }
         String label = held.get(0).label;

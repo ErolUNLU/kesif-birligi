@@ -92,7 +92,10 @@ public class Net {
     public record ShifterAbility(int slot, int target, int page) {}
 
     /** Yetenek yerleşimi (sunucu -> istemci): 18 yuva, güçler (alındığı sırayla), Kurucu bedeni. */
-    public record LoadoutSync(int[] slots, int[] powers, int kurucuForm) {}
+    public record LoadoutSync(int[] slots, int[] powers, int kurucuForm, int body, boolean bodySelect) {}
+
+    /** Uyanmış Kurucu'nun K menüsünden seçtiği beden (güç sırası). */
+    public record KurucuBody(int power) {}
 
     /** Yollar'a götür listesi: oyuncu, Yollar'da mı, seçili (hareket edip konuşabilir) mi. */
     public record PathsEntry(java.util.UUID id, String name, boolean member, boolean allowed) {}
@@ -359,7 +362,9 @@ public class Net {
             buf.writeVarIntArray(m.slots());
             buf.writeVarIntArray(m.powers());
             buf.writeVarInt(m.kurucuForm());
-        }, buf -> new LoadoutSync(buf.readVarIntArray(), buf.readVarIntArray(), buf.readVarInt()), (m, ctx) -> {
+            buf.writeVarInt(m.body());
+            buf.writeBoolean(m.bodySelect());
+        }, buf -> new LoadoutSync(buf.readVarIntArray(), buf.readVarIntArray(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> AbilityLoadoutClient.sync(m)));
             ctx.get().setPacketHandled(true);
         });
@@ -368,6 +373,13 @@ public class Net {
             ServerPlayer p = ctx.get().getSender();
             ctx.get().enqueueWork(() -> {
                 if (p != null) AbilityLoadout.set(p, m.slots());
+            });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(46, KurucuBody.class, (m, buf) -> buf.writeVarInt(m.power()), buf -> new KurucuBody(buf.readVarInt()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> {
+                if (p != null) AbilityLoadout.setBody(p, m.power());
             });
             ctx.get().setPacketHandled(true);
         });

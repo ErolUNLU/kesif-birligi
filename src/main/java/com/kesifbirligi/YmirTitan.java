@@ -475,9 +475,8 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
         return state.setAndContinue(IDLE);
     }
 
-    @Nullable
     @Override
     public String markType() {
-        return null;
+        return "founding";
     }
 }

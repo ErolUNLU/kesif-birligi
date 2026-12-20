@@ -28,7 +28,8 @@ public class Orders {
     public static final String[] NAMES = {"Sasageyo!", "Hücum!", "Erwin'in Konuşması", "Kraliyet Çığlığı",
             "Fişek Rengi", "Savaş İçgüdüsü", "Adrenalin Patlaması", "Kapüşon",
             "Titan: Dur", "Titan: Takip", "Titan: Saldır", "Titan: Serbest", "Titanlarım", "Titan Gizliliği", "Kurucu Emirleri",
-            "Yollar: Gir/Çık", "Yollar'a Götür", "Herkesi Götür"};
+            "Yollar: Gir/Çık", "Yollar'a Götür", "Herkesi Götür",
+            "Kan Yemini İste", "Kan Yeminini Kabul Et"};
     // Erwin'in konuşması sırasında zamanlı bildirimler (tick cinsinden)
     private static final int[] LINE_TICKS = {0, 80, 160, 240, 320, 380, 440, 560};
     private static final String[] LINES = {
@@ -40,7 +41,7 @@ public class Orders {
             "Askerlerim, haykırın!",
             "Askerlerim, İleri!!",
             "§lİleriiiiiiiiiiiiii!!!"};
-    private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     private static final int MAX_POWER = 600; // 30 saniyelik güç
 
     private static final Map<String, Long> COOLDOWN = new HashMap<>();
@@ -80,6 +81,9 @@ public class Orders {
         if (!Titans.owned(p).isEmpty() && !KurucuEmir.canCommand(p) && !KurucuEmir.otherCommanding(p)) mask |= 0b11111 << 8;
         if (ShifterStamina.isShifter(p)) mask |= 1 << 13;
         if (KurucuEmir.canCommand(p)) mask |= 0b1111 << 14; // Kurucu emirleri + Yollar
+        // Kan yemini: sadece kraliyet kanlı birine (ya da teklif eden Kurucu'ya) bakarken çıkar
+        if (BloodOath.canRequest(p)) mask |= 1 << 18;
+        if (BloodOath.canAccept(p)) mask |= 1 << 19;
         return mask;
     }
 
@@ -145,6 +149,14 @@ public class Orders {
         }
         if (id == 17) {
             Paths.bringAll(p);
+            return;
+        }
+        if (id == 18) {
+            BloodOath.request(p);
+            return;
+        }
+        if (id == 19) {
+            BloodOath.accept(p);
             return;
         }
         if (id >= 8) {

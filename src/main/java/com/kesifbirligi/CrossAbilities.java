@@ -61,7 +61,7 @@ public final class CrossAbilities {
             return;
         }
         if (info.royal() && !KurucuEmir.isRoyal(p)) {
-            p.displayClientMessage(Component.literal("§c✖ Bu yetenek için kraliyet kanı gerekir."), true);
+            p.displayClientMessage(Component.literal("§c✖ Bu yetenek için kraliyet kanı ya da uyanmış Koordinat gerekir."), true);
             return;
         }
         State s = state(t);

@@ -57,6 +57,19 @@ public class TitanPowers extends SavedData {
     /** Gücün alındığı sıra: bir kişinin ilk aldığı güç bedenidir, diğerleri yetenek ekranında. */
     private final Map<Power, Long> order = new EnumMap<>(Power.class);
     private long nextOrder = 1L;
+    /** Kan yeminiyle Koordinat'ı uyanmış Kurucu (güç başkasına geçince silinir). */
+    @Nullable private UUID awakened;
+
+    /** Kurucu gücünü taşıyan bu kişi kan yeminiyle uyandı mı (kraliyet kanı ayrıca bakılır). */
+    public boolean awakened(UUID id) {
+        Holder h = map.get(Power.KURUCU);
+        return awakened != null && awakened.equals(id) && h != null && h.id().equals(id);
+    }
+
+    public void setAwakened(@Nullable UUID id) {
+        awakened = id;
+        setDirty();
+    }
 
     public long orderOf(Power power) {
         return order.getOrDefault(power, 0L);
@@ -71,6 +84,7 @@ public class TitanPowers extends SavedData {
     }
 
     public void set(Power power, @Nullable Holder holder) {
+        if (power == Power.KURUCU) awakened = null; // güç el değiştirdi: uyanış silinir
         if (holder == null) {
             map.remove(power);
             order.remove(power);
@@ -86,6 +100,7 @@ public class TitanPowers extends SavedData {
         int before = map.size();
         map.values().removeIf(h -> h.id().equals(id));
         order.keySet().removeIf(p -> !map.containsKey(p));
+        if (!map.containsKey(Power.KURUCU)) awakened = null;
         if (map.size() != before) setDirty();
         return before - map.size();
     }
@@ -102,6 +117,7 @@ public class TitanPowers extends SavedData {
             data.order.put(p, o);
             data.nextOrder = Math.max(data.nextOrder, o + 1);
         }
+        if (tag.hasUUID("Awakened")) data.awakened = tag.getUUID("Awakened");
         return data;
     }
 
@@ -114,6 +130,7 @@ public class TitanPowers extends SavedData {
             e.putLong("Order", orderOf(p));
             tag.put(p.id, e);
         });
+        if (awakened != null) tag.putUUID("Awakened", awakened);
         return tag;
     }
 }

@@ -30,7 +30,8 @@ public class ShifterMarkLayer extends RenderLayer<AbstractClientPlayer, PlayerMo
             "colossal", tex("titanmarkcolossal"),
             "female", tex("titanmarkfemale"),
             "warhammer", tex("titanmarkwarhammer"),
-            "jaw", tex("titanmarkjaw"));
+            "jaw", tex("titanmarkjaw"),
+            "founding", tex("titanmarkfounding"));
 
     private static ResourceLocation tex(String name) {
         return new ResourceLocation(KesifBirligi.MODID, "textures/skin/shifter_marks/" + name + ".png");

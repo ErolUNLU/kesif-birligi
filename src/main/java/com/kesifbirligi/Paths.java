@@ -85,7 +85,7 @@ public final class Paths {
 
     private static boolean able(ServerPlayer p) {
         if (!KurucuEmir.canCommand(p)) {
-            p.displayClientMessage(Component.literal("§c✖ Yollar'a sadece kraliyet kanlı Kurucu girebilir."), true);
+            p.displayClientMessage(Component.literal("§c✖ Yollar'a sadece kraliyet kanlı ya da uyanmış Kurucu girebilir."), true);
             return false;
         }
         return true;
@@ -344,6 +344,15 @@ public final class Paths {
                 other.setDeltaMovement(Vec3.ZERO);
                 other.fallDistance = 0.0F;
             }
+        }
+    }
+
+    /** Yollar'da düşme hasarı yok. */
+    @SubscribeEvent
+    public static void fall(net.minecraftforge.event.entity.living.LivingFallEvent event) {
+        if (inPaths(event.getEntity())) {
+            event.setDistance(0.0F);
+            event.setDamageMultiplier(0.0F);
         }
     }
 

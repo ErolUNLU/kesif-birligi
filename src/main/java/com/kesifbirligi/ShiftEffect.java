@@ -73,7 +73,8 @@ public class ShiftEffect {
 
     /** Birden fazla güç varsa dönüşüm (beden, maliyet, ses) sadece ilk alınan bedenli güce göre. */
     private static List<TitanPowers.Power> bodyList(ServerPlayer p) {
-        TitanPowers.Power body = Titans.bodyPower(p.server, p.getUUID());
+        // Uyanmış Kurucu yetenek ekranından başka bir titan bedeni seçmiş olabilir
+        TitanPowers.Power body = AbilityLoadout.effectiveBody(p);
         return body != null ? List.of(body) : Titans.powersOf(p.server, p.getUUID());
     }
 
@@ -189,6 +190,7 @@ public class ShiftEffect {
             if (other.distanceToSqr(x, y, z) <= 1000.0 * 1000.0) Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> other), boom);
         }
         List<TitanPowers.Power> powers = bodyList(p);
+        boolean founding = AbilityLoadout.foreignBody(p);
         if (powers.contains(TitanPowers.Power.CENE)) {
             // Çene Titanı: beden çıkar, oyuncu içine girer (DAoT spawnTestShifterTitan)
             JawTitan titan = KesifBirligi.JAW_TITAN.get().create(level);
@@ -198,6 +200,7 @@ public class ShiftEffect {
                 titan.yBodyRot = yaw;
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
+                if (founding) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
                 titan.setVariant(JawTitan.variantOf(p));
                 level.addFreshEntity(titan);
                 p.stopRiding();
@@ -215,6 +218,7 @@ public class ShiftEffect {
                 titan.yBodyRot = yaw;
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
+                if (founding) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
                 level.addFreshEntity(titan);
                 p.stopRiding();
                 titan.enter(p);
@@ -231,6 +235,7 @@ public class ShiftEffect {
                 titan.yBodyRot = yaw;
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
+                if (founding) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
                 level.addFreshEntity(titan);
                 p.stopRiding();
                 titan.enter(p);
@@ -247,17 +252,19 @@ public class ShiftEffect {
                 titan.yBodyRot = yaw;
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
+                if (founding) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
                 level.addFreshEntity(titan);
                 p.stopRiding();
                 titan.enter(p);
-                titan.spawnCrystal(level, new net.minecraft.world.phys.Vec3(x, y, z), p.getUUID());
+                // Kurucu'nun Savaş Çekici bedeni: koza yok, ensede durur
+                if (!founding) titan.spawnCrystal(level, new net.minecraft.world.phys.Vec3(x, y, z), p.getUUID());
                 p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
                 return;
             }
         }
         if (powers.contains(TitanPowers.Power.KURUCU)) {
             // Kurucu (Spring DAoT eklentisi): kraliyet kanı yoksa 15 blokluk Kurucu Titan, varsa seçilen form (Eren ya da Ymir)
-            boolean royal = IdentityData.get(p.server).of(p.getUUID()).blood() == Bloodline.ROYAL;
+            boolean royal = KurucuEmir.isRoyal(p);
             EntityType<? extends ShifterTitan> type = !royal ? KesifBirligi.FOUNDING_TITAN.get()
                     : p.getTags().contains(KurucuEmir.YMIR_TAG) ? KesifBirligi.YMIR_TITAN.get() : KesifBirligi.FOUNDING2_TITAN.get();
             ShifterTitan titan = type.create(level);
@@ -267,6 +274,7 @@ public class ShiftEffect {
                 titan.yBodyRot = yaw;
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
+                if (founding) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
                 level.addFreshEntity(titan);
                 p.stopRiding();
                 titan.enter(p);

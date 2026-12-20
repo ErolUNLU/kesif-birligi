@@ -19,7 +19,10 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public final class AbilityLoadout {
     public static final int SLOTS = 18;
-    private static final String KEY = "kb_loadout";
+    private static final String KEY = "kb_loadout", BODY_KEY = "kb_kurucu_body";
+    /** Uyanmış Kurucu'nun seçebildiği bedenler (Kurucu Titan: varyant komutundaki Eren ya da Ymir). */
+    public static final List<TitanPowers.Power> BODY_CHOICES = List.of(TitanPowers.Power.KURUCU, TitanPowers.Power.SALDIRI,
+            TitanPowers.Power.ZIRHLI, TitanPowers.Power.CENE, TitanPowers.Power.SAVAS_CEKICI);
 
     private AbilityLoadout() {
     }
@@ -32,23 +35,75 @@ public final class AbilityLoadout {
 
     /** Kurucu bedeni: kraliyet kanı yoksa Eldian, varsa seçilen varyant. */
     public static int kurucuForm(ServerPlayer p) {
-        if (IdentityData.get(p.server).of(p.getUUID()).blood() != Bloodline.ROYAL) return AbilityCatalog.FORM_ELDIAN;
+        if (!KurucuEmir.isRoyal(p)) return AbilityCatalog.FORM_ELDIAN;
         return p.getTags().contains(KurucuEmir.YMIR_TAG) ? AbilityCatalog.FORM_YMIR : AbilityCatalog.FORM_EREN;
     }
 
+    /** Bedeni Kurucu olan uyanmış Kurucu: beden seçebilir ve bütün titanların yeteneklerini dizebilir. */
+    public static boolean canChooseBody(ServerPlayer p) {
+        return Titans.bodyPower(p.server, p.getUUID()) == TitanPowers.Power.KURUCU && KurucuEmir.isRoyal(p);
+    }
+
+    /** Seçilen beden (seçemiyorsa null). */
+    @javax.annotation.Nullable
+    public static TitanPowers.Power chosenBody(ServerPlayer p) {
+        if (!canChooseBody(p)) return null;
+        TitanPowers.Power pw = TitanPowers.Power.byId(root(p).getString(BODY_KEY));
+        return pw != null && BODY_CHOICES.contains(pw) ? pw : TitanPowers.Power.KURUCU;
+    }
+
+    /** Dönüşülecek beden. */
+    @javax.annotation.Nullable
+    public static TitanPowers.Power effectiveBody(ServerPlayer p) {
+        TitanPowers.Power chosen = chosenBody(p);
+        return chosen != null ? chosen : Titans.bodyPower(p.server, p.getUUID());
+    }
+
+    /** Kurucu başka bir titanın bedenine dönüşüyor. */
+    public static boolean foreignBody(ServerPlayer p) {
+        TitanPowers.Power chosen = chosenBody(p);
+        return chosen != null && chosen != TitanPowers.Power.KURUCU;
+    }
+
+    /** Yetenek ekranında dizilebilen güçler: taşıdıkları, uyanmış Kurucu'da bütün titanlar. */
+    public static List<TitanPowers.Power> available(ServerPlayer p) {
+        List<TitanPowers.Power> held = Titans.powersOf(p.server, p.getUUID());
+        if (!canChooseBody(p)) return held;
+        List<TitanPowers.Power> out = new java.util.ArrayList<>(held);
+        for (TitanPowers.Power pw : BODY_CHOICES) if (!out.contains(pw)) out.add(pw);
+        return out;
+    }
+
+    /** K menüsünden beden seçimi. */
+    public static void setBody(ServerPlayer p, int ordinal) {
+        if (!canChooseBody(p) || ordinal < 0 || ordinal >= TitanPowers.Power.values().length) return;
+        TitanPowers.Power pw = TitanPowers.Power.values()[ordinal];
+        if (!BODY_CHOICES.contains(pw)) return;
+        root(p).putString(BODY_KEY, pw.id);
+        boolean inTitan = p.getVehicle() instanceof ShifterTitan t && t.isShifter(p);
+        p.displayClientMessage(Component.literal("§6⚡ Dönüşeceğin titan: §f" + pw.label + (inTitan ? " §7(bir sonraki dönüşümde)" : "")), true);
+        sync(p);
+    }
+
+    private static int bodyKey(ServerPlayer p) {
+        TitanPowers.Power body = effectiveBody(p);
+        return body == null ? 0 : body.ordinal() + 1;
+    }
+
     private static int[] signature(ServerPlayer p) {
-        return Titans.powersOf(p.server, p.getUUID()).stream().mapToInt(Enum::ordinal).toArray();
+        return available(p).stream().mapToInt(Enum::ordinal).toArray();
     }
 
     /** Varsayılan: 1. sayfa beden, 2. sayfa ikinci güç (klasik yuvalarında). */
     public static int[] defaults(ServerPlayer p) {
         int[] out = new int[SLOTS];
         List<TitanPowers.Power> powers = Titans.powersOf(p.server, p.getUUID());
-        TitanPowers.Power body = Titans.bodyPower(p.server, p.getUUID());
+        TitanPowers.Power body = effectiveBody(p);
         if (body != null) for (int s = 1; s <= 9; s++) out[s - 1] = AbilityCatalog.ref(body, s);
+        TitanPowers.Power real = Titans.bodyPower(p.server, p.getUUID());
         int form = kurucuForm(p);
         for (TitanPowers.Power second : powers) {
-            if (second == body) continue;
+            if (second == body || second == real) continue;
             for (int s = 1; s <= 9; s++) {
                 if (AbilityCatalog.get(second, s, form) != null) out[9 + s - 1] = AbilityCatalog.ref(second, s);
             }
@@ -63,12 +118,12 @@ public final class AbilityLoadout {
         int[] sig = signature(p);
         int[] slots = tag.getIntArray("Slots");
         boolean custom = tag.getBoolean("Custom");
-        if (slots.length != SLOTS || !java.util.Arrays.equals(sig, tag.getIntArray("Sig"))) {
+        if (slots.length != SLOTS || !java.util.Arrays.equals(sig, tag.getIntArray("Sig")) || tag.getInt("Body") != bodyKey(p)) {
             if (!custom || slots.length != SLOTS) {
                 slots = defaults(p);
             } else {
                 // Elden çıkan güçlerin yetenekleri yuvalardan kalkar
-                List<TitanPowers.Power> held = Titans.powersOf(p.server, p.getUUID());
+                List<TitanPowers.Power> held = available(p);
                 for (int i = 0; i < SLOTS; i++) {
                     TitanPowers.Power pw = AbilityCatalog.power(slots[i]);
                     if (pw == null || !held.contains(pw)) slots[i] = 0;
@@ -84,6 +139,7 @@ public final class AbilityLoadout {
         tag.putIntArray("Slots", slots);
         tag.putIntArray("Sig", sig);
         tag.putBoolean("Custom", custom);
+        tag.putInt("Body", bodyKey(p));
         root(p).put(KEY, tag);
     }
 
@@ -109,7 +165,7 @@ public final class AbilityLoadout {
             return;
         }
         if (slots.length != SLOTS) return;
-        List<TitanPowers.Power> held = Titans.powersOf(p.server, p.getUUID());
+        List<TitanPowers.Power> held = available(p);
         int form = kurucuForm(p);
         int[] clean = new int[SLOTS];
         for (int i = 0; i < SLOTS; i++) {
@@ -123,7 +179,9 @@ public final class AbilityLoadout {
     }
 
     public static void sync(ServerPlayer p) {
-        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.LoadoutSync(get(p), signature(p), kurucuForm(p)));
+        TitanPowers.Power body = effectiveBody(p);
+        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.LoadoutSync(get(p), signature(p), kurucuForm(p),
+                body == null ? -1 : body.ordinal(), canChooseBody(p)));
     }
 
     @SubscribeEvent
@@ -145,7 +203,7 @@ public final class AbilityLoadout {
         TitanPowers.Power pw = AbilityCatalog.power(ref);
         if (pw == null) return;
         int s = AbilityCatalog.slot(ref);
-        if (!Titans.powersOf(p.server, p.getUUID()).contains(pw)) return;
+        if (!available(p).contains(pw)) return;
         if (pw == AbilityCatalog.bodyOf(titan)) {
             titan.ability(p, s, target);
             return;

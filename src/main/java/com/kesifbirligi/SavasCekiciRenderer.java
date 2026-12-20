@@ -65,6 +65,14 @@ public class SavasCekiciRenderer extends ShifterTitanRenderer<SavasCekiciTitan> 
     @Nullable
     @Override
     protected Vec3 customNapePos(SavasCekiciTitan titan) {
+        if (titan.foundingBody()) {
+            // Kurucu'nun Savaş Çekici bedeni: koza yok, ense başın hemen arkasında ve altında
+            var head = getGeoModel().getBone("head").orElse(null);
+            if (head == null) return null;
+            Vec3 h = vec(head.getWorldPosition());
+            double yaw = Math.toRadians(titan.yBodyRot);
+            return h.add(Math.sin(yaw) * 1.1, -1.0, -Math.cos(yaw) * 1.1);
+        }
         int id = titan.crystalId();
         Entity crystal = id == -1 || titan.level() == null ? null : titan.level().getEntity(id);
         if (crystal == null) return null;

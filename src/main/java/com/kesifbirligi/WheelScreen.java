@@ -17,11 +17,11 @@ import java.util.List;
 public class WheelScreen extends Screen {
     private static final int INNER = 46, OUTER = 114, ICON = 80;
     private static final String[] ICONS = {"§a💚", "§6⚔", "§e👑", "§6👑", "§c🔫", "§c⚡", "§4🔥", "§2🧥", "§4✋", "§4👣", "§4⚔", "§4☠",
-            "§4☰", "§8👁", "§6✦", "§e☀", "§e➹", "§6☀"};
+            "§4☰", "§8👁", "§6✦", "§e☀", "§e➹", "§6☀", "§c🩸", "§6🩸"};
     private static final String[][] LABELS = {{"Sasageyo!"}, {"Hücum!"}, {"Erwin'in", "Sözü"}, {"Kraliyet", "Çığlığı"},
             {"Fişek", "Rengi"}, {"Savaş", "İçgüdüsü"}, {"Adrenalin"}, {"Kapüşon"},
             {"Dur"}, {"Takip"}, {"Saldır"}, {"Serbest"}, {"Titanlarım"}, {"Gizlilik"}, {"Kurucu", "Emirleri"},
-            {"Yollar", "Gir/Çık"}, {"Yollar'a", "Götür"}, {"Herkesi", "Götür"}};
+            {"Yollar", "Gir/Çık"}, {"Yollar'a", "Götür"}, {"Herkesi", "Götür"}, {"Kan Yemini", "İste"}, {"Yemini", "Kabul Et"}};
 
     private final Net.Wheel data;
     private final List<Integer> ids = new ArrayList<>();

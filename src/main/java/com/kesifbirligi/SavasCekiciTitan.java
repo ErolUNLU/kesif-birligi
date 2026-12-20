@@ -61,7 +61,7 @@ public class SavasCekiciTitan extends ShifterTitan {
     private static final RawAnimation RUN_HAMMER = RawAnimation.begin().thenLoop("runhammer");
     private static final RawAnimation RUN_HAMMER_UPPER = RawAnimation.begin().thenLoop("runhammer_upper");
     private static final RawAnimation GROUND_SLAM = RawAnimation.begin().thenPlayAndHold("ground_slam");
-    private static final RawAnimation CHARGE_KRON = RawAnimation.begin().thenLoop("chargekron");
+    private static final RawAnimation CHARGE_KRON = RawAnimation.begin().thenPlayAndHold("chargekron");
     private static final RawAnimation CHARGE_KRON3 = RawAnimation.begin().thenPlayAndHold("chargekron3");
     private static final RawAnimation SHIFT = RawAnimation.begin().thenPlayAndHold("shift");
     private static final RawAnimation CROUCH_HAMMER = RawAnimation.begin().thenLoop("crouch_hammer");

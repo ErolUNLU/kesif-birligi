@@ -737,7 +737,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             Vec3 to = new Vec3(e.getX() - getX(), 0.0, e.getZ() - getZ());
             Vec3 push = to.lengthSqr() < 1.0E-4 ? Vec3.ZERO : to.normalize().scale(0.6);
             if (e instanceof PureTitan pure) {
-                pure.hitByShifter(this, false);
+                pure.hitByShifter(this, true);
             } else {
                 living.hurt(damageSources().mobAttack(this), 15.0F);
                 living.setDeltaMovement(living.getDeltaMovement().add(push.x, 0.3, push.z));
@@ -778,6 +778,11 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             Vec3 to = e.position().subtract(position());
             double dist = to.length();
             if (dist <= 0.0 || dist >= 20.0) continue;
+            // DAoT: dönüşüm patlaması 20 blok içindeki saf titanları öldürür
+            if (e instanceof PureTitan pure) {
+                pure.hitByShifter(this, true);
+                continue;
+            }
             double k = (20.0 - dist) / 20.0;
             if (e instanceof LivingEntity living) {
                 float dmg = (float) (15.0 * k);

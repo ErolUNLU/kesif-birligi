@@ -986,6 +986,15 @@ public class Titans {
 
         root.then(Commands.literal("kontrol").executes(Titans::list));
 
+        // değiştir <oyuncu> <güç>
+        PlayerArg.literal(root, lit -> {
+            PlayerArg.player(lit, "isim", target -> {
+                for (TitanPowers.Power pw : TitanPowers.Power.values()) target.then(Commands.literal(pw.word()).executes(ctx -> change(ctx, pw)));
+                return target;
+            });
+            return lit;
+        }, "değiştir");
+
         // varyant [seçim]: kendi titanının görünümü (DAoT /daot shifter variant)
         var varyant = Commands.literal("varyant").executes(Titans::listVariants);
         for (String id : JawTitan.VARIANT_IDS) varyant.then(Commands.literal(id).executes(ctx -> setVariant(ctx, id)));
@@ -1148,10 +1157,60 @@ public class Titans {
         return false;
     }
 
+    /** Herkeste en fazla bir güç: zaten gücü olana ikincisi verilmez. */
+    private static boolean single(CommandContext<CommandSourceStack> ctx, UUID id, String who) {
+        List<TitanPowers.Power> held = powersOf(ctx.getSource().getServer(), id);
+        if (held.isEmpty()) return true;
+        ctx.getSource().sendFailure(Component.literal(who + " zaten " + held.get(0).label
+                + " gücüne sahip. Değiştirmek için /kb titan değiştir kullan."));
+        return false;
+    }
+
+    /** /kb titan değiştir <oyuncu> <güç>: mevcut gücü alır, yenisini verir. Titan halindeyse önce insana döner. */
+    private static int change(CommandContext<CommandSourceStack> ctx, TitanPowers.Power power) throws CommandSyntaxException {
+        ServerPlayer target = PlayerArg.resolve(ctx, "isim");
+        MinecraftServer server = ctx.getSource().getServer();
+        TitanPowers powers = TitanPowers.get(server);
+        String name = rpName(server, target.getUUID());
+        List<TitanPowers.Power> held = powersOf(server, target.getUUID());
+        if (held.size() == 1 && held.get(0) == power) {
+            ctx.getSource().sendFailure(Component.literal(name + " zaten " + power.label + " gücüne sahip."));
+            return 0;
+        }
+        TitanPowers.Holder owner = powers.map.get(power);
+        if (owner != null && !owner.id().equals(target.getUUID())) {
+            ctx.getSource().sendFailure(Component.literal(power.label + " zaten " + holderName(server, owner)
+                    + " üzerinde. Önce /kb titan al ile kaldır."));
+            return 0;
+        }
+        // Titan halindeyse önce insana döner
+        if (target.getVehicle() instanceof ShifterTitan shifter && shifter.isShifter(target)) {
+            shifter.collapseSpent();
+        } else if (inTitanForm(target)) {
+            Entity vehicle = target.getVehicle();
+            leaveForm(target, false);
+            if (vehicle instanceof PureTitan t) {
+                t.setHuman(null);
+                t.discard();
+            }
+        }
+        String old = held.isEmpty() ? "gücü yoktu" : held.get(0).label;
+        powers.removeAll(target.getUUID());
+        powers.set(power, new TitanPowers.Holder(target.getUUID(), false));
+        if (ShifterStamina.isShifter(target)) {
+            ShifterStamina.set(target, Math.min(ShifterStamina.get(target), ShifterStamina.maxStamina(target)));
+        }
+        String note = power == TitanPowers.Power.CENE ? " §7(" + JawTitan.assignRandomVariant(target, -1) + ")" : "";
+        ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + ": §7" + old + " §a→ §6" + power.label + note), true);
+        target.sendSystemMessage(Component.literal("§6⚡ Titan gücün değişti: artık " + power.label + "."));
+        return 1;
+    }
+
     private static int addPlayer(CommandContext<CommandSourceStack> ctx, TitanPowers.Power power) throws CommandSyntaxException {
         ServerPlayer target = PlayerArg.resolve(ctx, "isim");
         TitanPowers powers = TitanPowers.get(ctx.getSource().getServer());
         if (!free(ctx, powers, power)) return 0;
+        if (!single(ctx, target.getUUID(), rpName(target.server, target.getUUID()))) return 0;
         powers.set(power, new TitanPowers.Holder(target.getUUID(), false));
         String name = rpName(target.server, target.getUUID());
         String note = power == TitanPowers.Power.CENE ? " §7(" + JawTitan.assignRandomVariant(target, -1) + ")" : "";
@@ -1174,6 +1233,7 @@ public class Titans {
         if (v == null) return 0;
         TitanPowers powers = TitanPowers.get(ctx.getSource().getServer());
         if (!free(ctx, powers, power)) return 0;
+        if (!single(ctx, v.getUUID(), "Bu köylü")) return 0;
         powers.set(power, new TitanPowers.Holder(v.getUUID(), true));
         if (v instanceof net.minecraft.world.entity.Mob mob) mob.setPersistenceRequired();
         ctx.getSource().sendSuccess(() -> Component.literal("§a✔ Köylü artık §6" + power.label + "§a gücüne sahip."), true);

@@ -84,6 +84,7 @@ public class KbCommands {
                 line(text, "/kb titan ver <oyuncu> <güç>", "Titan gücü verir.");
                 line(text, "/kb titan ver köylü <güç>", "Baktığın köylüye titan gücü verir.");
                 line(text, "/kb titan al <oyuncu|güç>", "Oyuncunun gücünü ya da bir gücü kaldırır.");
+                line(text, "/kb titan değiştir <oyuncu> <güç>", "Oyuncunun gücünü alıp yerine yenisini verir (herkeste tek güç).");
                 line(text, "/kb titan al köylü", "Baktığın köylünün gücünü kaldırır.");
                 line(text, "/kb titan kontrol", "Güçlerin kimde olduğunu ve enjekte edilmişleri gösterir.");
                 line(text, "/kb titan geridönüştür <oyuncu>", "Titan bedenindeki oyuncuyu insana döndürür.");

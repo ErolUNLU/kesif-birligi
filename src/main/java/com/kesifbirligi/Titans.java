@@ -960,17 +960,21 @@ public class Titans {
     }
 
     /** /kb titan ... */
+    /** Ver, al ve değiştir komutlarında çıkan güçler: sadece bedeni olan titanlar (Muazzam, Dişi, Canavar, Yük henüz yok). */
+    private static final TitanPowers.Power[] COMMAND_POWERS = {TitanPowers.Power.KURUCU, TitanPowers.Power.SALDIRI,
+            TitanPowers.Power.ZIRHLI, TitanPowers.Power.CENE, TitanPowers.Power.SAVAS_CEKICI};
+
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> titan() {
         var root = Commands.literal("titan").requires(s -> s.hasPermission(2)).executes(ctx -> KbCommands.help(ctx, "titan"));
 
         // ver <oyuncu|köylü> <güç>
         var ver = Commands.literal("ver");
         PlayerArg.player(ver, "isim", target -> {
-            for (TitanPowers.Power pw : TitanPowers.Power.values()) target.then(Commands.literal(pw.word()).executes(ctx -> addPlayer(ctx, pw)));
+            for (TitanPowers.Power pw : COMMAND_POWERS) target.then(Commands.literal(pw.word()).executes(ctx -> addPlayer(ctx, pw)));
             return target;
         });
         PlayerArg.literal(ver, lit -> {
-            for (TitanPowers.Power pw : TitanPowers.Power.values()) lit.then(Commands.literal(pw.word()).executes(ctx -> addVillager(ctx, pw)));
+            for (TitanPowers.Power pw : COMMAND_POWERS) lit.then(Commands.literal(pw.word()).executes(ctx -> addVillager(ctx, pw)));
             return lit;
         }, "köylü");
         root.then(ver);
@@ -978,7 +982,7 @@ public class Titans {
         // al <oyuncu|köylü|güç>
         var al = Commands.literal("al");
         PlayerArg.literal(al, lit -> lit.executes(Titans::removeVillager), "köylü");
-        for (TitanPowers.Power pw : TitanPowers.Power.values()) al.then(Commands.literal(pw.word()).executes(ctx -> removePower(ctx, pw)));
+        for (TitanPowers.Power pw : COMMAND_POWERS) al.then(Commands.literal(pw.word()).executes(ctx -> removePower(ctx, pw)));
         al.then(Commands.argument("hedef", StringArgumentType.string()).suggests(PlayerArg::suggest).executes(Titans::remove));
         al.then(Commands.literal("@s").executes(Titans::remove));
         al.then(Commands.literal("@p").executes(Titans::remove));
@@ -989,7 +993,7 @@ public class Titans {
         // değiştir <oyuncu> <güç>
         PlayerArg.literal(root, lit -> {
             PlayerArg.player(lit, "isim", target -> {
-                for (TitanPowers.Power pw : TitanPowers.Power.values()) target.then(Commands.literal(pw.word()).executes(ctx -> change(ctx, pw)));
+                for (TitanPowers.Power pw : COMMAND_POWERS) target.then(Commands.literal(pw.word()).executes(ctx -> change(ctx, pw)));
                 return target;
             });
             return lit;

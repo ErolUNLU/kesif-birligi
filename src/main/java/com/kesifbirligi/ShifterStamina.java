@@ -53,7 +53,14 @@ public class ShifterStamina {
     }
 
     public static void set(ServerPlayer p, float value) {
+        // Kurucu: bar görünür ama hiç azalmaz (dönüşüm, vuruşlar, yetenekler dahil)
+        if (infinite(p)) value = maxStamina(p);
         STAMINA.put(p.getUUID(), Math.max(0.0F, Math.min(maxStamina(p), value)));
+    }
+
+    /** Kurucu Titan gücü: dayanıklılık hep dolu. */
+    public static boolean infinite(ServerPlayer p) {
+        return Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU);
     }
 
     public static boolean stealth(ServerPlayer p) {
@@ -107,6 +114,7 @@ public class ShifterStamina {
                 if (IdentityData.get(server).of(p.getUUID()).blood() == Bloodline.ROYAL) rate *= 1.15F;
                 stamina = Math.min(max, stamina + rate);
             }
+            if (has(powers, TitanPowers.Power.KURUCU)) stamina = max;
             STAMINA.put(p.getUUID(), stamina);
             if (now % 10 == 0) {
                 float s = stamina;

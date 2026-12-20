@@ -257,9 +257,41 @@ public class ShiftEffect {
                 p.stopRiding();
                 titan.enter(p);
                 p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
+                if (royal && !ShifterStamina.stealth(p)) foundingShiftVisual(level, x, y, z);
                 return;
             }
         }
         p.displayClientMessage(Component.literal("§6⚡ Dönüşüm denemesi §7(bu titanın bedeni henüz yok)"), true);
+    }
+
+    /**
+     * Kraliyet kanlı Kurucu'nun dönüşümü (Eren, Ymir): sadece görsel. Etrafa ek şimşekler, çok büyük patlama bulutu ve
+     * gökyüzüne yükselen Yollar ışığı (yukarıda dört bir yana açılan ışık çizgileri). Hasar normal dönüşümle aynı.
+     */
+    private static void foundingShiftVisual(ServerLevel level, double x, double y, double z) {
+        for (int i = 0; i < 6; i++) {
+            double a = Math.PI * 2.0 * i / 6.0 + level.random.nextDouble() * 0.5;
+            double d = 8.0 + level.random.nextDouble() * 17.0;
+            ShiftBoltClient.strike(level, x + Math.cos(a) * d, y, z + Math.sin(a) * d);
+        }
+        level.playSound(null, x, y, z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, net.minecraft.sounds.SoundSource.HOSTILE, 20.0F, 0.4F);
+        level.playSound(null, x, y + 30.0, z, Titans.sound("shifter.attack_roar"), net.minecraft.sounds.SoundSource.HOSTILE, 12.0F, 0.3F);
+        for (ServerPlayer other : level.players()) {
+            if (other.distanceToSqr(x, y, z) > 600.0 * 600.0) continue;
+            level.sendParticles(other, ParticleTypes.EXPLOSION_EMITTER, true, x, y + 15.0, z, 20, 15.0, 12.0, 15.0, 0.0);
+            level.sendParticles(other, ParticleTypes.CLOUD, true, x, y + 20.0, z, 300, 20.0, 25.0, 20.0, 0.1);
+            // Yollar ışığı: göğe yükselen sütun
+            for (int h = 0; h < 200; h += 3) {
+                level.sendParticles(other, ParticleTypes.END_ROD, true, x, y + h, z, 2, 0.6, 1.0, 0.6, 0.01);
+            }
+            // Yukarıda dört bir yana açılan ışık çizgileri
+            for (int line = 0; line < 12; line++) {
+                double a = Math.PI * 2.0 * line / 12.0;
+                for (int d = 4; d <= 80; d += 4) {
+                    level.sendParticles(other, ParticleTypes.END_ROD, true, x + Math.cos(a) * d, y + 180.0 + d * 0.15,
+                            z + Math.sin(a) * d, 1, 0.2, 0.2, 0.2, 0.0);
+                }
+            }
+        }
     }
 }

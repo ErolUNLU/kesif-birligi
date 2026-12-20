@@ -60,7 +60,7 @@ public class Net {
     public record SelectTitan(int id) {}
 
     /** Kurucu emir ekranı açık mı, seçili titan sayısı ve menzil (sunucu -> istemci). */
-    public record KurucuHud(boolean open, int selected, int range) {}
+    public record KurucuHud(boolean open, int selected, int range, int flags, int summonCooldown) {}
 
     /** İnsan halindeki Kurucu'nun emir tuşu: 1-5 emir, 9 kapat (istemci -> sunucu). */
     public record KurucuCmd(int slot) {}
@@ -344,7 +344,9 @@ public class Net {
             buf.writeBoolean(m.open());
             buf.writeVarInt(m.selected());
             buf.writeVarInt(m.range());
-        }, buf -> new KurucuHud(buf.readBoolean(), buf.readVarInt(), buf.readVarInt()), (m, ctx) -> {
+            buf.writeVarInt(m.flags());
+            buf.writeVarInt(m.summonCooldown());
+        }, buf -> new KurucuHud(buf.readBoolean(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KurucuClient.hud(m)));
             ctx.get().setPacketHandled(true);
         });

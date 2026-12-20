@@ -20,7 +20,10 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID, value = Dist.CLIENT)
 public final class KurucuClient {
     private static boolean open;
-    private static int selected, range = 250;
+    private static int selected, range = 250, flags;
+    /** Çağır'ın bekleme süresinin bittiği istemci tiki. */
+    private static long summonReadyAt;
+    private static long clientTicks;
 
     private KurucuClient() {
     }
@@ -29,6 +32,26 @@ public final class KurucuClient {
         open = m.open();
         selected = m.selected();
         range = m.range();
+        flags = m.flags();
+        summonReadyAt = clientTicks + m.summonCooldown();
+        if ((flags & 1) == 0) PathsVision.disable();
+    }
+
+    /** Kurucu Titan gücü var (Yollar görüşü için). */
+    public static boolean founder() {
+        return (flags & 1) != 0;
+    }
+
+    public static boolean royal() {
+        return (flags & 2) != 0;
+    }
+
+    public static boolean guards() {
+        return (flags & 4) != 0;
+    }
+
+    public static int summonCooldownLeft() {
+        return (int) Math.max(0, summonReadyAt - clientTicks);
     }
 
     public static boolean open() {
@@ -52,14 +75,16 @@ public final class KurucuClient {
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
+        clientTicks++;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             open = false;
+            flags = 0;
             return;
         }
+        while (ClientSetup.PATHS.consumeClick()) PathsVision.toggle();
         if (!open || mc.screen != null || !humanMode(mc)) return;
         for (int i = 0; i < 9; i++) {
-            if (i >= 5 && i != 8) continue;
             boolean pressed = drain(ClientSetup.ABILITY_KEYS[i]) | drain(mc.options.keyHotbarSlots[i]);
             if (pressed) Net.CHANNEL.sendToServer(new Net.KurucuCmd(i + 1));
         }
@@ -106,6 +131,11 @@ public final class KurucuClient {
                     .bounds(width / 2 + W / 2 - 90, 24, 90, 18).build();
             clear.active = entries.stream().anyMatch(Net.TitanEntry::selected);
             addRenderableWidget(clear);
+            // Yok et: emrindeki saf titanlar buhar olup kaybolur
+            addRenderableWidget(Button.builder(Component.literal("§cEmrindekileri yok et"), b -> {
+                Net.CHANNEL.sendToServer(new Net.KurucuAction(-2, 0));
+                onClose();
+            }).bounds(width / 2 + W / 2 - 90 - 4 - 120, 24, 120, 18).build());
         }
 
         private int buttonX() {

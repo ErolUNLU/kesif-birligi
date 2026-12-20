@@ -132,13 +132,20 @@ public class KurucuDevTitan extends KurucuTitan implements KurucuEmir.Founder {
             KurucuEmir.toggleHud(player);
             return;
         }
-        if (KurucuEmir.hudOpen(player) && slot <= 5) {
+        if (KurucuEmir.hudOpen(player) && slot <= 8) {
             KurucuEmir.command(player, slot);
             return;
         }
         if (knockedInput()) return;
         if (founding.trigger(this, slot)) return;
         if (slot == 1 || slot == 2 || slot == 3 || slot == 7) super.ability(player, slot, target);
+    }
+
+    /** Emir modunda 8: titanın etrafında 40 blok yüksek, 3 kalın kristal kale (Kurucu çökmez). */
+    public void startCrystalFortress(ServerPlayer player) {
+        if (isWalling() || isGrabbing() || isThrowing() || isEating() || isProtecting() || attackOnCooldown() || !onGround()
+                || isDefeated() || isTransforming() || isDismounting()) return;
+        startFortress(player, 16, 40, 3, 100, false);
     }
 
     @Override

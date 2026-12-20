@@ -64,7 +64,7 @@ public class ZekeGlowClient {
         PureTitan.RED_GLOW.clear();
     }
 
-    private static void setGlow(Entity e, boolean on) {
+    static void setGlow(Entity e, boolean on) {
         if (e == null) return;
         byte flags = e.getEntityData().get(Flags.get());
         byte next = (byte) (on ? flags | GLOW_BIT : flags & ~GLOW_BIT);

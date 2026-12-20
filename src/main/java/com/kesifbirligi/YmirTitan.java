@@ -64,6 +64,8 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
     private static final RawAnimation SCREAM = RawAnimation.begin().thenPlayAndHold("scream");
     private static final RawAnimation SMASH = RawAnimation.begin().thenPlayAndHold("skill1_smash");
     private static final RawAnimation PUNCH = RawAnimation.begin().thenPlayAndHold("skill2_punch");
+    private static final RawAnimation GIANT_KICK = RawAnimation.begin().thenPlayAndHold("giant_kick");
+    private static final RawAnimation VENT_ROAR = RawAnimation.begin().thenPlayAndHold("vent_roar");
 
     private final FoundingAbilities founding = new FoundingAbilities();
     private int screamTicks, dimsKey = -1;
@@ -291,7 +293,7 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
             KurucuEmir.toggleHud(player);
             return;
         }
-        if (KurucuEmir.hudOpen(player) && slot <= 5) {
+        if (KurucuEmir.hudOpen(player) && slot <= 8) {
             KurucuEmir.command(player, slot);
             return;
         }
@@ -410,6 +412,8 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
                 entityData.set(SCREAMING, false);
             } else if (screamTicks == SCREAM_SOUND_AT) {
                 level().playSound(null, getX(), getY() + NAPE_HEIGHT, getZ(), Titans.sound("shifter.ymir_scream"), SoundSource.HOSTILE, 4.0F, 1.0F);
+                // Kurucu'nun çığlığı: menzildeki Eldianlar saf titana dönüşür
+                if (getControllingPassenger() instanceof ServerPlayer founder) KurucuEmir.ymirScream(this, founder);
             }
         }
         founding.tick(this);
@@ -417,7 +421,8 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
         syncEnd(STEAM_END, founding.steamCooldown(), now);
         syncEnd(KICK_END, founding.kickCooldown(), now);
         syncEnd(BLAST_END, founding.blastCooldown(), now);
-        int state = (founding.steaming() ? 1 : 0) | (founding.kicking() ? 2 : 0) | (founding.heatActive() ? 4 : 0);
+        int state = (founding.steaming() ? 1 : 0) | (founding.kicking() ? 2 : 0) | (founding.heatActive() ? 4 : 0)
+                | (founding.roaring() ? 8 : 0);
         if (entityData.get(FOUNDING_STATE) != state) entityData.set(FOUNDING_STATE, state);
     }
 
@@ -458,6 +463,9 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
         state.getController().setAnimationSpeed(1.0);
         if (isDismounting()) return state.setAndContinue(DISMOUNT);
         if (isScreaming()) return state.setAndContinue(SCREAM);
+        int fstate = foundingState();
+        if ((fstate & 2) != 0) return state.setAndContinue(GIANT_KICK);
+        if ((fstate & 8) != 0 && !isTitanAttacking()) return state.setAndContinue(VENT_ROAR);
         int num = attackNumber();
         if (isTitanAttacking() && num == SMASH_NUM) return state.setAndContinue(SMASH);
         if (isTitanAttacking() && num == PUNCH_NUM) return state.setAndContinue(PUNCH);

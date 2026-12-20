@@ -85,6 +85,14 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** Titan halinde saniyede yaklaşık 2,4 dayanıklılık gider (DAoT). */
     public static final float STAMINA_DRAIN = 0.119F;
 
+    /** İstemci: Kurucu'nun Yollar görüşünde altın renkte parlayan titanlar. */
+    public static final Set<Integer> GOLD_GLOW = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    @Override
+    public int getTeamColor() {
+        return GOLD_GLOW.contains(getId()) ? 0xFFAA00 : super.getTeamColor();
+    }
+
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     public final ShifterPart nape, eye;
     private final ShifterPart[] parts;
@@ -1424,7 +1432,10 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (damageImmune()) return false;
         if (source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypeTags.IS_EXPLOSION)) return false;
         if (attacker instanceof LivingEntity && ShifterDodge.inIFrames(this)) return false;
+        // Saf titanlar Kurucu'nun bedenine hiç hasar veremez
+        if (attacker instanceof PureTitan && KurucuEmir.isFounder(this)) return false;
         if (attacker instanceof ShifterTitan) {
+            KurucuEmir.founderBodyHit(this, attacker);
             takeTitanDamage(titanDamageScale(attacker, amount), attacker);
             // DAoT: başka bir titanın vuruşunda sendeler ve bir saniye yavaşlar
             if (!isDefeated()) {
@@ -2136,6 +2147,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             // Titanın kendi yetenekleri (Kurucu'nun patlaması vb.) kendi ensesine ve gözüne değmez
             Entity attacker = source.getEntity();
             if (attacker != null && (attacker == getParent() || getParent().isShifter(attacker) || attacker.getVehicle() == getParent())) return false;
+            KurucuEmir.founderPartHit(getParent(), source);
             return isNape ? getParent().hitNape(this, source) : getParent().hitEye(this, source, amount);
         }
 

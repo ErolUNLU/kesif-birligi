@@ -87,6 +87,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     /** Kurucu emri: kontrolü alan Kurucu (null: yok); emir kalkınca önceki sahibi, modu ve nöbet yeri geri gelir. */
     @Nullable private UUID founder, prevOwner;
     private int prevMode = FREE;
+    /** Kurucu'ya hasar veren: titan ne olursa olsun onu kovalar ve öldürür (sahibi, modu, mesafesi fark etmez). */
+    @Nullable private UUID punishTarget;
     @Nullable private net.minecraft.core.BlockPos prevGuard;
     /** Yeni doğan her titan serbest başlar; takip için emir verilir. */
     private int mode = FREE;
@@ -301,6 +303,14 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
 
     public boolean isFounderControlled() {
         return founder != null;
+    }
+
+    /** Kurucu'ya saldırana kilitlenir. */
+    public void punish(LivingEntity target) {
+        if (target == this || isHuman(target)) return;
+        punishTarget = target.getUUID();
+        wakeUp();
+        setTarget(target);
     }
 
     /** Kurucu emri: titan geçici olarak Kurucu'nun olur (önceki sahibi ve modu saklanır). */
@@ -558,6 +568,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
 
     private boolean canHunt(LivingEntity e) {
         if ((owner != null && mode != FREE) || e instanceof PureTitan || isSleeping() || carryFor != null) return false;
+        // Saf titanlar Kurucu'ya asla saldırmaz
+        if (KurucuEmir.isFounder(e)) return false;
         Long until = ignored.get(e.getUUID());
         if (until != null) {
             if (level().getGameTime() < until) return false;
@@ -573,6 +585,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     }
 
     private boolean validPrey(LivingEntity e) {
+        if (KurucuEmir.isFounder(e)) return false;
+        if (e.getUUID().equals(punishTarget)) return e.isAlive();
         return e.isAlive() && !(e.getVehicle() instanceof PureTitan) && !(e.getVehicle() instanceof ShifterTitan) && !Titans.inTitanForm(e) && !isHuman(e)
                 && !e.getUUID().equals(owner);
     }
@@ -633,9 +647,11 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             return;
         }
 
+        tickPunish();
         LivingEntity target = getTarget();
         if (target == null) reachTicks = 0;
-        if (target != null && (!target.isAlive() || target.level() != level() || distanceToSqr(target) > 160 * 160
+        boolean punishing = target != null && target.getUUID().equals(punishTarget);
+        if (target != null && (!target.isAlive() || target.level() != level() || (!punishing && distanceToSqr(target) > 160 * 160)
                 || !validPrey(target) || (target instanceof Player p && p.isSpectator()))) {
             setTarget(null);
             target = null;
@@ -674,6 +690,19 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             level().playSound(null, getX(), getY(), getZ(), Titans.sound("titan.stomp"), SoundSource.HOSTILE,
                     kind().height / 6.0F, 0.8F + random.nextFloat() * 0.2F);
         }
+    }
+
+    /** Kurucu'ya saldıranı kovalama: ölene ya da başka boyuta gidene kadar. */
+    private void tickPunish() {
+        if (punishTarget == null || !(level() instanceof ServerLevel sl)) return;
+        Entity e = sl.getEntity(punishTarget);
+        if (!(e instanceof LivingEntity l) || !l.isAlive() || l.isDeadOrDying() || KurucuEmir.isFounder(l)) {
+            punishTarget = null;
+            return;
+        }
+        if (isSleeping()) wakeUp();
+        if (getTarget() != l) setTarget(l);
+        if (distanceToSqr(l) > 150.0 * 150.0 && tickCount % 20 == 0) getNavigation().moveTo(l, 1.3);
     }
 
     private void chase(LivingEntity target) {

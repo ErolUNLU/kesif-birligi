@@ -788,170 +788,66 @@ public class SaldiriTitan extends ShifterTitan {
         return false;
     }
 
-    // ---------- Sertleşmiş duvar (8. yuva, Eren'in surdaki deliği kapatması gibi) ----------
+    // ---------- Kristal kale (8. yuva): titanın durduğu yerde, etrafını saran sertleşmiş duvar ----------
 
-    private static final int WALL_TICKS = 50;
-    private static final int WALL_MAX_BLOCKS = 1000;
-    private static final double WALL_REACH = 20.0;
-    private final java.util.List<BlockPos> wallCells = new java.util.ArrayList<>();
-    private int wallTick, wallPlaced;
+    private final java.util.List<KristalKale.Cell> wallCells = new java.util.ArrayList<>();
+    private int wallTick, wallPlaced, wallTicks = 50;
+    private boolean wallCollapse;
 
-    private static boolean wallReplaceable(Level level, BlockPos pos) {
-        if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos)) return false;
-        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
-        return state.isAir() || state.canBeReplaced() || !state.getFluidState().isEmpty();
+    /** Saldırı Titanı: 12 blok yüksek, 2 kalın, iç yarıçap 5; bütün gücünü verir, sonunda çöker. */
+    private void startWall(ServerPlayer player) {
+        startFortress(player, 5, 12, 2, 50, true);
     }
 
-    /** Bakılan yer: kapalı bir boşluksa (delik, kapı, kemer) tamamı, değilse 7x8 duvar; 2 kalınlıkta. */
-    private void startWall(ServerPlayer player) {
-        Vec3 from = world(eyeModel());
-        Vec3 look = player.getLookAngle();
-        Vec3 to = from.add(look.scale(WALL_REACH));
-        net.minecraft.world.phys.BlockHitResult hit = level().clip(new net.minecraft.world.level.ClipContext(from, to,
-                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, this));
-        boolean hitBlock = hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
-        Vec3 end = hitBlock ? hit.getLocation() : to;
-        boolean alongX = Math.abs(look.x) >= Math.abs(look.z);
-        int step = (alongX ? look.x : look.z) >= 0.0 ? 1 : -1;
-        java.util.List<BlockPos> cells = findOpening(from, end, alongX, step);
-        if (cells == null) cells = plainWall(hitBlock ? hit.getBlockPos().relative(hit.getDirection()) : BlockPos.containing(end), alongX, step);
-        if (cells == null || cells.isEmpty()) {
-            player.displayClientMessage(Component.literal("§cDuvarı örebileceğin bir yere bak."), true);
-            return;
-        }
+    /** Titanın etrafında kristal kale örmeye başlar (KristalKale planı, alttan yukarı büyür). */
+    protected boolean startFortress(ServerPlayer player, int innerRadius, int height, int thickness, int ticks, boolean collapse) {
+        java.util.List<KristalKale.Cell> cells = KristalKale.plan(level(), position(), innerRadius, height, thickness, getYRot(), random);
         AABB body = getBoundingBox();
-        cells.removeIf(c -> new AABB(c).intersects(body));
+        cells.removeIf(c -> new AABB(c.pos()).intersects(body));
         if (cells.isEmpty()) {
-            player.displayClientMessage(Component.literal("§cDuvarı örebileceğin bir yere bak."), true);
-            return;
+            player.displayClientMessage(Component.literal("§cBurada kale örecek yer yok."), true);
+            return false;
         }
-        // Alttan yukarı büyüsün
-        cells.sort(java.util.Comparator.comparingInt(BlockPos::getY));
         wallCells.clear();
         wallCells.addAll(cells);
         wallTick = 0;
         wallPlaced = 0;
-        Vec3 center = Vec3.atCenterOf(cells.get(cells.size() / 2));
-        float yaw = (float) (Mth.atan2(center.z - getZ(), center.x - getX()) * (180.0 / Math.PI)) - 90.0F;
-        setYRot(yaw);
-        yBodyRot = yaw;
-        yHeadRot = yaw;
+        wallTicks = ticks;
+        wallCollapse = collapse;
         entityData.set(WALLING, true);
         entityData.set(WAS_MOVING, false);
         level().playSound(null, getX(), getY() + 5.0, getZ(), SoundEvents.TURTLE_EGG_BREAK, SoundSource.HOSTILE, 4.0F, 0.5F);
-    }
-
-    /** Işın boyunca her hücrede bakar: bakış yönüne dik düzlemde dört yanı kapalı bir boşluk var mı. */
-    @Nullable
-    private java.util.List<BlockPos> findOpening(Vec3 from, Vec3 end, boolean alongX, int step) {
-        Vec3 dir = end.subtract(from);
-        double len = dir.length();
-        if (len < 1.0E-3) return null;
-        dir = dir.scale(1.0 / len);
-        java.util.Set<BlockPos> tried = new java.util.HashSet<>();
-        for (double t = 3.0; t <= len + 0.5; t += 0.5) {
-            BlockPos cell = BlockPos.containing(from.add(dir.scale(Math.min(t, len - 0.01))));
-            if (!tried.add(cell) || !wallReplaceable(level(), cell)) continue;
-            java.util.List<BlockPos> plane = fillPlane(cell, alongX, WALL_MAX_BLOCKS / 2);
-            if (plane == null) continue;
-            java.util.List<BlockPos> all = new java.util.ArrayList<>(plane);
-            for (BlockPos c : plane) {
-                BlockPos back = alongX ? c.offset(step, 0, 0) : c.offset(0, 0, step);
-                if (wallReplaceable(level(), back)) all.add(back);
-            }
-            return all;
-        }
-        return null;
-    }
-
-    /** Düzlemde taşma doldurma; sınırı aşarsa (açık alan) null. */
-    @Nullable
-    private java.util.List<BlockPos> fillPlane(BlockPos start, boolean alongX, int limit) {
-        java.util.List<BlockPos> out = new java.util.ArrayList<>();
-        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
-        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
-        seen.add(start);
-        queue.add(start);
-        while (!queue.isEmpty()) {
-            BlockPos c = queue.poll();
-            out.add(c);
-            if (out.size() > limit) return null;
-            BlockPos[] next = alongX
-                    ? new BlockPos[]{c.above(), c.below(), c.north(), c.south()}
-                    : new BlockPos[]{c.above(), c.below(), c.east(), c.west()};
-            for (BlockPos n : next) {
-                if (seen.contains(n)) continue;
-                if (!level().isInWorldBounds(n) || !level().hasChunkAt(n)) return null;
-                seen.add(n);
-                if (wallReplaceable(level(), n)) queue.add(n);
-            }
-        }
-        return out;
-    }
-
-    /** Açık alanda: 7 geniş, 8 yüksek, 2 kalın duvar; her sütun kendi zeminine oturur. */
-    @Nullable
-    private java.util.List<BlockPos> plainWall(BlockPos start, boolean alongX, int step) {
-        BlockPos base = start;
-        for (int i = 0; i < 30 && wallReplaceable(level(), base.below()); i++) base = base.below();
-        if (wallReplaceable(level(), base.below())) return null;
-        java.util.List<BlockPos> out = new java.util.ArrayList<>();
-        for (int layer = 0; layer < 2; layer++) {
-            for (int u = -3; u <= 3; u++) {
-                BlockPos col = alongX ? base.offset(layer * step, 4, u) : base.offset(u, 4, layer * step);
-                int down = 0;
-                while (down < 12 && wallReplaceable(level(), col.below())) {
-                    col = col.below();
-                    down++;
-                }
-                for (int v = 0; v < 8; v++) {
-                    BlockPos c = col.above(v);
-                    if (wallReplaceable(level(), c)) out.add(c);
-                }
-            }
-        }
-        return out;
+        level().playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 6.0F, 0.5F);
+        return true;
     }
 
     private void tickWall() {
         if (!isWalling()) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel sl)) return;
-        // Ense kesilirse ya da titan bırakılırsa duvar yarım kalır
+        // Ense kesilirse ya da titan bırakılırsa kale yarım kalır
         if (isDefeated() || isIncapacitated() || isDismounting() || getShifter() == null || wallCells.isEmpty()) {
             entityData.set(WALLING, false);
             wallCells.clear();
             return;
         }
         wallTick++;
-        int target = Math.min(wallCells.size(), (int) Math.ceil(wallCells.size() * (wallTick / (double) WALL_TICKS)));
-        net.minecraft.world.level.block.state.BlockState crystal = KesifBirligi.HARDENED_CRYSTAL_BLOCK.get().defaultBlockState();
-        net.minecraft.core.particles.BlockParticleOption shards =
-                new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, crystal);
-        BlockPos last = null;
-        while (wallPlaced < target) {
-            BlockPos c = wallCells.get(wallPlaced++);
-            if (!wallReplaceable(sl, c)) continue;
-            sl.setBlock(c, crystal, 3);
-            last = c;
-            if (random.nextInt(3) == 0) {
-                sl.sendParticles(shards, c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5, 4, 0.4, 0.4, 0.4, 0.05);
-            }
-            if (random.nextInt(6) == 0) {
-                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5,
-                        2, 0.3, 0.3, 0.3, 0.02);
-            }
-        }
+        int target = Math.min(wallCells.size(), (int) Math.ceil(wallCells.size() * (wallTick / (double) wallTicks)));
+        BlockPos last = KristalKale.place(sl, wallCells, wallPlaced, target, random);
+        wallPlaced = target;
         if (last != null && wallTick % 3 == 0) {
-            sl.playSound(null, last, SoundEvents.AMETHYST_CLUSTER_PLACE, SoundSource.BLOCKS, 3.0F, 0.6F + random.nextFloat() * 0.3F);
-            sl.playSound(null, last, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 3.0F, 0.5F + random.nextFloat() * 0.4F);
+            sl.playSound(null, last, SoundEvents.AMETHYST_CLUSTER_PLACE, SoundSource.BLOCKS, 4.0F, 0.5F + random.nextFloat() * 0.3F);
+            sl.playSound(null, last, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 4.0F, 0.4F + random.nextFloat() * 0.4F);
         }
-        if (wallTick >= WALL_TICKS) {
+        if (wallTick % 10 == 0) {
+            sl.playSound(null, getX(), getY(), getZ(), SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 3.0F, 0.4F + random.nextFloat() * 0.2F);
+        }
+        if (wallTick >= wallTicks) {
             entityData.set(WALLING, false);
-            BlockPos end = wallCells.get(wallCells.size() - 1);
+            BlockPos end = wallCells.get(wallCells.size() - 1).pos();
             wallCells.clear();
             sl.playSound(null, end, SoundEvents.GLASS_PLACE, SoundSource.BLOCKS, 4.0F, 0.5F);
-            // Bütün gücünü duvara verdi: titan çöker, içindeki düşer
-            collapseSpent();
+            // Saldırı: bütün gücünü kaleye verdi, titan çöker, içindeki düşer
+            if (wallCollapse) collapseSpent();
         }
     }
 

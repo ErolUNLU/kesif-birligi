@@ -14,6 +14,11 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.entity.PartEntity;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundSource;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -44,7 +49,8 @@ public final class KurucuEmir {
 
     /** Kraliyet kanlı Kurucu'nun seçtiği form: varsa Ymir, yoksa Eren (Kurucu II). */
     public static final String YMIR_TAG = "kb_kurucu_ymir";
-    public static final int STOP = 1, FREE = 2, COME = 3, ATTACK = 4, MENU = 5;
+    public static final int STOP = 1, FREE = 2, COME = 3, ATTACK = 4, MENU = 5, SUMMON = 6, GUARDS = 7, FORTRESS = 8;
+    private static final int SUMMON_COOLDOWN = 1200;
     private static final String[] WORDS = {"", "Dur", "Gel", "Saldır"};
 
     private static final class State {
@@ -54,7 +60,13 @@ public final class KurucuEmir {
         final Set<UUID> controlled = new HashSet<>();
         /** Saldır emrindeki titan kullanıcısı -> hedefi. */
         final Map<UUID, UUID> targets = new HashMap<>();
+        /** Muhafızlar açık: emrindeki saf titanlar Kurucu'nun etrafında halka olur. */
+        boolean guards;
+        long summonReady;
     }
+
+    /** Ekrana gönderilen son durum (sadece değişince gönderilir). */
+    private static final Map<UUID, Integer> LAST_FLAGS = new HashMap<>();
 
     private static final Map<UUID, State> STATES = new HashMap<>();
 
@@ -103,14 +115,27 @@ public final class KurucuEmir {
         State s = state(p);
         s.hud = !s.hud;
         sync(p);
-        p.displayClientMessage(Component.literal(s.hud ? "§6✦ Kurucu emirleri açık §7(1 Dur, 2 Serbest, 3 Gel, 4 Saldır, 5 Titanlar, 9 Kapat)"
+        p.displayClientMessage(Component.literal(s.hud ? "§6✦ Kurucu emirleri açık §7(1 Dur, 2 Serbest, 3 Gel, 4 Saldır, 5 Titanlar, 6 Çağır, 7 Muhafızlar, 9 Kapat)"
                 : "§7Kurucu emirleri kapandı."), true);
+    }
+
+    /** Ekran bayrakları: 1 Kurucu, 2 kraliyet kanı, 4 muhafızlar açık. */
+    private static int flags(ServerPlayer p) {
+        State s = STATES.get(p.getUUID());
+        int f = 0;
+        if (holdsFounding(p)) f |= 1;
+        if (isRoyal(p)) f |= 2;
+        if (s != null && s.guards) f |= 4;
+        return f;
     }
 
     private static void sync(ServerPlayer p) {
         State s = STATES.get(p.getUUID());
+        int f = flags(p);
+        LAST_FLAGS.put(p.getUUID(), f);
+        int summon = s == null ? 0 : (int) Math.max(0, s.summonReady - p.server.getTickCount());
         Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
-                new Net.KurucuHud(s != null && s.hud, s == null ? 0 : s.selected.size(), (int) range(p)));
+                new Net.KurucuHud(s != null && s.hud, s == null ? 0 : s.selected.size(), (int) range(p), f, summon));
     }
 
     /** Emir tuşu (1-5); 9 ekranı kapatır. */
@@ -132,6 +157,12 @@ public final class KurucuEmir {
             case COME -> come(p);
             case ATTACK -> attack(p);
             case MENU -> sendList(p);
+            case SUMMON -> summon(p);
+            case GUARDS -> toggleGuards(p);
+            case FORTRESS -> {
+                if (p.getVehicle() instanceof KurucuDevTitan dev && dev.isShifter(p)) dev.startCrystalFortress(p);
+                else p.displayClientMessage(Component.literal("§c✖ Kristal kale sadece Kurucu Titan II'de."), true);
+            }
             default -> {
             }
         }
@@ -197,6 +228,7 @@ public final class KurucuEmir {
         List<Entity> list = targets(p);
         if (list.isEmpty()) return;
         State s = state(p);
+        endGuards(p, s);
         for (Entity e : list) {
             if (e instanceof PureTitan t) {
                 t.applyFounder(p.getUUID());
@@ -224,6 +256,10 @@ public final class KurucuEmir {
             s.controlled.remove(e.getUUID());
             s.targets.remove(e.getUUID());
         }
+        if (s.guards && s.selected.isEmpty()) {
+            s.guards = false;
+            sync(p);
+        }
         Titans.command(p, Titans.sound("command.continue"), 1.0F, "Serbestsiniz.");
         report(p, "Serbest", list.size());
     }
@@ -232,6 +268,7 @@ public final class KurucuEmir {
         List<Entity> list = targets(p);
         if (list.isEmpty()) return;
         State s = state(p);
+        endGuards(p, s);
         Vec3 at = founderPos(p);
         for (Entity e : list) {
             if (e instanceof PureTitan t) {
@@ -260,6 +297,7 @@ public final class KurucuEmir {
         list.remove(look);
         if (list.isEmpty()) return;
         State s = state(p);
+        endGuards(p, s);
         for (Entity e : list) {
             if (e instanceof PureTitan t) {
                 t.applyFounder(p.getUUID());
@@ -275,6 +313,13 @@ public final class KurucuEmir {
         }
         Titans.command(p, null, 1.0F, "Öldürün: " + look.getDisplayName().getString() + ".");
         report(p, "Saldır", list.size());
+    }
+
+    /** Başka bir emir verilince muhafızlar dağılır. */
+    private static void endGuards(ServerPlayer p, State s) {
+        if (!s.guards) return;
+        s.guards = false;
+        sync(p);
     }
 
     private static void report(ServerPlayer p, String word, int count) {
@@ -317,6 +362,7 @@ public final class KurucuEmir {
         for (UUID id : s.controlled) release(find(server, id), founder);
         s.controlled.clear();
         s.targets.clear();
+        s.guards = false;
     }
 
     @Nullable
@@ -341,13 +387,22 @@ public final class KurucuEmir {
 
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || STATES.isEmpty()) return;
+        if (event.phase != TickEvent.Phase.END) return;
         MinecraftServer server = event.getServer();
+        if (server.getTickCount() % 20 == 0) {
+            // Kurucu olduğunu ve kanını istemci bilsin (Yollar görüşü, emir ekranı)
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                Integer last = LAST_FLAGS.get(p.getUUID());
+                if (last == null || last != flags(p)) sync(p);
+            }
+        }
+        if (STATES.isEmpty()) return;
         boolean slow = server.getTickCount() % 10 == 0;
         for (Iterator<Map.Entry<UUID, State>> it = STATES.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, State> entry = it.next();
             State s = entry.getValue();
             ServerPlayer p = server.getPlayerList().getPlayer(entry.getKey());
+            if (p != null && s.guards && slow) tickGuards(p, s);
             if (p == null) {
                 releaseAll(server, entry.getKey(), s);
                 it.remove();
@@ -430,9 +485,211 @@ public final class KurucuEmir {
 
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        LAST_FLAGS.remove(event.getEntity().getUUID());
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         State s = STATES.remove(p.getUUID());
         if (s != null) releaseAll(p.server, p.getUUID(), s);
+    }
+
+    // ---------- Kurucu'nun korunması ----------
+
+    /** Kurucu Titan gücünü taşıyan oyuncu ya da onun titan bedeni (üç form). */
+    public static boolean isFounder(@Nullable Entity e) {
+        if (e == null || e.level().isClientSide() || e.getServer() == null) return false;
+        UUID id = e instanceof ShifterTitan st ? st.getShifter() : e instanceof Player ? e.getUUID() : null;
+        return id != null && Titans.powersOf(e.getServer(), id).contains(TitanPowers.Power.KURUCU);
+    }
+
+    /** Kurucu'nun kendisi (oyuncu) ya da bedeninin içindeki oyuncu. */
+    @Nullable
+    private static ServerPlayer founderPlayer(Entity e) {
+        if (e instanceof ServerPlayer sp) return sp;
+        if (e instanceof ShifterTitan st && st.getControllingPassenger() instanceof ServerPlayer sp) return sp;
+        if (e instanceof ShifterTitan st && st.getShifter() != null && e.getServer() != null) {
+            return e.getServer().getPlayerList().getPlayer(st.getShifter());
+        }
+        return null;
+    }
+
+    /** Saf titanlar Kurucu'ya hiçbir şekilde hasar veremez; Kurucu'ya hasar vereni menzildeki saf titanlar öldürür. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void founderAttacked(LivingAttackEvent event) {
+        LivingEntity victim = event.getEntity();
+        if (victim.level().isClientSide() || !isFounder(victim)) return;
+        Entity attacker = event.getSource().getEntity();
+        if (attacker instanceof PureTitan) {
+            event.setCanceled(true);
+            return;
+        }
+        punish(victim, attacker);
+    }
+
+    /** Ense ya da göz parçasına vuruş (ShifterPart): bedenin kendisine LivingAttackEvent gelmez. */
+    public static void founderPartHit(ShifterTitan titan, net.minecraft.world.damagesource.DamageSource source) {
+        if (!isFounder(titan)) return;
+        punish(titan, source.getEntity());
+    }
+
+    /** Başka bir titanın vuruşu (ShifterTitan.hurt olayı tetiklemez). */
+    public static void founderBodyHit(ShifterTitan titan, Entity attacker) {
+        if (isFounder(titan)) punish(titan, attacker);
+    }
+
+    private static void punish(Entity victim, @Nullable Entity attacker) {
+        if (!(attacker instanceof LivingEntity living) || !attacker.isAlive() || !(victim.level() instanceof ServerLevel sl)) return;
+        if (isFounder(attacker) || attacker == victim || attacker.getVehicle() == victim) return;
+        // Titanın içindeki oyuncu yerine titanın kendisi kovalanır
+        LivingEntity target = living;
+        if (attacker instanceof Player pl && pl.getVehicle() instanceof ShifterTitan st && st.isShifter(pl)) target = st;
+        else if (attacker instanceof Player pl && pl.getVehicle() instanceof PureTitan pt && pt.isHuman(pl)) target = pt;
+        ServerPlayer founder = founderPlayer(victim);
+        double r = founder != null ? range(founder) : 250.0;
+        Vec3 at = victim.position();
+        int count = 0;
+        for (PureTitan t : sl.getEntitiesOfClass(PureTitan.class, new AABB(at, at).inflate(r))) {
+            if (t == target || !t.isAlive() || t.distanceToSqr(at) > r * r) continue;
+            t.punish(target);
+            count++;
+        }
+        if (count > 0 && founder != null && founder.server.getTickCount() % 20 == 0) {
+            founder.displayClientMessage(Component.literal("§6✦ §f" + count + " saf titan sana saldırana yöneldi: §c" + target.getDisplayName().getString()), true);
+        }
+    }
+
+    // ---------- Çağır, Muhafızlar, Yok et ----------
+
+    /** 6 Çağır: Kurucu'nun etrafında 3 saf titan çıkar, hemen emrine girer (60 sn bekleme). */
+    private static void summon(ServerPlayer p) {
+        State s = state(p);
+        long now = p.server.getTickCount();
+        if (now < s.summonReady) {
+            p.displayClientMessage(Component.literal("§c✖ Çağır için " + (s.summonReady - now + 19) / 20 + " saniye beklemelisin."), true);
+            return;
+        }
+        ServerLevel sl = p.serverLevel();
+        Vec3 at = founderPos(p);
+        Entity body = p.getVehicle();
+        double dist = 12.0 + (body != null ? body.getBbWidth() * 2.0 : 0.0);
+        int made = 0;
+        for (int i = 0; i < 3; i++) {
+            double a = Math.PI * 2.0 * i / 3.0 + sl.random.nextDouble() * 0.6;
+            int x = (int) Math.floor(at.x + Math.cos(a) * dist), z = (int) Math.floor(at.z + Math.sin(a) * dist);
+            int y = sl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            PureTitan t = KesifBirligi.PURE_TITAN.get().create(sl);
+            if (t == null) continue;
+            t.moveTo(x + 0.5, y, z + 0.5, sl.random.nextFloat() * 360.0F, 0.0F);
+            t.finalizeSpawn(sl, sl.getCurrentDifficultyAt(t.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
+            sl.addFreshEntity(t);
+            t.applyFounder(p.getUUID());
+            t.setMode(PureTitan.FOLLOW);
+            s.controlled.add(t.getUUID());
+            ShiftBoltClient.strike(sl, x + 0.5, y, z + 0.5);
+            sl.sendParticles(ParticleTypes.CLOUD, x + 0.5, y + 3.0, z + 0.5, 80, 2.0, 4.0, 2.0, 0.05);
+            sl.playSound(null, x + 0.5, y, z + 0.5, Titans.sound("titan.shift"), SoundSource.HOSTILE, 6.0F, 0.8F);
+            made++;
+        }
+        if (made == 0) return;
+        s.summonReady = now + SUMMON_COOLDOWN;
+        sync(p);
+        Titans.command(p, Titans.sound("command.stop"), 0.7F, "Gelin, çocuklarım.");
+    }
+
+    /** 7 Muhafızlar: emrindeki saf titanlar Kurucu'nun etrafında halka olur, yaklaşan herkese saldırır (tekrar basınca biter). */
+    private static void toggleGuards(ServerPlayer p) {
+        State s = state(p);
+        if (s.guards) {
+            s.guards = false;
+            sync(p);
+            for (UUID id : s.controlled) {
+                if (p.serverLevel().getEntity(id) instanceof PureTitan t && t.getMode() == PureTitan.GUARD) {
+                    t.setGuard(null);
+                    t.setMode(PureTitan.FOLLOW);
+                }
+            }
+            Titans.tell(p, "§fMuhafızlar dağıldı, peşinden geliyorlar.");
+            return;
+        }
+        int count = 0;
+        for (UUID id : s.controlled) if (p.serverLevel().getEntity(id) instanceof PureTitan t && t.isAlive()) count++;
+        if (count == 0) {
+            p.displayClientMessage(Component.literal("§c✖ Emrinde saf titan yok. Önce Dur, Gel ya da Çağır ile titan topla."), true);
+            return;
+        }
+        s.guards = true;
+        sync(p);
+        Titans.command(p, Titans.sound("command.stop"), 0.8F, "Beni koruyun.");
+    }
+
+    /** Muhafızlar: her titan Kurucu'nun etrafındaki halkada nöbet tutar (yer Kurucu'yla birlikte kayar), yaklaşanlara saldırır. */
+    private static void tickGuards(ServerPlayer p, State s) {
+        ServerLevel sl = p.serverLevel();
+        Vec3 at = founderPos(p);
+        List<PureTitan> guards = new ArrayList<>();
+        for (UUID id : s.controlled) {
+            if (sl.getEntity(id) instanceof PureTitan t && t.isAlive() && p.getUUID().equals(t.getFounder())) guards.add(t);
+        }
+        if (guards.isEmpty()) {
+            s.guards = false;
+            sync(p);
+            return;
+        }
+        Entity body = p.getVehicle();
+        double ring = 10.0 + (body != null ? body.getBbWidth() : 0.0);
+        for (int i = 0; i < guards.size(); i++) {
+            PureTitan t = guards.get(i);
+            double a = Math.PI * 2.0 * i / guards.size();
+            double r = ring + t.getBbWidth();
+            net.minecraft.core.BlockPos spot = net.minecraft.core.BlockPos.containing(at.x + Math.cos(a) * r, at.y, at.z + Math.sin(a) * r);
+            t.setGuard(spot);
+            if (t.getMode() != PureTitan.GUARD) {
+                t.setOrderTarget(null);
+                t.setMode(PureTitan.GUARD);
+            }
+        }
+    }
+
+    /** Titanlar menüsündeki Yok et: emrindeki saf titanlar buhar olup kaybolur. */
+    private static void despawn(ServerPlayer p, State s) {
+        int count = 0;
+        for (UUID id : new ArrayList<>(s.controlled)) {
+            Entity e = find(p.server, id);
+            if (!(e instanceof PureTitan t) || !p.getUUID().equals(t.getFounder())) continue;
+            if (t.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.CLOUD, t.getX(), t.getY() + t.getBbHeight() * 0.5, t.getZ(), 120,
+                        t.getBbWidth(), t.getBbHeight() * 0.4, t.getBbWidth(), 0.05);
+                sl.playSound(null, t.getX(), t.getY(), t.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.HOSTILE, 4.0F, 0.5F);
+            }
+            t.releaseHeld();
+            t.discard();
+            s.controlled.remove(id);
+            count++;
+        }
+        s.guards = false;
+        p.displayClientMessage(Component.literal(count > 0 ? "§6✦ §f" + count + " titan buhar olup kayboldu." : "§c✖ Emrinde saf titan yok."), true);
+    }
+
+    // ---------- Ymir'in çığlığı ----------
+
+    /** Çığlığın 4. saniyesi: 300 blok içindeki Eldian kanlılar saf titana dönüşür ve Kurucu'nun olur. */
+    public static void ymirScream(YmirTitan titan, ServerPlayer founder) {
+        if (!(titan.level() instanceof ServerLevel sl)) return;
+        double r = 300.0;
+        List<LivingEntity> victims = new ArrayList<>();
+        for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, titan.getBoundingBox().inflate(r))) {
+            if (e == founder || !e.isAlive() || e.distanceToSqr(titan) > r * r || Titans.isTransforming(e) || Titans.inTitanForm(e)) continue;
+            if (!Titans.powersOf(sl.getServer(), e.getUUID()).isEmpty()) continue;
+            if (e instanceof ServerPlayer sp) {
+                if (sp.isCreative() || sp.isSpectator() || sp.getVehicle() instanceof ShifterTitan) continue;
+                if (IdentityData.get(sl.getServer()).of(sp.getUUID()).blood() != Bloodline.ELDIAN) continue;
+                victims.add(sp);
+            } else if (Titans.isVillagerLike(e)) {
+                victims.add(e);
+            }
+        }
+        for (LivingEntity e : victims) Titans.transform(e, founder.getUUID());
+        if (!victims.isEmpty()) {
+            founder.displayClientMessage(Component.literal("§6✦ §fÇığlığın " + victims.size() + " Eldian'ı saf titana çevirdi."), true);
+        }
     }
 
     // ---------- Titanlar menüsü ----------
@@ -477,7 +734,9 @@ public final class KurucuEmir {
     public static void action(@Nullable ServerPlayer p, int id, int action) {
         if (p == null || !canCommand(p)) return;
         State s = state(p);
-        if (id < 0) {
+        if (id == -2) {
+            despawn(p, s);
+        } else if (id < 0) {
             s.selected.clear();
             p.displayClientMessage(Component.literal("§6✦ §fSeçim kaldırıldı, emirler " + (int) range(p) + " blok içindekilere gidecek."), true);
         } else if (action == 0) {

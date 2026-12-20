@@ -76,7 +76,8 @@ public final class ShifterHud {
     private static final ResourceLocation[] COMMAND_ICONS = {
             rl("textures/gui/shifter/ability_titan_stop.png"), rl("textures/gui/shifter/ability_titan_continue.png"),
             rl("textures/gui/shifter/ability_titan_regroup.png"), rl("textures/gui/shifter/ability_titan_target.png"), null, null, null, null, null};
-    private static final String[] COMMAND_LABELS = {null, null, null, null, "Liste", null, null, null, "Kapat"};
+    private static final String[] COMMAND_LABELS = {null, null, null, null, "Liste", "Çağır", "Muhafız", null, "Kapat"};
+    private static final String[] COMMAND_LABELS_DEV = {null, null, null, null, "Liste", "Çağır", "Muhafız", "Kale", "Kapat"};
     /** Simgesi olmayan yuvaların yazısı: 2 tekme (T), 3 korunma (K), 6 sertleşme. */
     private static final String[] ATTACK_LABELS = {null, "T", "K", null, null, "Sertleş", null, null, null};
     private static final int SLOT_SIZE = 22, SLOT_STEP = 24, BAR_WIDTH = 214;
@@ -147,7 +148,7 @@ public final class ShifterHud {
         ShifterTitan t = ShifterView.piloted();
         if (t == null && KurucuClient.open()) {
             // İnsan halindeki Kurucu: emir barı hotbar'ın üstünde
-            renderCommands(g, mc, width, height - 72);
+            renderCommands(g, mc, width, height - 72, false);
             return;
         }
         if (t == null || t.isDismounting()) return;
@@ -155,7 +156,7 @@ public final class ShifterHud {
         float ratio = t.getMaxHealth() > 0.0F ? t.getHealth() / t.getMaxHealth() : 0.0F;
         drawBar(g, width / 2 - 91, leftBarY(mc, height), 81, ratio, GREEN);
         if (t instanceof JawTitan jaw) renderJaw(g, mc, jaw, width, height);
-        else if ((t instanceof KurucuDevTitan || t instanceof YmirTitan) && KurucuClient.open()) renderCommands(g, mc, width, height - SLOT_SIZE - 4);
+        else if ((t instanceof KurucuDevTitan || t instanceof YmirTitan) && KurucuClient.open()) renderCommands(g, mc, width, height - SLOT_SIZE - 4, t instanceof KurucuDevTitan);
         else if (t instanceof KurucuDevTitan dev) renderFoundingDev(g, mc, dev, width, height);
         else if (t instanceof YmirTitan ymir) renderYmir(g, mc, ymir, width, height);
         else if (t instanceof KurucuTitan founding) renderFounding(g, mc, founding, width, height);
@@ -300,9 +301,12 @@ public final class ShifterHud {
     }
 
     /** Kurucu emirleri; seçili titan varsa 5 (Titanlar) yanar. */
-    private static void renderCommands(GuiGraphics g, Minecraft mc, int width, int y) {
-        int active = KurucuClient.selected() > 0 ? 4 : -1;
-        renderBarAt(g, mc, width, y, active, COMMAND_ICONS, COMMAND_LABELS, null, new int[9], new int[9]);
+    private static void renderCommands(GuiGraphics g, Minecraft mc, int width, int y, boolean fortress) {
+        int active = KurucuClient.guards() ? 6 : KurucuClient.selected() > 0 ? 4 : -1;
+        int[] remaining = new int[9], total = new int[9];
+        remaining[5] = KurucuClient.summonCooldownLeft();
+        total[5] = 1200;
+        renderBarAt(g, mc, width, y, active, COMMAND_ICONS, fortress ? COMMAND_LABELS_DEV : COMMAND_LABELS, null, remaining, total);
         String info = KurucuClient.selected() > 0 ? "§6✦ Kurucu emirleri §8» §a" + KurucuClient.selected() + " seçili titan"
                 : "§6✦ Kurucu emirleri §8» §7" + KurucuClient.range() + " blok";
         g.drawCenteredString(mc.font, info, width / 2, y - 20, 0xFFFFFF);

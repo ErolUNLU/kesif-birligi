@@ -320,6 +320,16 @@ public class SaldiriTitan extends ShifterTitan {
         return isTitanCrouching() || isDismounting() ? CROUCHING_DIMS : STANDING;
     }
 
+    /** Alt sınıfın yeteneği için oynayan animasyon (Kurucu II: dev tekme, kükreme), yoksa null. */
+    @javax.annotation.Nullable
+    protected RawAnimation abilityAnimation() {
+        return null;
+    }
+
+    protected double abilityAnimationSpeed() {
+        return 1.0;
+    }
+
     // ---------- Durumlar ----------
 
     @Override
@@ -1072,10 +1082,16 @@ public class SaldiriTitan extends ShifterTitan {
 
     private PlayState actionPredicate(AnimationState<SaldiriTitan> state) {
         state.getController().transitionLength(crouchTransition > 0 ? 4 : 7);
+        state.getController().setAnimationSpeed(1.0);
         if (isDefeated()) return state.setAndContinue(DEATH);
         if (isTransforming()) return state.setAndContinue(SHIFT);
         if (isKnocked()) return state.setAndContinue(KNOCKED_ANIM);
         if (isRoaring()) return state.setAndContinue(ROAR);
+        RawAnimation extra = abilityAnimation();
+        if (extra != null) {
+            state.getController().setAnimationSpeed(abilityAnimationSpeed());
+            return state.setAndContinue(extra);
+        }
         if (isWalling()) return state.setAndContinue(GROUNDSMASH_IDLE);
         if (isTitanClimbing()) return PlayState.STOP;
         if (isImpaled() && !isDismounting() && !isTitanAttacking()) return state.setAndContinue(IMPALED_ANIM);

@@ -2133,6 +2133,9 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
         @Override
         public boolean hurt(DamageSource source, float amount) {
+            // Titanın kendi yetenekleri (Kurucu'nun patlaması vb.) kendi ensesine ve gözüne değmez
+            Entity attacker = source.getEntity();
+            if (attacker != null && (attacker == getParent() || getParent().isShifter(attacker) || attacker.getVehicle() == getParent())) return false;
             return isNape ? getParent().hitNape(this, source) : getParent().hitEye(this, source, amount);
         }
 

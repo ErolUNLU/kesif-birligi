@@ -1000,12 +1000,10 @@ public class Titans {
         }, "değiştir");
 
         // varyant [seçim]: kendi titanının görünümü (DAoT /daot shifter variant)
+        // Öneriler komutu yazanın gücüne göre: Kurucu eren/ymir, Çene dört varyant, diğerleri sadece varsayılan
         var varyant = Commands.literal("varyant").executes(Titans::listVariants);
-        for (String id : JawTitan.VARIANT_IDS) varyant.then(Commands.literal(id).executes(ctx -> setVariant(ctx, id)));
-        varyant.then(Commands.literal(DEFAULT_VARIANT).executes(ctx -> setVariant(ctx, DEFAULT_VARIANT)));
-        for (String id : new String[]{"eren", "ymir"}) {
-            if (!Arrays.asList(JawTitan.VARIANT_IDS).contains(id)) varyant.then(Commands.literal(id).executes(ctx -> setVariant(ctx, id)));
-        }
+        varyant.then(Commands.argument("seçim", StringArgumentType.greedyString()).suggests(Titans::suggestVariants)
+                .executes(ctx -> setVariant(ctx, StringArgumentType.getString(ctx, "seçim").trim())));
         root.then(varyant);
 
         // geridönüştür <oyuncu>
@@ -1141,6 +1139,17 @@ public class Titans {
         String clean = name.replaceAll("§.", "").trim();
         TitanControl.name(p, t, clean.length() > 24 ? clean.substring(0, 24) : clean);
         return 1;
+    }
+
+    /** Varyant önerileri: sadece komutu yazanın gücünün varyantları. */
+    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestVariants(
+            CommandContext<CommandSourceStack> ctx, com.mojang.brigadier.suggestion.SuggestionsBuilder b) {
+        if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return b.buildFuture();
+        List<TitanPowers.Power> held = powersOf(p.server, p.getUUID());
+        if (held.isEmpty()) return b.buildFuture();
+        List<String> options = held.contains(TitanPowers.Power.CENE) ? Arrays.asList(JawTitan.VARIANT_IDS)
+                : held.contains(TitanPowers.Power.KURUCU) ? List.of("eren", "ymir") : List.of(DEFAULT_VARIANT);
+        return SharedSuggestionProvider.suggest(options, b);
     }
 
     private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestPowers(

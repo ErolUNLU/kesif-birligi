@@ -38,7 +38,8 @@ public class ShifterEvents {
     public static void attacked(LivingAttackEvent event) {
         if (!(event.getEntity() instanceof Player p) || !(p.getVehicle() instanceof ShifterTitan titan) || !titan.isShifter(p)) return;
         if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
-        if (!titan.isDismounting()) event.setCanceled(true);
+        // Kendi titanının yetenekleri (patlama vb.) içindekine hiç değmez
+        if (!titan.isDismounting() || event.getSource().getEntity() == titan) event.setCanceled(true);
     }
 
     /** Enseden inişte bir kez düşme hasarı yok. */

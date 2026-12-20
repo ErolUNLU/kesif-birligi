@@ -8,6 +8,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import software.bernie.geckolib.core.animation.RawAnimation;
 
 /**
  * Spring DAoT eklentisi Founding2TitanEntity (Eren'in Kurucu Titanı): aynı model 4,67 kat büyük çizilir (yaklaşık 70 blok),
@@ -22,6 +23,11 @@ public class KurucuDevTitan extends KurucuTitan implements KurucuEmir.Founder {
     private static final EntityDataAccessor<Integer> KICK_END = SynchedEntityData.defineId(KurucuDevTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> BLAST_END = SynchedEntityData.defineId(KurucuDevTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FOUNDING_STATE = SynchedEntityData.defineId(KurucuDevTitan.class, EntityDataSerializers.INT);
+
+    /** Dev tekme: modelin tekme animasyonu yavaşlatılır, ayak 3. saniyede (vuruş anı) iner. Normalde 0,9 saniyede iner. */
+    private static final RawAnimation GIANT_KICK = RawAnimation.begin().thenPlayAndHold("idlekick");
+    private static final RawAnimation VENT_ROAR = RawAnimation.begin().thenPlayAndHold("roar");
+    private static final double KICK_SPEED = 18.0 / FoundingAbilities.KICK_EFFECT_TICK;
 
     private final FoundingAbilities founding = new FoundingAbilities();
 
@@ -143,7 +149,8 @@ public class KurucuDevTitan extends KurucuTitan implements KurucuEmir.Founder {
         syncEnd(STEAM_END, founding.steamCooldown(), now);
         syncEnd(KICK_END, founding.kickCooldown(), now);
         syncEnd(BLAST_END, founding.blastCooldown(), now);
-        int state = (founding.steaming() ? 1 : 0) | (founding.kicking() ? 2 : 0) | (founding.heatActive() ? 4 : 0);
+        int state = (founding.steaming() ? 1 : 0) | (founding.kicking() ? 2 : 0) | (founding.heatActive() ? 4 : 0)
+                | (founding.roaring() ? 8 : 0);
         if (entityData.get(FOUNDING_STATE) != state) entityData.set(FOUNDING_STATE, state);
     }
 
@@ -173,5 +180,18 @@ public class KurucuDevTitan extends KurucuTitan implements KurucuEmir.Founder {
 
     public int foundingState() {
         return entityData.get(FOUNDING_STATE);
+    }
+
+    @Override
+    protected RawAnimation abilityAnimation() {
+        int state = foundingState();
+        if ((state & 2) != 0) return GIANT_KICK;
+        if ((state & 8) != 0) return VENT_ROAR;
+        return null;
+    }
+
+    @Override
+    protected double abilityAnimationSpeed() {
+        return (foundingState() & 2) != 0 ? KICK_SPEED : 1.0;
     }
 }

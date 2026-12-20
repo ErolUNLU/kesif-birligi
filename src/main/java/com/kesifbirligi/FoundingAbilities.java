@@ -30,6 +30,9 @@ final class FoundingAbilities {
     private int steamAnimationTicks, steamCooldown, kickAnimationTicks, kickCooldown, blastCooldown;
     private boolean kickEffectTriggered, infernalHeatActive;
     private int infernalHeatTicksElapsed;
+    /** Kükreme animasyonu (3 sn) sürüyor: buhar, cehennem sıcağı ve patlama başlarken. */
+    static final int ROAR_ANIM_TICKS = 60;
+    private int roarTicks;
 
     /** true: yuva bu yeteneklerden biri (titan meşgulken de yutulur). */
     boolean trigger(ShifterTitan titan, int slot) {
@@ -49,6 +52,7 @@ final class FoundingAbilities {
     }
 
     void tick(ShifterTitan titan) {
+        if (roarTicks > 0) roarTicks--;
         if (steamCooldown > 0) steamCooldown--;
         if (kickCooldown > 0) kickCooldown--;
         if (blastCooldown > 0) blastCooldown--;
@@ -101,6 +105,10 @@ final class FoundingAbilities {
         return infernalHeatActive;
     }
 
+    boolean roaring() {
+        return roarTicks > 0;
+    }
+
     // ---------- Tetikleme ----------
 
     private void triggerSteam(ShifterTitan titan) {
@@ -137,6 +145,7 @@ final class FoundingAbilities {
 
     /** Saldırı Titanı kükremesi, çok kalın (eklentideki gibi; kükreme parçacığı AAA Particles ister, yok). */
     private void playVentRoar(ShifterTitan titan) {
+        roarTicks = ROAR_ANIM_TICKS;
         titan.level().playSound(null, titan.getX(), titan.getY() + 30.0, titan.getZ(), Titans.sound("shifter.attack_roar"),
                 SoundSource.HOSTILE, 10.0F, 0.2F);
     }

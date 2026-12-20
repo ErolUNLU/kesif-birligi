@@ -28,14 +28,19 @@ import software.bernie.geckolib.core.object.PlayState;
 import javax.annotation.Nullable;
 
 /**
- * Spring DAoT eklentisi YmirFoundingTitanEntity: yaklaşık 132 blokluk Ymir Kurucu Titanı. Kutusu 14x70, binici ve ense
- * 80 blok önde, 25,5 blok yukarıda; koşamaz, yana yürüme %20. İki dev saldırı (5,7 ve 6 sn, vuruş son yarım saniyede),
- * menzil ve hasar 4,67 kat. 1 çığlık (18 sn, 4. saniyede çığlık sesi), 2 ezme, 3 yumruk (eklentide hasarsızdı, burada hasarlı),
- * 4 buhar, 5 dev tekme, 6 patlama, 8 cehennem sıcağı, 9 emir modu. Can 1000.
+ * Spring DAoT eklentisi YmirFoundingTitanEntity: yaklaşık 132 blokluk Ymir Kurucu Titanı. Eklentide emekliyordu; burada
+ * ayakta durur (animasyonlar dik duruşa göre yeniden yazıldı, model titanın kutusunun üstüne çekildi), ense ve binici başın
+ * arkasında. Kutusu 14x70 (eğilince 14x53), Kurucu II'nin hızlarıyla yürür ve koşar, eğilebilir. İki dev saldırı (5,7 ve 6 sn,
+ * vuruş son yarım saniyede), menzil ve hasar 4,67 kat. 1 çığlık (18 sn, 4. saniyede çığlık sesi), 2 ezme, 3 yumruk
+ * (eklentide hasarsızdı, burada hasarlı), 4 buhar, 5 dev tekme, 6 patlama, 8 cehennem sıcağı, 9 emir modu. Can 1000.
  */
 public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
     private static final EntityDimensions DIMENSIONS = EntityDimensions.scalable(14.0F, 70.0F);
-    private static final double RIDER_HEIGHT = 25.5, RIDER_FORWARD = 80.0;
+    private static final EntityDimensions CROUCHING_DIMS = EntityDimensions.scalable(14.0F, 53.0F);
+    /** Modelin ensesi (titanın kutusunun üstüne çekilmiş halde): 113,6 blok yukarıda, başın 6,9 blok arkasında. */
+    private static final double NAPE_HEIGHT = 1817.90275 / 16.0, NAPE_BACK = (-585.47068 + 696.0) / 16.0;
+    /** Eğilince ense yaklaşık 20 blok alçalır, 17 blok öne gelir. */
+    private static final double CROUCH_DROP = 20.0, CROUCH_FORWARD = 17.0;
     private static final int ATTACK_1_TICKS = 114, ATTACK_2_TICKS = 120, FINAL_HIT_WINDOW = 10;
     private static final int SCREAM_TICKS = 361, SCREAM_SOUND_AT = 281, SMASH_TICKS = 159, PUNCH_TICKS = 148;
     /** Ezme: kollar 3. saniyede havada, 5,5. saniyede yerde. Yumruk: sol kol 5. saniyede önde. */
@@ -50,6 +55,9 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
 
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
+    private static final RawAnimation RUN = RawAnimation.begin().thenLoop("run");
+    private static final RawAnimation CROUCH_IDLE = RawAnimation.begin().thenLoop("crouchidle");
+    private static final RawAnimation CROUCH_WALK = RawAnimation.begin().thenLoop("crouchwalk");
     private static final RawAnimation DISMOUNT = RawAnimation.begin().thenLoop("dismount");
     private static final RawAnimation ATTACK_1 = RawAnimation.begin().thenPlayAndHold("attack");
     private static final RawAnimation ATTACK_2 = RawAnimation.begin().thenPlayAndHold("attack2");
@@ -58,7 +66,7 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
     private static final RawAnimation PUNCH = RawAnimation.begin().thenPlayAndHold("skill2_punch");
 
     private final FoundingAbilities founding = new FoundingAbilities();
-    private int screamTicks;
+    private int screamTicks, dimsKey = -1;
 
     public YmirTitan(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -110,25 +118,20 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
         return 3;
     }
 
-    /** Eklenti: TestShifterTitanEntity (Çene) hızları; koşamaz. */
+    /** Kurucu II (Eren'in Kurucu Titanı) ile aynı hızlar: yürüme 0,3, koşma 0,85. */
     @Override
     protected double walkSpeed() {
-        return 0.25875;
+        return 0.3;
     }
 
     @Override
     protected double runSpeed() {
-        return walkSpeed();
+        return 0.85;
     }
 
     @Override
     protected double speedLerp() {
-        return 0.20125;
-    }
-
-    @Override
-    protected float strafeScale() {
-        return 0.2F;
+        return 0.09166666666666667;
     }
 
     @Override
@@ -167,33 +170,41 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
 
     @Override
     protected boolean canCrouch() {
-        return false;
+        return true;
     }
 
+    /** Binici ensede (başın arkası); eğilince ense alçalıp öne gelir. */
     @Override
     protected double riderHeight(boolean dismounting) {
-        return RIDER_HEIGHT;
+        return NAPE_HEIGHT - (isTitanCrouching() ? CROUCH_DROP : 0.0);
     }
 
     @Override
     protected double riderForward(boolean dismounting) {
-        return RIDER_FORWARD;
+        return -NAPE_BACK + (isTitanCrouching() ? CROUCH_FORWARD : 0.0);
     }
 
-    /** Eklenti getNapeHitboxCenter: ense binicinin yerinde (80 blok önde, 25,5 blok yukarıda). */
+    /** Model 696 piksel geri çekildiği için kemiklerin z'si buna göre. */
     @Override
     protected Vec3 napeModel() {
-        return new Vec3(0.0, RIDER_HEIGHT, -RIDER_FORWARD);
+        return new Vec3(0.0, NAPE_HEIGHT, NAPE_BACK);
     }
 
     @Override
     protected Vec3 eyeModel() {
-        return new Vec3(0.02785 / 16.0, 1949.60775 / 16.0, -811.25068 / 16.0);
+        return new Vec3(0.0, 1949.60775 / 16.0, (-811.25068 + 696.0) / 16.0);
     }
 
     @Override
     protected Vec3 mouthModel() {
-        return new Vec3(-141.3211 / 16.0, 896.83434 / 16.0, -699.80514 / 16.0);
+        return new Vec3(-141.3211 / 16.0, 896.83434 / 16.0, (-699.80514 + 696.0) / 16.0);
+    }
+
+    /** Çıkış duruşunda titan kullanıcısı tam ensede durur. */
+    @Override
+    protected Vec3 dismountRiderPos(net.minecraft.world.entity.Entity rider) {
+        if (!isShifter(rider)) return null;
+        return new Vec3(nape.getX(), nape.getY() + nape.getBbHeight() / 2.0 - 1.5, nape.getZ());
     }
 
     @Override
@@ -224,7 +235,18 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
 
     @Override
     public EntityDimensions getDimensions(Pose pose) {
-        return DIMENSIONS;
+        if (entityData == null) return DIMENSIONS;
+        return isTitanCrouching() || isDismounting() ? CROUCHING_DIMS : DIMENSIONS;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        int key = (isTitanCrouching() ? 2 : 0) | (isDismounting() ? 1 : 0);
+        if (key != dimsKey) {
+            dimsKey = key;
+            refreshDimensions();
+        }
     }
 
     @Override
@@ -232,15 +254,6 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
         return 300.0;
     }
 
-    @Override
-    protected Vec3 napeGuardCenter() {
-        return napeWorld();
-    }
-
-    /** Ensenin dünyadaki yeri (çizici de bunu kullanır). */
-    public Vec3 napeWorld() {
-        return world(napeModel());
-    }
 
     // ---------- Durumlar ----------
 
@@ -396,7 +409,7 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
                 screamTicks = 0;
                 entityData.set(SCREAMING, false);
             } else if (screamTicks == SCREAM_SOUND_AT) {
-                level().playSound(null, getX(), getY() + RIDER_HEIGHT, getZ(), Titans.sound("shifter.ymir_scream"), SoundSource.HOSTILE, 4.0F, 1.0F);
+                level().playSound(null, getX(), getY() + NAPE_HEIGHT, getZ(), Titans.sound("shifter.ymir_scream"), SoundSource.HOSTILE, 4.0F, 1.0F);
             }
         }
         founding.tick(this);
@@ -449,7 +462,8 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
         if (isTitanAttacking() && num == SMASH_NUM) return state.setAndContinue(SMASH);
         if (isTitanAttacking() && num == PUNCH_NUM) return state.setAndContinue(PUNCH);
         if (isTitanAttacking()) return state.setAndContinue(num == 2 ? ATTACK_2 : ATTACK_1);
-        if (isMoving()) return state.setAndContinue(WALK);
+        if (isTitanCrouching()) return state.setAndContinue(isMoving() ? CROUCH_WALK : CROUCH_IDLE);
+        if (isMoving()) return state.setAndContinue(isRunning() ? RUN : WALK);
         return state.setAndContinue(IDLE);
     }
 

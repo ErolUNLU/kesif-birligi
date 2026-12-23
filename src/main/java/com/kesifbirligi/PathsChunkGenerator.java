@@ -162,7 +162,9 @@ public class PathsChunkGenerator extends ChunkGenerator {
                 double slopeZ = raw[x + 1][z + 2] - raw[x + 1][z];
                 boolean shadow = slopeZ > 0.5;
                 for (int y = minY; y <= surfaceY; ++y) {
-                    BlockState state = y >= surfaceY - 1 ? (shadow ? darkPathSand : pathSand) : pathSand;
+                    // En altta ana kaya: kum boşluğa düşmesin (alttan kazınca bütün sütun çöküyordu)
+                    BlockState state = y == minY ? Blocks.BEDROCK.defaultBlockState()
+                            : y >= surfaceY - 1 ? (shadow ? darkPathSand : pathSand) : pathSand;
                     chunk.setBlockState(pos.set(x, y, z), state, false);
                 }
                 if (needsSlab) chunk.setBlockState(pos.set(x, surfaceY + 1, z), shadow ? darkSlab : pathSlab, false);

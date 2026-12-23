@@ -102,7 +102,8 @@ public final class KurucuClient {
 
     /** Kurucu'nun Titanlar menüsü: bütün titanlar; seçilenlere menzil olmadan emir verilir. */
     private static class ListScreen extends Screen {
-        private static final int ROW = 26, W = 400, BW = 46;
+        private static final int ROW = 26, W = 400, BW = 38;
+        private static final String[] BUTTONS = {"Seç", "İsim", "Koru", "Omuz", "Nöbet"};
         private final List<Net.TitanEntry> entries;
         private final int range;
         private final boolean exclude;
@@ -141,10 +142,25 @@ public final class KurucuClient {
                 Net.CHANNEL.sendToServer(new Net.KurucuAction(-2, 0));
                 onClose();
             }).bounds(width / 2 + W / 2 - 90 - 4 - 120, 24, 120, 18).build());
+            // Seni taşıyan titan varsa: aşağı inip aramadan oradan in
+            for (Net.TitanEntry e : entries) {
+                if ((e.flags() & 6) == 0) continue;
+                boolean hand = (e.flags() & 2) != 0;
+                addRenderableWidget(Button.builder(Component.literal(hand ? "Korumadan in" : "Omuzdan in"), b -> {
+                    Net.CHANNEL.sendToServer(new Net.KurucuAction(e.id(), hand ? 2 : 3));
+                    onClose();
+                }).bounds(left() + 154, height - 22, 90, 18).build());
+                break;
+            }
         }
 
-        private int buttonX() {
-            return left() + W - BW - 2;
+        private int buttonX(int i) {
+            return left() + W - (BUTTONS.length - i) * (BW + 2);
+        }
+
+        /** Seç her titanda; İsim, Koru, Omuz, Nöbet sadece aynı boyuttaki saf titanlarda. */
+        private boolean active(Net.TitanEntry e, int i) {
+            return i == 0 || (e.flags() & 1) == 0 && e.here();
         }
 
         @Override
@@ -166,13 +182,34 @@ public final class KurucuClient {
                 g.drawString(font, (e.selected() ? "§a◎ " : "") + name, x + 6, y + 3, 0xFFFFFF);
                 String where = e.here() ? e.x() + " " + e.y() + " " + e.z() : e.dim() + " • " + e.x() + " " + e.z();
                 g.drawString(font, e.state() + " §8• §7" + where, x + 6, y + 13, 0xFFFFFF);
-                int bx = buttonX(), by = y + 3;
-                boolean hover = mouseX >= bx && mouseX < bx + BW && mouseY >= by && mouseY < by + 18;
-                g.fill(bx, by, bx + BW, by + 18, e.selected() ? (exclude ? 0xFF7D2E2E : 0xFF2E7D4F) : hover ? 0xFF505050 : 0xFF353535);
-                g.drawCenteredString(font, e.selected() ? (exclude ? "§fHariç" : "§fSeçili") : "§fSeç", bx + BW / 2, by + 5, 0xFFFFFF);
+                for (int b = 0; b < BUTTONS.length; b++) {
+                    int bx = buttonX(b), by = y + 3;
+                    boolean on = b == 0 && e.selected() || b == 2 && (e.flags() & 2) != 0 || b == 3 && (e.flags() & 4) != 0
+                            || b == 4 && (e.flags() & 8) != 0;
+                    boolean hover = mouseX >= bx && mouseX < bx + BW && mouseY >= by && mouseY < by + 18;
+                    int color = !active(e, b) ? 0xFF202020 : on ? (b == 0 && exclude ? 0xFF7D2E2E : 0xFF2E7D4F) : hover ? 0xFF505050 : 0xFF353535;
+                    g.fill(bx, by, bx + BW, by + 18, color);
+                    String text = b == 0 ? (e.selected() ? (exclude ? "Hariç" : "Seçili") : "Seç") : BUTTONS[b];
+                    g.drawCenteredString(font, (active(e, b) ? "§f" : "§8") + text, bx + BW / 2, by + 5, 0xFFFFFF);
+                }
                 y += ROW;
             }
             super.render(g, mouseX, mouseY, delta);
+            y = top();
+            for (int i = scroll; i < entries.size() && i < scroll + visible(); i++) {
+                for (int b = 1; b < BUTTONS.length; b++) {
+                    int bx = buttonX(b), by = y + 3;
+                    if (mouseX >= bx && mouseX < bx + BW && mouseY >= by && mouseY < by + 18) {
+                        g.renderTooltip(font, Component.literal(switch (b) {
+                            case 1 -> "Bu titana isim ver";
+                            case 2 -> "Beni Koru: seni avucuna alır, titan ölmedikçe hasar almazsın";
+                            case 3 -> "Omzuna Al: seni omzuna alır, hasar alabilirsin";
+                            default -> "Nöbet: bulunduğu yeri korur (tekrar bas: bırak)";
+                        }), mouseX, mouseY);
+                    }
+                }
+                y += ROW;
+            }
         }
 
         @Override
@@ -180,10 +217,15 @@ public final class KurucuClient {
             if (super.mouseClicked(mx, my, button)) return true;
             int y = top();
             for (int i = scroll; i < entries.size() && i < scroll + visible(); i++) {
-                int bx = buttonX(), by = y + 3;
-                if (mx >= bx && mx < bx + BW && my >= by && my < by + 18) {
-                    Net.CHANNEL.sendToServer(new Net.KurucuAction(entries.get(i).id(), 0));
-                    return true;
+                Net.TitanEntry e = entries.get(i);
+                for (int b = 0; b < BUTTONS.length; b++) {
+                    int bx = buttonX(b), by = y + 3;
+                    if (mx >= bx && mx < bx + BW && my >= by && my < by + 18) {
+                        if (!active(e, b)) return true;
+                        Net.CHANNEL.sendToServer(new Net.KurucuAction(e.id(), b));
+                        if (b == 2 || b == 3) onClose();
+                        return true;
+                    }
                 }
                 y += ROW;
             }

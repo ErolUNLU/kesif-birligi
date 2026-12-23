@@ -94,6 +94,9 @@ public class Net {
     /** Yetenek yerleşimi (sunucu -> istemci): 18 yuva, güçler (alındığı sırayla), Kurucu bedeni. */
     public record LoadoutSync(int[] slots, int[] powers, int kurucuForm, int body, boolean bodySelect) {}
 
+    /** Başka gücün yeteneklerinin ekran bilgisi: dörtlüler halinde ref, kalan, toplam, açık. */
+    public record CrossHud(int[] data) {}
+
     /** Uyanmış Kurucu'nun K menüsünden seçtiği beden (güç sırası). */
     public record KurucuBody(int power) {}
 
@@ -374,6 +377,10 @@ public class Net {
             ctx.get().enqueueWork(() -> {
                 if (p != null) AbilityLoadout.set(p, m.slots());
             });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(47, CrossHud.class, (m, buf) -> buf.writeVarIntArray(m.data()), buf -> new CrossHud(buf.readVarIntArray(512)), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> AbilityLoadoutClient.crossHud(m.data())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(46, KurucuBody.class, (m, buf) -> buf.writeVarInt(m.power()), buf -> new KurucuBody(buf.readVarInt()), (m, ctx) -> {

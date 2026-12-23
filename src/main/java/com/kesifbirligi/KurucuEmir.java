@@ -426,7 +426,11 @@ public final class KurucuEmir {
             // Kurucu olduğunu ve kanını istemci bilsin (Yollar görüşü, emir ekranı)
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                 Integer last = LAST_FLAGS.get(p.getUUID());
-                if (last == null || last != flags(p)) sync(p);
+                if (last == null || last != flags(p)) {
+                    // Kan ya da uyanış değişince yetenek ekranı da güncellenir (Eldian/kraliyet yetenekleri)
+                    if (last != null && (last & 2) != (flags(p) & 2)) AbilityLoadout.sync(p);
+                    sync(p);
+                }
             }
         }
         if (STATES.isEmpty()) return;
@@ -757,6 +761,8 @@ public final class KurucuEmir {
             if (e instanceof PureTitan t) {
                 name = t.hasCustomName() ? t.getCustomName().getString() : "";
                 kind = t.kind().display;
+                if (t.isCarrying(p)) flags |= t.carryMode() == 1 ? 2 : 4;
+                if (t.getMode() == PureTitan.GUARD) flags |= 8;
                 st = t.isFounderControlled() && p.getUUID().equals(t.getFounder())
                         ? (t.isOrdered() ? "§6Kurucu: Saldır" : t.getMode() == PureTitan.STAY ? "§6Kurucu: Dur" : "§6Kurucu: Gel")
                         : t.getTarget() != null ? "§cSaldırıyor" : t.isSleeping() ? "§8Uyuyor" : "§bSerbest";
@@ -792,6 +798,32 @@ public final class KurucuEmir {
             Entity e = findById(p.server, id);
             if (!(e instanceof PureTitan) && !(e instanceof ShifterTitan) || e == null || !e.isAlive() || own(p, e)) return;
             if (!s.selected.remove(e.getUUID())) s.selected.add(e.getUUID());
+        } else if (action >= 1 && action <= 4) {
+            // Titanlarım'daki gibi: 1 isim, 2 koru, 3 omuz, 4 nöbet (sadece saf titanlar; önce Kurucu'nun emrine alınır)
+            Entity e = findById(p.server, id);
+            if (!(e instanceof PureTitan t) || !t.isAlive() || t.level() != p.level()) return;
+            if (t.getHuman() != null) {
+                p.displayClientMessage(Component.literal("§c✖ Bu titanın içinde bir insan var, bunu yapamazsın."), true);
+                return;
+            }
+            boolean carryingMe = t.isCarrying(p) && (action == 2 && t.carryMode() == 1 || action == 3 && t.carryMode() == 2);
+            if (!carryingMe) {
+                t.applyFounder(p.getUUID());
+                t.setOrderTarget(null);
+                t.setTarget(null);
+                s.controlled.add(t.getUUID());
+            }
+            switch (action) {
+                case 1 -> {
+                    sync(p);
+                    Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
+                            new Net.NameOpen(t.getId(), t.hasCustomName() ? t.getCustomName().getString() : ""));
+                    return;
+                }
+                case 2 -> TitanControl.carryFor(p, t, 1);
+                case 3 -> TitanControl.carryFor(p, t, 2);
+                default -> TitanControl.guardFor(p, t);
+            }
         }
         sync(p);
         sendList(p);

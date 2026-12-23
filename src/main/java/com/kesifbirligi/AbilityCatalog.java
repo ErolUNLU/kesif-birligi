@@ -72,7 +72,7 @@ public final class AbilityCatalog {
                 case 5 -> body("Zırh Kırma", "ability_titan_armor_shatter", null);
                 case 6 -> body("Titan Fırlatma", "ability_titan_toss", null);
                 case 7 -> body("Sert Tutma", "ability_titan_titan_hardened_grab", null);
-                case 8 -> body("Tırmanma", "ability_titan_hardened_fists_tier_1", null);
+                case 8 -> cross("Tırmanma", "ability_titan_hardened_fists_tier_1", null, false);
                 case 9 -> cross("Bilinç Aktarımı", "ability_titan_consciousness_transfer", null, false);
                 default -> null;
             };
@@ -80,7 +80,7 @@ public final class AbilityCatalog {
                 case 1 -> body("Atılma", "ability_titan_pounce", null);
                 case 2 -> body("Geri Tekme", "ability_titan_kickback", null);
                 case 3 -> body("Kesik Yağmuru", "ability_titan_slash_barrage", null);
-                case 4 -> body("Ense Sertleştirme", "ability_titan_jaw_nape_hardening", null);
+                case 4 -> cross("Ense Sertleştirme", "ability_titan_jaw_nape_hardening", null, false);
                 case 5 -> body("Isırma", "ability_titan_chomp", null);
                 default -> null;
             };
@@ -90,7 +90,7 @@ public final class AbilityCatalog {
                 case 3 -> body("Döndürme", "ability_titan_ground_smash_warhammer", null);
                 case 4 -> cross("Delici Dikenler", "ability_titan_piercing_thorns", null, false);
                 case 5 -> cross("Diken Tarlası", "ability_titan_spike_field", null, false);
-                case 6 -> body("Sert Blok", "ability_titan_hardened_block", null);
+                case 6 -> cross("Sert Blok", "ability_titan_hardened_block", null, false);
                 case 7 -> body("Kontrol Merkezi", "ability_titan_control_center", null);
                 case 8 -> cross("Dev Diken", "abilities_titan_giant_spike", null, false);
                 case 9 -> body("Çekiç Çağır", "abilities_titan_summon_hammer", null);

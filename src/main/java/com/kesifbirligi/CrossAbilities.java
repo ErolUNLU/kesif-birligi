@@ -31,26 +31,36 @@ import java.util.UUID;
  */
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public final class CrossAbilities {
+    /** Oyuncuya bağlı: bekleme süreleri dönüşümle sıfırlanmaz. */
     private static final class State {
         final FoundingAbilities founding = new FoundingAbilities();
-        int thornsCd, fieldCd, impaleCd, chargeTick;
+        int thornsCd, fieldCd, impaleCd, napeCd, blockCd, napeTicks, chargeTick;
         boolean ctUsed;
+        UUID titan;
         List<KristalKale.Cell> fortress = new ArrayList<>();
         int fortressTick, fortressPlaced, fortressTicks;
         double fortressOuter;
+        int[] lastSync = new int[0];
     }
 
+    public static final int NAPE_TICKS = 200, NAPE_COOLDOWN = 600, BLOCK_COOLDOWN = 400;
     private static final Map<UUID, State> STATES = new HashMap<>();
 
     private CrossAbilities() {
     }
 
-    private static State state(ShifterTitan t) {
-        return STATES.computeIfAbsent(t.getUUID(), u -> new State());
+    private static State state(ServerPlayer p) {
+        return STATES.computeIfAbsent(p.getUUID(), u -> new State());
     }
 
     private static void drain(ServerPlayer p, float amount) {
         ShifterStamina.set(p, ShifterStamina.get(p) - amount);
+    }
+
+    private static boolean waiting(ServerPlayer p, String name, int ticks) {
+        if (ticks <= 0) return false;
+        p.displayClientMessage(Component.literal("§c⏳ " + name + ": " + (ticks + 19) / 20 + " sn"), true);
+        return true;
     }
 
     public static void use(ServerPlayer p, ShifterTitan t, TitanPowers.Power power, int slot) {
@@ -64,28 +74,48 @@ public final class CrossAbilities {
             p.displayClientMessage(Component.literal("§c✖ Bu yetenek için kraliyet kanı ya da uyanmış Koordinat gerekir."), true);
             return;
         }
-        State s = state(t);
+        State s = state(p);
+        bind(s, t);
         boolean shielded = t.crossFlag(ShifterTitan.CROSS_SHIELD);
         if (shielded && !(power == TitanPowers.Power.ZIRHLI && slot == 9)) return;
         switch (power) {
             case KURUCU -> {
-                if (slot == 9) KurucuEmir.toggleHud(p);
-                else s.founding.trigger(t, slot);
+                if (slot == 9) {
+                    KurucuEmir.toggleHud(p);
+                    return;
+                }
+                if (slot == 4 && waiting(p, info.name(), s.founding.steamCooldown())) return;
+                if (slot == 5 && waiting(p, info.name(), s.founding.kickCooldown())) return;
+                if (slot == 6 && waiting(p, info.name(), s.founding.blastCooldown())) return;
+                s.founding.trigger(t, slot);
+                if (s.founding.kicking()) t.playCrossAnim(ShifterTitan.CROSS_KICK, FoundingAbilities.KICK_TICKS);
+                else if (s.founding.roaring()) t.playCrossAnim(ShifterTitan.CROSS_ROAR, FoundingAbilities.ROAR_ANIM_TICKS);
+                else if (slot == 6) t.playCrossAnim(ShifterTitan.CROSS_ROAR, 30);
             }
             case SAVAS_CEKICI -> {
                 if (slot == 4) {
-                    if (s.thornsCd > 0) return;
+                    if (waiting(p, info.name(), s.thornsCd)) return;
                     s.thornsCd = SavasCekiciTitan.THORNS_COOLDOWN;
+                    t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     thorns(t);
                     drain(p, 350.0F);
                 } else if (slot == 5) {
-                    if (s.fieldCd > 0) return;
+                    if (waiting(p, info.name(), s.fieldCd)) return;
                     s.fieldCd = SavasCekiciTitan.FIELD_COOLDOWN;
+                    t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     field(t);
                     drain(p, 300.0F);
+                } else if (slot == 6) {
+                    if (waiting(p, info.name(), s.blockCd)) return;
+                    if (!t.onGround()) return;
+                    s.blockCd = BLOCK_COOLDOWN;
+                    t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
+                    hardenedWall(t);
+                    drain(p, 100.0F);
                 } else if (slot == 8) {
-                    if (s.impaleCd > 0) return;
+                    if (waiting(p, info.name(), s.impaleCd)) return;
                     s.impaleCd = SavasCekiciTitan.IMPALE_COOLDOWN;
+                    t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     impale(t);
                     drain(p, 15.0F);
                 }
@@ -94,6 +124,16 @@ public final class CrossAbilities {
                 if (slot == 4) {
                     boolean on = !t.crossFlag(ShifterTitan.CROSS_BREACH);
                     t.setCrossFlag(ShifterTitan.CROSS_BREACH, on);
+                    if (on) t.setCrossFlag(ShifterTitan.CROSS_CLIMB, false);
+                    t.level().playSound(null, t.getX(), t.getY() + 5.0, t.getZ(), SoundEvents.TURTLE_EGG_BREAK, SoundSource.HOSTILE, 4.0F, 0.5F);
+                } else if (slot == 8) {
+                    if (!(t instanceof SaldiriTitan)) {
+                        p.displayClientMessage(Component.literal("§c✖ Bu bedenin tırmanma hareketi yok."), true);
+                        return;
+                    }
+                    boolean on = !t.crossFlag(ShifterTitan.CROSS_CLIMB);
+                    t.setCrossFlag(ShifterTitan.CROSS_CLIMB, on);
+                    if (on) t.setCrossFlag(ShifterTitan.CROSS_BREACH, false);
                     t.level().playSound(null, t.getX(), t.getY() + 5.0, t.getZ(), SoundEvents.TURTLE_EGG_BREAK, SoundSource.HOSTILE, 4.0F, 0.5F);
                 } else if (slot == 9) {
                     if (shielded) {
@@ -107,12 +147,70 @@ public final class CrossAbilities {
                     }
                 }
             }
+            case CENE -> {
+                if (slot == 4) {
+                    if (s.napeTicks > 0) {
+                        s.napeTicks = 0;
+                        t.setCrossFlag(ShifterTitan.CROSS_NAPE, false);
+                        return;
+                    }
+                    if (waiting(p, info.name(), s.napeCd)) return;
+                    if (!p.getTags().contains(JawTitan.HARDENING_TAG)) {
+                        p.sendSystemMessage(Component.literal("§cBu yetenek için önce Zırh İksiri içmelisin."));
+                        return;
+                    }
+                    s.napeTicks = NAPE_TICKS;
+                    s.napeCd = NAPE_COOLDOWN;
+                    t.setCrossFlag(ShifterTitan.CROSS_NAPE, true);
+                    t.level().playSound(null, t.getX(), t.getY() + 3.0, t.getZ(), SoundEvents.TURTLE_EGG_BREAK, SoundSource.HOSTILE, 4.0F, 0.5F);
+                    drain(p, 5.0F);
+                }
+            }
             case SALDIRI -> {
-                if (slot == 8 && s.fortress.isEmpty() && t.onGround()) startFortress(p, t, s);
+                if (slot == 8 && s.fortress.isEmpty() && t.onGround()) {
+                    t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
+                    startFortress(p, t, s);
+                }
             }
             default -> {
             }
         }
+    }
+
+    /** Oyuncu başka bir titan bedenine geçti: o bedene ait şeyler (bilinç aktarımı hakkı, süren kale) sıfırlanır. */
+    private static void bind(State s, ShifterTitan t) {
+        if (t.getUUID().equals(s.titan)) return;
+        s.titan = t.getUUID();
+        s.ctUsed = false;
+        s.napeTicks = 0;
+        s.fortress = new ArrayList<>();
+        s.founding.resetBody();
+    }
+
+    /** Savaş Çekici'nin sert bloğu (başka bedende): önünde sertleşmiş kristal duvar. */
+    private static void hardenedWall(ShifterTitan t) {
+        if (!(t.level() instanceof ServerLevel sl)) return;
+        double yaw = Math.toRadians(t.getYRot());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx;
+        double dist = t.getBbWidth() / 2.0 + 4.0;
+        int half = Mth.clamp(Math.round(t.getBbWidth()), 3, 8);
+        int height = Mth.clamp(Math.round(t.visualHeight() * 0.6F), 4, 20);
+        List<KristalKale.Cell> cells = new ArrayList<>();
+        int groundY = Mth.floor(t.getY());
+        for (int w = -half; w <= half; w++) {
+            double x = t.getX() + fx * dist + rx * w, z = t.getZ() + fz * dist + rz * w;
+            int y = surfaceY(t, x, z, groundY);
+            if (y == Integer.MIN_VALUE) y = groundY;
+            for (int h = 0; h < height; h++) {
+                for (int d = 0; d < 2; d++) {
+                    cells.add(new KristalKale.Cell(BlockPos.containing(x + fx * d, y + h, z + fz * d), d == 1));
+                }
+            }
+        }
+        AABB body = t.getBoundingBox();
+        cells.removeIf(c -> new AABB(c.pos()).intersects(body));
+        KristalKale.place(sl, cells, 0, cells.size(), t.getRandom());
+        sl.playSound(null, t.getX(), t.getY(), t.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 6.0F, 0.6F);
     }
 
     // ---------- Savaş Çekici (DAoT performPiercingThorns / SpikeField / Impale) ----------
@@ -236,6 +334,7 @@ public final class CrossAbilities {
         }
         boolean charging = t.isRunning() && t.isMoving();
         t.setCrossCharge(charging ? Math.min(200, t.crossCharge() + 1) : 0);
+        if (charging && t.level() instanceof ServerLevel sl) t.crossChargeBreak(sl);
         if (!charging || ++s.chargeTick < 5) return;
         s.chargeTick = 0;
         double yaw = Math.toRadians(t.getYRot());
@@ -306,40 +405,66 @@ public final class CrossAbilities {
     public static void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || STATES.isEmpty()) return;
         MinecraftServer server = event.getServer();
+        boolean sync = server.getTickCount() % 5 == 0;
         for (Iterator<Map.Entry<UUID, State>> it = STATES.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, State> e = it.next();
-            ShifterTitan t = null;
-            for (ServerLevel level : server.getAllLevels()) {
-                if (level.getEntity(e.getKey()) instanceof ShifterTitan st) {
-                    t = st;
-                    break;
-                }
-            }
-            if (t == null || !t.isAlive() || t.isRemoved()) {
-                it.remove();
-                continue;
-            }
             State s = e.getValue();
             if (s.thornsCd > 0) s.thornsCd--;
             if (s.fieldCd > 0) s.fieldCd--;
             if (s.impaleCd > 0) s.impaleCd--;
-            s.founding.tick(t);
-            tickBreach(t, s);
-            tickFortress(t, s);
-            if (t.crossFlag(ShifterTitan.CROSS_SHIELD) && (t.isDefeated() || t.getShifter() == null)) {
-                t.setCrossFlag(ShifterTitan.CROSS_SHIELD, false);
+            if (s.napeCd > 0) s.napeCd--;
+            if (s.blockCd > 0) s.blockCd--;
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            ShifterTitan t = p != null && p.getVehicle() instanceof ShifterTitan st && st.isShifter(p) && st.isAlive() ? st : null;
+            if (t == null) {
+                s.founding.tickCooldowns();
+            } else {
+                bind(s, t);
+                s.founding.tick(t);
+                tickBreach(t, s);
+                tickFortress(t, s);
+                if (s.napeTicks > 0 && (--s.napeTicks == 0 || t.isDefeated())) {
+                    s.napeTicks = 0;
+                    t.setCrossFlag(ShifterTitan.CROSS_NAPE, false);
+                }
+                if (t.crossFlag(ShifterTitan.CROSS_SHIELD) && t.isDefeated()) t.setCrossFlag(ShifterTitan.CROSS_SHIELD, false);
             }
+            if (p != null && sync) syncHud(p, t, s);
+            boolean idle = s.thornsCd <= 0 && s.fieldCd <= 0 && s.impaleCd <= 0 && s.napeCd <= 0 && s.blockCd <= 0
+                    && s.founding.steamCooldown() <= 0 && s.founding.kickCooldown() <= 0 && s.founding.blastCooldown() <= 0;
+            if (t == null && idle && s.lastSync.length == 0) it.remove();
         }
     }
 
-    /** Titanın bu yetenekteki kalan bekleme süresi (ekran için sunucuda; şimdilik kullanılmıyor). */
-    static int cooldown(Entity t, TitanPowers.Power power, int slot) {
-        State s = STATES.get(t.getUUID());
-        if (s == null) return 0;
-        if (power == TitanPowers.Power.SAVAS_CEKICI) return slot == 4 ? s.thornsCd : slot == 5 ? s.fieldCd : slot == 8 ? s.impaleCd : 0;
-        if (power == TitanPowers.Power.KURUCU) {
-            return slot == 4 ? s.founding.steamCooldown() : slot == 5 ? s.founding.kickCooldown() : slot == 6 ? s.founding.blastCooldown() : 0;
+    /** Ekran: başka gücün yeteneklerinin bekleme süreleri ve açık olanlar. Dörtlü: ref, kalan, toplam, açık. */
+    private static void syncHud(ServerPlayer p, ShifterTitan t, State s) {
+        List<Integer> out = new ArrayList<>();
+        add(out, TitanPowers.Power.SAVAS_CEKICI, 4, s.thornsCd, SavasCekiciTitan.THORNS_COOLDOWN, false);
+        add(out, TitanPowers.Power.SAVAS_CEKICI, 5, s.fieldCd, SavasCekiciTitan.FIELD_COOLDOWN, false);
+        add(out, TitanPowers.Power.SAVAS_CEKICI, 6, s.blockCd, BLOCK_COOLDOWN, false);
+        add(out, TitanPowers.Power.SAVAS_CEKICI, 8, s.impaleCd, SavasCekiciTitan.IMPALE_COOLDOWN, false);
+        add(out, TitanPowers.Power.CENE, 4, s.napeCd, NAPE_COOLDOWN, s.napeTicks > 0);
+        add(out, TitanPowers.Power.KURUCU, 4, s.founding.steamCooldown(), FoundingAbilities.STEAM_COOLDOWN_TICKS, s.founding.steaming());
+        add(out, TitanPowers.Power.KURUCU, 5, s.founding.kickCooldown(), FoundingAbilities.KICK_COOLDOWN_TICKS, s.founding.kicking());
+        add(out, TitanPowers.Power.KURUCU, 6, s.founding.blastCooldown(), FoundingAbilities.BLAST_COOLDOWN_TICKS, false);
+        add(out, TitanPowers.Power.KURUCU, 8, 0, 0, s.founding.heatActive());
+        if (t != null) {
+            add(out, TitanPowers.Power.ZIRHLI, 4, 0, 0, t.crossFlag(ShifterTitan.CROSS_BREACH));
+            add(out, TitanPowers.Power.ZIRHLI, 8, 0, 0, t.crossFlag(ShifterTitan.CROSS_CLIMB));
+            add(out, TitanPowers.Power.ZIRHLI, 9, 0, 0, t.crossFlag(ShifterTitan.CROSS_SHIELD));
         }
-        return 0;
+        int[] data = out.stream().mapToInt(Integer::intValue).toArray();
+        if (java.util.Arrays.equals(data, s.lastSync)) return;
+        s.lastSync = data;
+        Net.CHANNEL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p), new Net.CrossHud(data));
     }
+
+    private static void add(List<Integer> out, TitanPowers.Power power, int slot, int remaining, int total, boolean active) {
+        if (remaining <= 0 && !active) return;
+        out.add(AbilityCatalog.ref(power, slot));
+        out.add(Math.max(0, remaining));
+        out.add(total);
+        out.add(active ? 1 : 0);
+    }
+
 }

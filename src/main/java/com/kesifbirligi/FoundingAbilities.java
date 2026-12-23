@@ -51,11 +51,25 @@ final class FoundingAbilities {
         return true;
     }
 
-    void tick(ShifterTitan titan) {
-        if (roarTicks > 0) roarTicks--;
+    /** Titan yokken de bekleme süreleri işler (başka gücün yetenekleri oyuncuya bağlı). */
+    void tickCooldowns() {
         if (steamCooldown > 0) steamCooldown--;
         if (kickCooldown > 0) kickCooldown--;
         if (blastCooldown > 0) blastCooldown--;
+    }
+
+    /** Yeni bedende süren animasyonlar ve cehennem sıcağı sıfırlanır (bekleme süreleri kalır). */
+    void resetBody() {
+        steamAnimationTicks = 0;
+        kickAnimationTicks = 0;
+        infernalHeatActive = false;
+        infernalHeatTicksElapsed = 0;
+        roarTicks = 0;
+    }
+
+    void tick(ShifterTitan titan) {
+        if (roarTicks > 0) roarTicks--;
+        tickCooldowns();
         if (steamAnimationTicks > 0) {
             steamAnimationTicks--;
             if (STEAM_TICKS - steamAnimationTicks >= 50) performSteamEffect(titan, false);

@@ -371,7 +371,87 @@ public class Titans {
             DEATH_HOLD.remove(p.getUUID());
             return;
         }
-        if (isVillagerLike(e) && e.getServer() != null) TitanPowers.get(e.getServer()).removeAll(e.getUUID());
+        // Titan gücü olan köylü öldü: gücü olan biri öldürdüyse güçleri ona, yoksa güç halefine geçer
+        boolean eaten = event.getSource().getEntity() instanceof PureTitan || event.getSource().getDirectEntity() instanceof PureTitan
+                || e.getVehicle() instanceof PureTitan;
+        if (isVillagerLike(e) && e.getServer() != null && !eaten && !powersOf(e.getServer(), e.getUUID()).isEmpty()) {
+            ServerPlayer killer = poweredKiller(event.getSource(), e);
+            if (killer != null) takePowers(e, killer, " §6titan gücü olan " + e.getName().getString() + "'i öldürüp gücünü aldı! ");
+            else successor(e);
+        }
+    }
+
+    /** Öldüren: titan gücü olan oyuncu ya da onun yönettiği titan (dikenler dahil). */
+    @Nullable
+    private static ServerPlayer poweredKiller(net.minecraft.world.damagesource.DamageSource source, LivingEntity victim) {
+        Entity e = source.getEntity();
+        ServerPlayer killer = null;
+        if (e instanceof ServerPlayer sp) killer = sp;
+        else if (e instanceof ShifterTitan st && st.getControllingPassenger() instanceof ServerPlayer sp && st.isShifter(sp)) killer = sp;
+        if (killer == null || killer == victim || powersOf(killer.server, killer.getUUID()).isEmpty()) return null;
+        return killer;
+    }
+
+    /** Ölenin bütün güçleri, alındığı sırayla öldürenin güçlerinin arkasına geçer. */
+    private static void takePowers(LivingEntity victim, ServerPlayer killer, String what) {
+        MinecraftServer server = killer.server;
+        List<TitanPowers.Power> taken = powersOf(server, victim.getUUID());
+        if (taken.isEmpty()) return;
+        TitanPowers powers = TitanPowers.get(server);
+        for (TitanPowers.Power pw : taken) powers.set(pw, new TitanPowers.Holder(killer.getUUID(), false));
+        if (taken.contains(TitanPowers.Power.CENE)) JawTitan.assignRandomVariant(killer, -1);
+        if (victim instanceof ServerPlayer vp) AbilityLoadout.powersChanged(vp);
+        AbilityLoadout.powersChanged(killer);
+        String names = String.join(", ", taken.stream().map(pw -> pw.label).toList());
+        server.getPlayerList().broadcastSystemMessage(Component.literal("§6§l⚡ " + rpName(server, killer.getUUID()) + what + "§e(" + names + ")"), false);
+    }
+
+    /**
+     * Güç halefi: titan gücü olan biri yenmeden ya da yorgunken öldürülmeden ölürse güçleri sunucudaki rastgele bir Eldian
+     * kanlı oyuncuya geçer (önce gücü olmayanlar). Kimse yoksa güçler boşta kalır.
+     */
+    private static void successor(LivingEntity victim) {
+        MinecraftServer server = victim.getServer();
+        if (server == null) return;
+        List<TitanPowers.Power> taken = powersOf(server, victim.getUUID());
+        if (taken.isEmpty()) return;
+        IdentityData ids = IdentityData.get(server);
+        List<ServerPlayer> free = new ArrayList<>(), any = new ArrayList<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (p == victim || p.isSpectator() || inTitanForm(p)) continue;
+            Bloodline blood = ids.of(p.getUUID()).blood();
+            if (blood != Bloodline.ELDIAN && blood != Bloodline.ROYAL) continue;
+            any.add(p);
+            if (powersOf(server, p.getUUID()).isEmpty()) free.add(p);
+        }
+        List<ServerPlayer> pool = free.isEmpty() ? any : free;
+        TitanPowers powers = TitanPowers.get(server);
+        String names = String.join(", ", taken.stream().map(pw -> pw.label).toList());
+        String who = victim instanceof ServerPlayer ? rpName(server, victim.getUUID()) : victim.getName().getString();
+        if (pool.isEmpty()) {
+            for (TitanPowers.Power pw : taken) powers.set(pw, null);
+            if (victim instanceof ServerPlayer vp) AbilityLoadout.powersChanged(vp);
+            server.getPlayerList().broadcastSystemMessage(Component.literal("§7⚡ " + who + " öldü. Güçleri bir Eldian bulamadı ve boşta kaldı. §8(" + names + ")"), false);
+            return;
+        }
+        ServerPlayer heir = pool.get(victim.getRandom().nextInt(pool.size()));
+        for (TitanPowers.Power pw : taken) powers.set(pw, new TitanPowers.Holder(heir.getUUID(), false));
+        if (taken.contains(TitanPowers.Power.CENE)) JawTitan.assignRandomVariant(heir, -1);
+        if (victim instanceof ServerPlayer vp) AbilityLoadout.powersChanged(vp);
+        AbilityLoadout.powersChanged(heir);
+        heir.sendSystemMessage(Component.literal("§6§l⚡ İçinde yeni bir güç uyanıyor... §e(" + names + ")"));
+        server.getPlayerList().broadcastSystemMessage(Component.literal("§6⚡ " + who + " öldü. Güçleri bir Eldian'a geçti. §e(" + names + ")"), false);
+    }
+
+    /** Yenmeden, yorgunken öldürülmeden ölen titan kullanıcısının güçleri halefe geçer (saf titan yiyorsa o alır). */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void heirOnDeath(LivingDeathEvent event) {
+        if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer victim)) return;
+        if (powersOf(victim.server, victim.getUUID()).isEmpty()) return;
+        // Saf titan yiyorsa güçler yiyene geçer (PureTitan devralma)
+        if (event.getSource().getEntity() instanceof PureTitan || event.getSource().getDirectEntity() instanceof PureTitan
+                || victim.getVehicle() instanceof PureTitan) return;
+        successor(victim);
     }
 
     /**
@@ -382,23 +462,13 @@ public class Titans {
     public static void exhaustedKill(LivingDeathEvent event) {
         if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer victim)) return;
         MinecraftServer server = victim.server;
-        List<TitanPowers.Power> taken = powersOf(server, victim.getUUID());
-        if (taken.isEmpty()) return;
+        if (powersOf(server, victim.getUUID()).isEmpty()) return;
         net.minecraft.world.effect.MobEffectInstance tired = victim.getEffect(MobEffects.WEAKNESS);
         if (tired == null || tired.getAmplifier() < 4) return;
-        Entity source = event.getSource().getEntity();
-        ServerPlayer killer = null;
-        if (source instanceof ServerPlayer sp) killer = sp;
-        else if (source instanceof ShifterTitan st && st.getControllingPassenger() instanceof ServerPlayer sp && st.isShifter(sp)) killer = sp;
-        if (killer == null || killer == victim || powersOf(server, killer.getUUID()).isEmpty()) return;
-        TitanPowers powers = TitanPowers.get(server);
-        for (TitanPowers.Power pw : taken) powers.set(pw, new TitanPowers.Holder(killer.getUUID(), false));
-        if (taken.contains(TitanPowers.Power.CENE)) JawTitan.assignRandomVariant(killer, -1);
-        AbilityLoadout.powersChanged(victim);
-        AbilityLoadout.powersChanged(killer);
-        String names = String.join(", ", taken.stream().map(pw -> pw.label).toList());
-        server.getPlayerList().broadcastSystemMessage(Component.literal("§6§l⚡ " + rpName(server, killer.getUUID())
-                + " §6yorgun düşen " + rpName(server, victim.getUUID()) + "'i öldürüp güçlerini aldı! §e(" + names + ")"), false);
+        if (event.getSource().getDirectEntity() instanceof PureTitan) return; // saf titan yiyor: güç yiyene geçer
+        ServerPlayer killer = poweredKiller(event.getSource(), victim);
+        if (killer == null) return;
+        takePowers(victim, killer, " §6yorgun düşen " + rpName(server, victim.getUUID()) + "'i öldürüp güçlerini aldı! ");
     }
 
     /** Vanilla ya da MCA köylüsü. */

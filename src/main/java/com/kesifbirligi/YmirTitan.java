@@ -463,6 +463,10 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
         state.getController().setAnimationSpeed(1.0);
         if (isDismounting()) return state.setAndContinue(DISMOUNT);
         if (isScreaming()) return state.setAndContinue(SCREAM);
+        // Başka gücün yetenekleri Ymir'in kendi animasyonlarıyla
+        if (crossShielded()) return state.setAndContinue(CROUCH_IDLE);
+        int cross = crossAnim();
+        if (cross != 0) return state.setAndContinue(cross == CROSS_KICK ? GIANT_KICK : cross == CROSS_ROAR ? VENT_ROAR : SMASH);
         int fstate = foundingState();
         if ((fstate & 2) != 0) return state.setAndContinue(GIANT_KICK);
         if ((fstate & 8) != 0 && !isTitanAttacking()) return state.setAndContinue(VENT_ROAR);

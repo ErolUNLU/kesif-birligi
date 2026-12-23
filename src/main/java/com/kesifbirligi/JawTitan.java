@@ -1008,6 +1008,10 @@ public class JawTitan extends ShifterTitan {
         if (hang != null) return state.setAndContinue(hang);
         RawAnimation ability = abilityAnimation();
         if (ability != null) return state.setAndContinue(ability);
+        // Başka gücün yetenekleri bu bedenin en yakın animasyonlarıyla
+        if (crossShielded()) return state.setAndContinue(IDLE);
+        int cross = crossAnim();
+        if (cross != 0) return state.setAndContinue(cross == CROSS_KICK ? KICKBACK_ANIM : cross == CROSS_ROAR ? CHOMP_ANIM : ATTACK3);
         return null;
     }
 

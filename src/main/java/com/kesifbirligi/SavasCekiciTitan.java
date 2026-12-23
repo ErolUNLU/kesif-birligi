@@ -937,7 +937,8 @@ public class SavasCekiciTitan extends ShifterTitan {
         if (isTitanFalling()) return state.setAndContinue(FALLING_ANIM);
         if (isLanding()) return state.setAndContinue(LAND);
         boolean hammer = hasHammer();
-        if (isTitanCrouching()) return state.setAndContinue(hammer ? CROUCH_HAMMER : CROUCH);
+        if (isTitanCrouching() || crossShielded()) return state.setAndContinue(hammer ? CROUCH_HAMMER : CROUCH);
+        if (crossAnim() != 0) return state.setAndContinue(hammer ? IDLE : IDLE_NOHAMMER);
         int num = attackNumber();
         if (isTitanAttacking() && (num == HAMMER_SLAM_NUM || num == THORNS_NUM || num == FIELD_NUM || num == IMPALE_NUM || num == STOMP_NUM)) {
             return state.setAndContinue(hammer ? IDLE : IDLE_NOHAMMER);
@@ -967,6 +968,9 @@ public class SavasCekiciTitan extends ShifterTitan {
             state.getController().transitionLength(4);
             return state.setAndContinue(FALLING_ANIM);
         }
+        // Başka gücün yetenekleri bu bedenin animasyonlarıyla
+        int cross = crossAnim();
+        if (cross != 0 && !isTitanAttacking()) return state.setAndContinue(cross == CROSS_SLAM ? GROUND_SLAM : STOMP);
         if (isTitanAttacking()) {
             int num = attackNumber();
             boolean spin = num == SPIN_NUM;

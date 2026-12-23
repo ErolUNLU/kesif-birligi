@@ -324,8 +324,46 @@ public final class ShifterHud {
         }
         AbilityLoadoutClient.Bar bar = AbilityLoadoutClient.remap(t, active, icons, labels, lockedSlots, remaining, total);
         renderBarAt(g, mc, width, y, bar.active(), bar.icons(), bar.labels(), bar.locked(), bar.remaining(), bar.total());
-        int x = (width - BAR_WIDTH) / 2 - 22;
-        g.drawString(mc.font, "§6" + (AbilityLoadoutClient.page() + 1), x + 8, y + 7, 0xFFFFFF, true);
+        renderPageSlot(g, mc, width, y);
+    }
+
+    /** 0 slotu: sayfa oku (1. sayfada →, 2. sayfada ←), solda sayfa numarası ve o sayfanın gücü. */
+    private static void renderPageSlot(GuiGraphics g, Minecraft mc, int width, int y) {
+        Font font = mc.font;
+        int page = AbilityLoadoutClient.page();
+        boolean usable = page == 1 || AbilityLoadoutClient.hasSecondPage();
+        int slotX = (width - BAR_WIDTH) / 2 + 9 * SLOT_STEP;
+        String keyName = ClientSetup.ABILITY_PAGE.getTranslatedKeyMessage().getString().toUpperCase();
+        float labelW = font.width(keyName) * LABEL_SCALE;
+        g.pose().pushPose();
+        g.pose().translate(slotX + (SLOT_SIZE - labelW) / 2.0F, y - 9.0F * LABEL_SCALE - 2.0F, 0.0F);
+        g.pose().scale(LABEL_SCALE, LABEL_SCALE, 1.0F);
+        g.drawString(font, keyName, 0, 0, usable ? 0xCCCCCC : 0x666666, usable);
+        g.pose().popPose();
+        RenderSystem.enableBlend();
+        float c = usable ? 1.0F : 0.5F;
+        g.setColor(c, c, c, usable ? 1.0F : 0.4F);
+        g.blit(SLOT, slotX, y, SLOT_SIZE, SLOT_SIZE, 0.0F, 0.0F, 48, 46, 48, 46);
+        g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderSystem.disableBlend();
+        String arrow = page == 0 ? "→" : "←";
+        g.pose().pushPose();
+        g.pose().translate(slotX + 11.0F, y + 11.0F, 200.0F);
+        g.pose().scale(1.5F, 1.5F, 1.0F);
+        g.drawString(font, arrow, -font.width(arrow) / 2, -4, usable ? 0xFFD24A : 0x777777, true);
+        g.pose().popPose();
+        // Solda: sayfa numarası ve o sayfanın gücü
+        TitanPowers.Power pw = AbilityLoadoutClient.pagePower(page);
+        String name = pw == null ? "" : pw.label.replace(" Titanı", "").replace(" Titan", "");
+        int left = (width - BAR_WIDTH) / 2 - 4;
+        g.drawString(font, "§6" + (page + 1), left - font.width(String.valueOf(page + 1)), y + 3, 0xFFFFFF, true);
+        if (!name.isEmpty()) {
+            g.pose().pushPose();
+            g.pose().translate(left, y + 13.0F, 0.0F);
+            g.pose().scale(0.6F, 0.6F, 1.0F);
+            g.drawString(font, name, -font.width(name), 0, 0xBBBBBB, true);
+            g.pose().popPose();
+        }
     }
 
     private static void renderBarAt(GuiGraphics g, Minecraft mc, int width, int y, int active, ResourceLocation[] icons,

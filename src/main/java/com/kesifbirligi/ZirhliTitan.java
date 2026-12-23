@@ -1423,6 +1423,8 @@ public class ZirhliTitan extends ShifterTitan {
         if (isDefeated()) return state.setAndContinue(DEATH);
         if (isConsciousnessTransferActive()) return state.setAndContinue(CT);
         if (isTransforming()) return state.setAndContinue(SHIFT);
+        int cross = crossAnim();
+        if (cross != 0) return state.setAndContinue(cross == CROSS_KICK ? KICK_IDLE : cross == CROSS_ROAR ? BLOCK : GROUNDSMASH_IDLE);
         if (isTitanClimbing()) return PlayState.STOP;
         if (isImpaled() && !isDismounting() && !isTitanAttacking()) return state.setAndContinue(IMPALED_ANIM);
         if (isLanding()) {

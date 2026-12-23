@@ -30,6 +30,31 @@ public final class AbilityLoadoutClient {
     /** Dönüşülecek bedenin gücü (-1 yok) ve uyanmış Kurucu'nun beden seçebilmesi. */
     private static int body = -1;
     private static boolean bodySelect;
+    /** Başka gücün yetenekleri: ref -> {kalan, toplam, açık}. */
+    private static final java.util.Map<Integer, int[]> CROSS = new java.util.HashMap<>();
+
+    public static void crossHud(int[] data) {
+        CROSS.clear();
+        for (int i = 0; i + 3 < data.length; i += 4) CROSS.put(data[i], new int[]{data[i + 1], data[i + 2], data[i + 3]});
+    }
+
+    /** İkinci sayfada kullanılabilecek bir şey var mı (tek güçte 0 tuşu boşa geçmesin). */
+    public static boolean hasSecondPage() {
+        if (powers.length > 1) return true;
+        if (slots != null) for (int i = 9; i < 18; i++) if (slots[i] != 0) return true;
+        return false;
+    }
+
+    /** O sayfadaki ilk gücün simgesi için güç (sayfa göstergesi). */
+    @Nullable
+    public static TitanPowers.Power pagePower(int p) {
+        if (slots == null) return p == 0 && body >= 0 ? powerAt(body) : null;
+        for (int i = p * 9; i < p * 9 + 9; i++) {
+            TitanPowers.Power pw = AbilityCatalog.power(slots[i]);
+            if (pw != null) return pw;
+        }
+        return null;
+    }
 
     private AbilityLoadoutClient() {
     }
@@ -76,6 +101,10 @@ public final class AbilityLoadoutClient {
         if (mc.player == null) return;
         while (ClientSetup.ABILITY_PAGE.consumeClick()) {
             if (powers.length == 0) continue;
+            if (page == 0 && !hasSecondPage()) {
+                mc.player.displayClientMessage(Component.literal("§7İkinci gücün yok, 2. sayfa boş."), true);
+                continue;
+            }
             page = 1 - page;
             mc.player.displayClientMessage(Component.literal("§6⚡ Yetenek sayfası " + (page + 1)), true);
         }
@@ -94,6 +123,7 @@ public final class AbilityLoadoutClient {
         slots = null;
         powers = new int[0];
         page = 0;
+        CROSS.clear();
         body = -1;
         bodySelect = false;
     }
@@ -128,6 +158,12 @@ public final class AbilityLoadoutClient {
             oi[i] = info.icon() != null ? icon(info.icon()) : null;
             ol[i] = info.label() != null ? info.label() : info.icon() == null ? info.name() : null;
             ok[i] = !info.cross() || (info.royal() && !KurucuClient.royal());
+            int[] c = CROSS.get(ref);
+            if (c != null && !ok[i]) {
+                or[i] = c[0];
+                ot[i] = c[1];
+                if (c[2] != 0 && oa < 0) oa = i;
+            }
         }
         return new Bar(oi, ol, ok, or, ot, oa);
     }
@@ -161,7 +197,7 @@ public final class AbilityLoadoutClient {
 
         /** Sayfaların başladığı yer (beden seçimi varsa onun altında). */
         private int top0() {
-            return bodySelect ? 62 : 40;
+            return bodySelect ? 74 : 52;
         }
 
         private int listTop() {
@@ -190,7 +226,7 @@ public final class AbilityLoadoutClient {
                     boolean on = pw.ordinal() == body;
                     String label = pw == TitanPowers.Power.KURUCU ? "Kurucu Titan" : pw.label.replace(" Titanı", "").replace(" Titan", "");
                     Button b = Button.builder(Component.literal((on ? "§6" : "§f") + label), btn -> Net.CHANNEL.sendToServer(new Net.KurucuBody(pw.ordinal())))
-                            .bounds(x, 32, w, 18).build();
+                            .bounds(x, 42, w, 18).build();
                     b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Dönüşeceğin titan")));
                     b.active = !on;
                     addRenderableWidget(b);
@@ -245,8 +281,8 @@ public final class AbilityLoadoutClient {
         public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
             renderBackground(g);
             g.drawCenteredString(font, "§6§l⚡ Yetenekler", width / 2, 8, 0xFFFFFF);
-            g.drawCenteredString(font, "§7Bir yeteneğe tıkla, sonra yuvaya tıkla. Sağ tık yuvayı boşaltır. Sayfalar arasında 0 tuşu.",
-                    width / 2, 20, 0xFFFFFF);
+            g.drawCenteredString(font, "§7Yeteneğe tıkla, sonra yuvaya tıkla. Sağ tık yuvayı boşaltır.", width / 2, 19, 0xFFFFFF);
+            g.drawCenteredString(font, "§7Oyunda sayfalar arasında 0 tuşuyla geçersin.", width / 2, 29, 0xFFFFFF);
             String hover = null;
             int bx = barX();
             for (int pageRow = 0; pageRow < 2; pageRow++) {

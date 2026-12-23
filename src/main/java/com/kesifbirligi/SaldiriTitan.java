@@ -74,6 +74,10 @@ public class SaldiriTitan extends ShifterTitan {
     private static final RawAnimation PUNCH = RawAnimation.begin().thenPlayAndHold("punch");
     private static final RawAnimation IMPALED_ANIM = RawAnimation.begin().thenLoop("impaled");
     private static final RawAnimation KNOCKED_ANIM = RawAnimation.begin().thenPlayAndHold("knocked");
+    /** Başka gücün yetenekleri: Zırhlı'nın hücum koşusu ve bilinç aktarımı (Zırhlı animasyonlarından aktarıldı). */
+    private static final RawAnimation CROSS_CHARGE_ANIM = RawAnimation.begin().thenLoop("cross_charge");
+    private static final RawAnimation CROSS_CHARGE_UPPER = RawAnimation.begin().thenLoop("cross_charge_upper");
+    private static final RawAnimation CROSS_CT_ANIM = RawAnimation.begin().thenLoop("cross_ct");
 
     private static final EntityDataAccessor<Boolean> ARMED = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
     /** 0 yok, 1 eller sert, 2 eller sert ve tırmanıyor. */
@@ -901,7 +905,7 @@ public class SaldiriTitan extends ShifterTitan {
                 entityData.set(ROARING, false);
             }
         }
-        boolean canClimb = isArmsHardened() && !isDismounting() && !isTransforming() && !isTitanJumping() && !inJumpArc()
+        boolean canClimb = (isArmsHardened() || crossFlag(CROSS_CLIMB)) && !isDismounting() && !isTransforming() && !isTitanJumping() && !inJumpArc()
                 && !isGrabbing() && !isThrowing() && !isThrowCharging() && !isEating() && detectWallInFront();
         if (canClimb != isTitanClimbing()) entityData.set(CLIMBING, canClimb);
         int mode = hardeningMode();
@@ -976,6 +980,8 @@ public class SaldiriTitan extends ShifterTitan {
         int num = attackNumber();
         if (isTitanAttacking() && fullBodyAttack(num)) return state.setAndContinue(IDLE);
         if (isThrowCharging() || isThrowing() || isEating()) return state.setAndContinue(IDLE);
+        if (crossShielded()) return state.setAndContinue(IDLE);
+        if (crossCharging()) return state.setAndContinue(CROSS_CHARGE_ANIM);
         if (isMoving()) return state.setAndContinue(isRunning() && !isArmed() ? RUN : WALK);
         return state.setAndContinue(IDLE);
     }
@@ -992,6 +998,11 @@ public class SaldiriTitan extends ShifterTitan {
             state.getController().setAnimationSpeed(abilityAnimationSpeed());
             return state.setAndContinue(extra);
         }
+        // Başka gücün yetenekleri bu bedenin animasyonlarıyla
+        if (crossShielded()) return state.setAndContinue(CROSS_CT_ANIM);
+        int cross = crossAnim();
+        if (cross != 0) return state.setAndContinue(cross == CROSS_KICK ? KICK_IDLE : cross == CROSS_ROAR ? ROAR : GROUNDSMASH_IDLE);
+        if (crossCharging() && !isTitanAttacking()) return state.setAndContinue(CROSS_CHARGE_UPPER);
         if (isWalling()) return state.setAndContinue(GROUNDSMASH_IDLE);
         if (isTitanClimbing()) return PlayState.STOP;
         if (isImpaled() && !isDismounting() && !isTitanAttacking()) return state.setAndContinue(IMPALED_ANIM);

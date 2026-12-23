@@ -122,6 +122,15 @@ public class TitanControl {
 
     // ---------- Beni Koru / Omzuna Al ----------
 
+    /** Kurucu'nun Titanlar menüsünden (titan önce Kurucu'nun emrine alınır). */
+    static void carryFor(ServerPlayer p, PureTitan t, int how) {
+        carry(p, t, how);
+    }
+
+    static void guardFor(ServerPlayer p, PureTitan t) {
+        guard(p, t);
+    }
+
     private static void carry(ServerPlayer p, PureTitan t, int how) {
         if (p.getVehicle() instanceof PureTitan cur && cur.isCarrying(p)) {
             boolean same = cur == t && cur.carryMode() == how;

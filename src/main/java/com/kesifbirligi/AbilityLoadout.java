@@ -41,7 +41,7 @@ public final class AbilityLoadout {
 
     /** Bedeni Kurucu olan uyanmış Kurucu: beden seçebilir ve bütün titanların yeteneklerini dizebilir. */
     public static boolean canChooseBody(ServerPlayer p) {
-        return Titans.bodyPower(p.server, p.getUUID()) == TitanPowers.Power.KURUCU && KurucuEmir.isRoyal(p);
+        return KurucuEmir.holdsFounding(p) && KurucuEmir.isRoyal(p);
     }
 
     /** Seçilen beden (seçemiyorsa null). */
@@ -49,7 +49,9 @@ public final class AbilityLoadout {
     public static TitanPowers.Power chosenBody(ServerPlayer p) {
         if (!canChooseBody(p)) return null;
         TitanPowers.Power pw = TitanPowers.Power.byId(root(p).getString(BODY_KEY));
-        return pw != null && BODY_CHOICES.contains(pw) ? pw : TitanPowers.Power.KURUCU;
+        if (pw != null && BODY_CHOICES.contains(pw)) return pw;
+        TitanPowers.Power real = Titans.bodyPower(p.server, p.getUUID());
+        return real != null && BODY_CHOICES.contains(real) ? real : TitanPowers.Power.KURUCU;
     }
 
     /** Dönüşülecek beden. */
@@ -62,7 +64,7 @@ public final class AbilityLoadout {
     /** Kurucu başka bir titanın bedenine dönüşüyor. */
     public static boolean foreignBody(ServerPlayer p) {
         TitanPowers.Power chosen = chosenBody(p);
-        return chosen != null && chosen != TitanPowers.Power.KURUCU;
+        return chosen != null && chosen != TitanPowers.Power.KURUCU && chosen != Titans.bodyPower(p.server, p.getUUID());
     }
 
     /** Yetenek ekranında dizilebilen güçler: taşıdıkları, uyanmış Kurucu'da bütün titanlar. */
@@ -86,8 +88,9 @@ public final class AbilityLoadout {
     }
 
     private static int bodyKey(ServerPlayer p) {
+        // Beden ve Kurucu formu (Eldian/Eren/Ymir) değişince varsayılan yerleşim yenilenir
         TitanPowers.Power body = effectiveBody(p);
-        return body == null ? 0 : body.ordinal() + 1;
+        return (body == null ? 0 : body.ordinal() + 1) * 10 + kurucuForm(p) + 1;
     }
 
     private static int[] signature(ServerPlayer p) {
@@ -100,12 +103,14 @@ public final class AbilityLoadout {
         List<TitanPowers.Power> powers = Titans.powersOf(p.server, p.getUUID());
         TitanPowers.Power body = effectiveBody(p);
         if (body != null) for (int s = 1; s <= 9; s++) out[s - 1] = AbilityCatalog.ref(body, s);
-        TitanPowers.Power real = Titans.bodyPower(p.server, p.getUUID());
         int form = kurucuForm(p);
+        boolean royal = KurucuEmir.isRoyal(p);
+        // 2. sayfa: ikinci gücün bu bedende de çalışan yetenekleri (sadece o bedene ait olanlar konmaz)
         for (TitanPowers.Power second : powers) {
-            if (second == body || second == real) continue;
+            if (second == body) continue;
             for (int s = 1; s <= 9; s++) {
-                if (AbilityCatalog.get(second, s, form) != null) out[9 + s - 1] = AbilityCatalog.ref(second, s);
+                AbilityCatalog.Info info = AbilityCatalog.get(second, s, form);
+                if (info != null && info.cross() && (!info.royal() || royal)) out[9 + s - 1] = AbilityCatalog.ref(second, s);
             }
             break;
         }
@@ -204,7 +209,9 @@ public final class AbilityLoadout {
         if (pw == null) return;
         int s = AbilityCatalog.slot(ref);
         if (!available(p).contains(pw)) return;
-        if (pw == AbilityCatalog.bodyOf(titan)) {
+        // Savaş Çekici'nin sert bloğu DAoT bedeninde boş: her bedende bizim kristal duvarımız çalışır
+        boolean bodyHandles = !(pw == TitanPowers.Power.SAVAS_CEKICI && s == 6);
+        if (pw == AbilityCatalog.bodyOf(titan) && bodyHandles) {
             titan.ability(p, s, target);
             return;
         }

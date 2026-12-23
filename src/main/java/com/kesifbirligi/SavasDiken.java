@@ -274,8 +274,18 @@ public class SavasDiken extends Entity implements GeoEntity {
         UUID owner = entityData.get(OWNER).orElse(null);
         if (owner == null) return false;
         if (e.getUUID().equals(owner)) return true;
-        if (e instanceof SavasCekiciTitan t && owner.equals(t.getShifter())) return true;
-        return e.getVehicle() instanceof SavasCekiciTitan t && owner.equals(t.getShifter());
+        // Sahibin hangi titan bedeninde olursa olsun (başka gücün dikenleri) titanı ve titanındaki kimse vurulmaz
+        if (e instanceof ShifterTitan t && owner.equals(t.getShifter())) return true;
+        return e.getVehicle() instanceof ShifterTitan t && owner.equals(t.getShifter());
+    }
+
+    /** Hasarın sahibi: diken sahibinin titanı (ya da kendisi), yorgun düşeni öldürünce güç ona geçsin. */
+    private net.minecraft.world.damagesource.DamageSource spikeDamage() {
+        UUID owner = entityData.get(OWNER).orElse(null);
+        net.minecraft.world.entity.player.Player p = owner == null ? null : level().getPlayerByUUID(owner);
+        if (p == null) return damageSources().generic();
+        if (p.getVehicle() instanceof ShifterTitan t && owner.equals(t.getShifter())) return damageSources().mobAttack(t);
+        return damageSources().playerAttack(p);
     }
 
     /** DAoT damageAndSlowNearbyEntities. */
@@ -293,7 +303,7 @@ public class SavasDiken extends Entity implements GeoEntity {
                 boolean moving = shifter ? ((ShifterTitan) target).isMoving() : target.getDeltaMovement().horizontalDistanceSqr() > 0.001;
                 if (!moving) continue;
             }
-            target.hurt(damageSources().generic(), shifter ? 12.0F : 6.0F);
+            target.hurt(spikeDamage(), shifter ? 12.0F : 6.0F);
             if (field) {
                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 9, false, false));
             } else {

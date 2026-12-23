@@ -77,9 +77,74 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     private static final EntityDataAccessor<Integer> CROSS_FLAGS = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     /** Hücumda koşulan tik (hız 200 tikte 1,5 kata çıkar). */
     private static final EntityDataAccessor<Integer> CROSS_CHARGE = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    /** Başka gücün yeteneğinin oynattığı animasyon (CROSS_SLAM / KICK / ROAR), 0 yok. */
+    private static final EntityDataAccessor<Integer> CROSS_ANIM = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     public static final int CROSS_BREACH = 1, CROSS_SHIELD = 2;
     /** Uyanmış Kurucu'nun seçtiği başka bir titan bedeni (iz Kurucu izi, Savaş Çekici'nde koza yok). */
     public static final int FOUNDING_BODY = 4;
+    /** Başka güç: Zırhlı'nın tırmanması (Saldırı/Kurucu bedenleri), Çene'nin ense sertleştirmesi. */
+    public static final int CROSS_CLIMB = 8, CROSS_NAPE = 16;
+    public static final int CROSS_SLAM = 1, CROSS_KICK = 2, CROSS_ROAR = 3;
+    private int crossAnimTicks, crossCrashCooldown;
+    private float crossHeadingYaw = Float.NaN;
+
+    /** Başka gücün Zırhlı hücumu: önündeki blokları Zırhlı'nınki gibi yıkar (DAoT performChargeBlockBreaking). */
+    public void crossChargeBreak(ServerLevel sl) {
+        if (crossCrashCooldown > 0) crossCrashCooldown--;
+        if (!griefing()) return;
+        double yaw = Math.toRadians(getYRot());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        double rx = fz, rz = -fx;
+        double half = getBbWidth() / 2.0 + 3.0;
+        int height = Mth.ceil(getBbHeight());
+        int baseY = Mth.floor(getY());
+        boolean playedSound = false, brokeAny = false;
+        for (int depth = 1; depth <= 6; depth++) {
+            double cx = getX() + fx * depth, cz = getZ() + fz * depth;
+            for (double w = -half; w <= half; w += 1.0) {
+                int wx = Mth.floor(cx + rx * w), wz = Mth.floor(cz + rz * w);
+                for (int dy = 0; dy < height; dy++) {
+                    BlockPos pos = new BlockPos(wx, baseY + dy, wz);
+                    BlockState st = sl.getBlockState(pos);
+                    if (st.isAir() || st.getDestroySpeed(sl, pos) < 0.0F || st.is(net.minecraft.tags.BlockTags.WITHER_IMMUNE)
+                            || st.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock && random.nextFloat() > 0.05F) continue;
+                    boolean wall = dy >= 1;
+                    if (!playedSound && wall) {
+                        sl.playSound(null, pos, st.getSoundType().getBreakSound(), SoundSource.BLOCKS, 2.0F, 0.5F);
+                        playedSound = true;
+                    }
+                    if (random.nextFloat() < 0.18F) flingSmashDebris(sl, pos, st, fx, fz);
+                    else sl.removeBlock(pos, false);
+                    if (wall) brokeAny = true;
+                }
+            }
+        }
+        if (brokeAny && crossCrashCooldown <= 0) {
+            impactCrashSound();
+            crossCrashCooldown = 7;
+        }
+    }
+    /** Gövdedeki titan kullanıcısının bedeni dışındaki güç sayısı (sunucu). */
+    private int extraPowers;
+
+    public int crossAnim() {
+        return entityData.get(CROSS_ANIM);
+    }
+
+    /** Sunucu: başka gücün yeteneği için bedenin kendi animasyonu (bu kadar tik). */
+    public void playCrossAnim(int kind, int ticks) {
+        entityData.set(CROSS_ANIM, kind);
+        crossAnimTicks = ticks;
+    }
+
+    /** Başka gücün hücumuyla koşuyor (kollar başın üstünde). */
+    public boolean crossCharging() {
+        return crossFlag(CROSS_BREACH) && isRunning() && isMoving();
+    }
+
+    public boolean crossShielded() {
+        return crossFlag(CROSS_SHIELD);
+    }
     protected static final int DISMOUNTING = 1, ATTACKING = 2, MOVING = 4, CROUCHING = 8, DEFEATED = 16, INCAPACITATED = 32,
             FALLING = 64, LANDING = 128, JUMPING = 256, LOW_STAMINA = 512, RUNNING = 1024, BLINDED = 2048, SLIDING = 4096,
             IMPALED = 8192, KNOCKED = 16384;
@@ -588,6 +653,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         entityData.define(FOUNDER_CMD, 0);
         entityData.define(CROSS_FLAGS, 0);
         entityData.define(CROSS_CHARGE, 0);
+        entityData.define(CROSS_ANIM, 0);
         entityData.define(FOUNDER_POS, new org.joml.Vector3f());
     }
 
@@ -981,6 +1047,21 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (crossFlag(CROSS_SHIELD)) return Vec3.ZERO;
         float forward = player.zza, strafe = player.xxa * strafeScale();
         if (forward == 0.0F && strafe == 0.0F) return Vec3.ZERO;
+        if (crossFlag(CROSS_BREACH) && isRunning()) {
+            // Başka gücün Zırhlı hücumu: Zırhlı'daki gibi hızlandıkça dönmek zorlaşır (14 -> 3,5 derece)
+            double cam = Math.toRadians(player.getYRot());
+            double wx = strafe * Math.cos(cam) - forward * Math.sin(cam);
+            double wz = forward * Math.cos(cam) + strafe * Math.sin(cam);
+            double mag = Math.min(1.0, Math.sqrt(forward * forward + strafe * strafe));
+            float desired = (float) Math.toDegrees(Math.atan2(-wx, wz));
+            if (Float.isNaN(crossHeadingYaw)) crossHeadingYaw = getYRot();
+            float maxTurn = (float) (14.0 - 10.5 * Math.min(1.0, crossCharge() / 200.0));
+            crossHeadingYaw = Mth.wrapDegrees(crossHeadingYaw + Mth.clamp(Mth.wrapDegrees(desired - crossHeadingYaw), -maxTurn, maxTurn));
+            double head = Math.toRadians(crossHeadingYaw), t = Math.toRadians(getYRot());
+            double dx = -Math.sin(head), dz = Math.cos(head);
+            return new Vec3((dx * Math.cos(t) + dz * Math.sin(t)) * mag, 0.0, (-dx * Math.sin(t) + dz * Math.cos(t)) * mag);
+        }
+        crossHeadingYaw = Float.NaN;
         // Kameraya göre yön, titanın kendi yönüne çevrilir
         float rel = (float) Math.toRadians(player.getYRot() - getYRot());
         float sin = Mth.sin(rel), cos = Mth.cos(rel);
@@ -1624,7 +1705,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             if (attacker instanceof Player p) p.displayClientMessage(Component.literal("§7Enseyi kesmek için bıçak kullan!"), true);
             return false;
         }
-        if (napeHardened()) {
+        if (napeHardened() || crossFlag(CROSS_NAPE)) {
             // DAoT: sertleşmiş ense bıçağı keskinliğini yitirtir, kesilmez
             level().playSound(null, part.getX(), part.getY(), part.getZ(), SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.PLAYERS, 8.0F,
                     0.5F + random.nextFloat() * 0.1F);
@@ -1829,10 +1910,14 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     @Override
     public void tick() {
         if (!level().isClientSide() && firstTick) {
-            double hp = configHealth();
+            // Her ek titan gücü bedene %10 can ve biraz daha hızlı iyileşme verir
+            extraPowers = 0;
+            if (getShifter() != null && getServer() != null) extraPowers = Math.max(0, Titans.powersOf(getServer(), getShifter()).size() - 1);
+            double hp = configHealth() * (1.0 + 0.1 * extraPowers);
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
             setHealth((float) hp);
         }
+        if (!level().isClientSide() && crossAnimTicks > 0 && --crossAnimTicks == 0) entityData.set(CROSS_ANIM, 0);
         super.tick();
         boolean fresh = syncedNape != null && level().getGameTime() - lastSync < 10;
         if (!level().isClientSide()) {
@@ -1948,7 +2033,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (isRemoved()) return;
 
         if (bossBar != null) {
-            float regen = crossFlag(CROSS_SHIELD) ? 0.15F : regenPerTick();
+            float regen = crossFlag(CROSS_SHIELD) ? 0.15F : regenPerTick() * (1.0F + 0.15F * extraPowers);
             if (!isDefeated() && getHealth() < getMaxHealth()) setHealth(Math.min(getMaxHealth(), getHealth() + regen));
             bossBar.setProgress(Mth.clamp(getHealth() / getMaxHealth(), 0.0F, 1.0F));
             for (ServerPlayer sp : sl.players()) {

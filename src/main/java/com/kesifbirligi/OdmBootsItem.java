@@ -19,7 +19,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** ODM Botları: düşme hasarını %90 azaltır. */
+/** Manevra Botları: düşme hasarını %90 azaltır. */
 public class OdmBootsItem extends ArmorItem implements GeoItem {
     public static final float FALL_DAMAGE_REDUCTION = 0.9F;
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -34,7 +34,7 @@ public class OdmBootsItem extends ArmorItem implements GeoItem {
 
     @Override
     public Component getName(ItemStack stack) {
-        return Component.literal("ODM Botları");
+        return Component.literal("Manevra Botları");
     }
 
     @Override

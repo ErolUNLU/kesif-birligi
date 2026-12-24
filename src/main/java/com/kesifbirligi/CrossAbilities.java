@@ -57,8 +57,18 @@ public final class CrossAbilities {
         ShifterStamina.set(p, ShifterStamina.get(p) - amount);
     }
 
+    /** Kurucu gücü olanda kristal yeteneklerinin (Sert Blok ve dikenler) bekleme süresi yok. */
+    static boolean noCooldown(ServerPlayer p) {
+        return Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU);
+    }
+
+    /** Kurucu bedenlerinde (Kurucu Titan, dev beden, Ymir) Savaş Çekici dikenleri 1,5 kat büyük. */
+    private static double spikeScale(ShifterTitan t) {
+        return t instanceof KurucuTitan || t instanceof YmirTitan ? 1.5 : 1.0;
+    }
+
     private static boolean waiting(ServerPlayer p, String name, int ticks) {
-        if (ticks <= 0) return false;
+        if (ticks <= 0 || noCooldown(p)) return false;
         p.displayClientMessage(Component.literal("§c⏳ " + name + ": " + (ticks + 19) / 20 + " sn"), true);
         return true;
     }
@@ -95,26 +105,26 @@ public final class CrossAbilities {
             case SAVAS_CEKICI -> {
                 if (slot == 4) {
                     if (waiting(p, info.name(), s.thornsCd)) return;
-                    s.thornsCd = SavasCekiciTitan.THORNS_COOLDOWN;
+                    s.thornsCd = noCooldown(p) ? 0 : SavasCekiciTitan.THORNS_COOLDOWN;
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     thorns(t);
                     drain(p, 350.0F);
                 } else if (slot == 5) {
                     if (waiting(p, info.name(), s.fieldCd)) return;
-                    s.fieldCd = SavasCekiciTitan.FIELD_COOLDOWN;
+                    s.fieldCd = noCooldown(p) ? 0 : SavasCekiciTitan.FIELD_COOLDOWN;
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     field(t);
                     drain(p, 300.0F);
                 } else if (slot == 6) {
                     if (waiting(p, info.name(), s.blockCd)) return;
                     if (!t.onGround()) return;
-                    s.blockCd = BLOCK_COOLDOWN;
+                    s.blockCd = noCooldown(p) ? 0 : BLOCK_COOLDOWN;
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     hardenedWall(t);
                     drain(p, 100.0F);
                 } else if (slot == 8) {
                     if (waiting(p, info.name(), s.impaleCd)) return;
-                    s.impaleCd = SavasCekiciTitan.IMPALE_COOLDOWN;
+                    s.impaleCd = noCooldown(p) ? 0 : SavasCekiciTitan.IMPALE_COOLDOWN;
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     impale(t);
                     drain(p, 15.0F);
@@ -231,9 +241,10 @@ public final class CrossAbilities {
     private static void thorns(ShifterTitan t) {
         if (!(t.level() instanceof ServerLevel sl)) return;
         int groundY = Mth.floor(t.getY());
+        double k = spikeScale(t);
         for (int i = 0; i < 10; i++) {
             double angle = Math.PI * 2.0 * i / 10.0 + (t.getRandom().nextDouble() - 0.5) * 0.6;
-            double radius = 5.0 + t.getRandom().nextDouble() * 20.0;
+            double radius = (5.0 + t.getRandom().nextDouble() * 20.0) * k;
             double x = t.getX() + Math.cos(angle) * radius, z = t.getZ() + Math.sin(angle) * radius;
             int y = surfaceY(t, x, z, groundY);
             if (y == Integer.MIN_VALUE) continue;
@@ -241,14 +252,14 @@ public final class CrossAbilities {
             if (spike == null) continue;
             spike.moveTo(x, y, z, 0.0F, 0.0F);
             spike.setProperties((t.getRandom().nextFloat() - 0.5F) * 30.0F, (t.getRandom().nextFloat() - 0.5F) * 30.0F,
-                    9.0F + t.getRandom().nextFloat() * 12.0F, 1.8F + t.getRandom().nextFloat() * 2.4F);
-            spike.setDelay((int) ((radius - 5.0) / 20.0 * 15.0) + t.getRandom().nextInt(4));
+                    (9.0F + t.getRandom().nextFloat() * 12.0F) * (float) k, (1.8F + t.getRandom().nextFloat() * 2.4F) * (float) k);
+            spike.setDelay((int) ((radius / k - 5.0) / 20.0 * 15.0) + t.getRandom().nextInt(4));
             spike.setOwner(t.getShifter());
             sl.addFreshEntity(spike);
         }
-        AABB box = t.getBoundingBox().inflate(25.0, 6.0, 25.0);
+        AABB box = t.getBoundingBox().inflate(25.0 * k, 6.0 * k, 25.0 * k);
         for (LivingEntity target : sl.getEntitiesOfClass(LivingEntity.class, box)) {
-            if (skip(t, target) || target.distanceTo(t) > 25.0F) continue;
+            if (skip(t, target) || target.distanceTo(t) > 25.0F * k) continue;
             if (target instanceof PureTitan pure) {
                 if (pure.napeWithin(box)) pure.hitByShifter(t, true);
                 continue;
@@ -269,17 +280,18 @@ public final class CrossAbilities {
     private static void field(ShifterTitan t) {
         if (!(t.level() instanceof ServerLevel sl)) return;
         int groundY = Mth.floor(t.getY());
+        double k = spikeScale(t);
         for (int i = 0; i < 90; i++) {
             double angle = Math.PI * 2.0 * i / 90.0;
-            double radius = 4.0 + (i % 5 + 1) / 5.0 * 26.0;
+            double radius = (4.0 + (i % 5 + 1) / 5.0 * 26.0) * k;
             double x = t.getX() + Math.cos(angle) * radius, z = t.getZ() + Math.sin(angle) * radius;
             int y = surfaceY(t, x, z, groundY);
             if (y == Integer.MIN_VALUE) continue;
             SavasDiken spike = KesifBirligi.WARHAMMER_SPIKE.get().create(sl);
             if (spike == null) continue;
             spike.moveTo(x, y + 1, z, 0.0F, 0.0F);
-            spike.setProperties(0.0F, 0.0F, 1.0F, 0.32F);
-            spike.setDelay((int) ((radius - 4.0) / 26.0 * 15.0) + t.getRandom().nextInt(3));
+            spike.setProperties(0.0F, 0.0F, 1.0F * (float) k, 0.32F * (float) k);
+            spike.setDelay((int) ((radius / k - 4.0) / 26.0 * 15.0) + t.getRandom().nextInt(3));
             spike.setOwner(t.getShifter());
             spike.setKind(SavasDiken.FIELD);
             spike.setLifetime(960);
@@ -289,10 +301,11 @@ public final class CrossAbilities {
 
     private static void impale(ShifterTitan t) {
         if (!(t.level() instanceof ServerLevel sl)) return;
+        double k = spikeScale(t);
         double yaw = Math.toRadians(t.getYRot());
-        double x = t.getX() - Math.sin(yaw) * 10.0, z = t.getZ() + Math.cos(yaw) * 10.0;
+        double x = t.getX() - Math.sin(yaw) * 10.0 * k, z = t.getZ() + Math.cos(yaw) * 10.0 * k;
         int y = Mth.floor(t.getY()) - 1;
-        AABB box = new AABB(x - 6.0, y, z - 6.0, x + 6.0, y + 53, z + 6.0);
+        AABB box = new AABB(x - 6.0 * k, y, z - 6.0 * k, x + 6.0 * k, y + 53 * k, z + 6.0 * k);
         LivingEntity victim = null;
         double best = Double.MAX_VALUE;
         for (LivingEntity target : sl.getEntitiesOfClass(LivingEntity.class, box)) {
@@ -308,7 +321,7 @@ public final class CrossAbilities {
         SavasDiken spike = KesifBirligi.WARHAMMER_SPIKE.get().create(sl);
         if (spike != null) {
             spike.moveTo(x, y, z, 0.0F, 0.0F);
-            spike.setProperties(0.0F, 0.0F, 53.0F, 12.0F);
+            spike.setProperties(0.0F, 0.0F, 53.0F * (float) k, 12.0F * (float) k);
             spike.setOwner(t.getShifter());
             spike.setKind(SavasDiken.IMPALE);
             if (victim != null) {

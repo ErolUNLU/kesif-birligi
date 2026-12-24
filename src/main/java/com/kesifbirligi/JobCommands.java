@@ -16,17 +16,11 @@ import java.util.Arrays;
 public class JobCommands {
     public static LiteralArgumentBuilder<CommandSourceStack> meslek() {
         var ver = Commands.literal("ver").requires(s -> s.hasPermission(2));
-        PlayerArg.player(ver, "oyuncu", target -> target.then(Commands.argument("meslek", StringArgumentType.word())
-                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(Arrays.stream(Job.values()).map(Job::id), b))
-                .executes(ctx -> {
-                    Job job = Job.byId(StringArgumentType.getString(ctx, "meslek"));
-                    if (job == null) {
-                        ctx.getSource().sendFailure(Component.literal("Böyle bir meslek yok. Seçenekler: "
-                                + String.join(", ", Arrays.stream(Job.values()).map(Job::id).toList())));
-                        return 0;
-                    }
-                    return set(ctx, job);
-                })));
+        // Meslekler Türkçe kelimelerle (Türkçe harfler için her meslek ayrı kelime)
+        PlayerArg.player(ver, "oyuncu", target -> {
+            for (Job job : Job.values()) target.then(Commands.literal(job.word()).executes(ctx -> set(ctx, job)));
+            return target;
+        });
         var al = Commands.literal("al").requires(s -> s.hasPermission(2));
         PlayerArg.player(al, "oyuncu", target -> target.executes(ctx -> set(ctx, Job.CITIZEN)));
         return Commands.literal("meslek")

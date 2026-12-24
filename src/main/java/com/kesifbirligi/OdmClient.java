@@ -206,10 +206,6 @@ public class OdmClient {
     private static void handleSide(LocalPlayer player, HookPoint hook, boolean held, boolean grip, boolean hasGas, Vec3 legPos, String handName) {
         if (held) {
             if (hook.active) return;
-            if (!grip) {
-                warn("✖ " + capitalize(handName) + " Manevra Kabzası yok!", 1000);
-                return;
-            }
             if (!hasGas) {
                 warn("✖ Gaz bitti!", 1500);
                 return;

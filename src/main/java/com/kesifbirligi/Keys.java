@@ -7,7 +7,7 @@ import net.minecraft.network.chat.MutableComponent;
 /** Yazılarda tuş adları: oyuncunun kendi tuş atamasını gösterir (Kontroller menüsünde değiştirilirse yazı da değişir). */
 public final class Keys {
     public static final String WHEEL = "Emir Çarkı", RELOAD = "Bıçak Tak / Çıkar",
-            LEFT_HOOK = "ODM: Sol Kanca", RIGHT_HOOK = "ODM: Sağ Kanca",
+            LEFT_HOOK = "Manevra: Sol Kanca", RIGHT_HOOK = "Manevra: Sağ Kanca",
             JUMP = "key.jump", SNEAK = "key.sneak", FORWARD = "key.forward", BACK = "key.back", LEFT = "key.left", RIGHT = "key.right";
 
     private Keys() {

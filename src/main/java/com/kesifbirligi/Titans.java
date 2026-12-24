@@ -1364,10 +1364,9 @@ public class Titans {
                     + " üzerinde. Önce /kb titan al ile kaldır."));
             return 0;
         }
-        // Titan halindeyse önce insana döner
-        if (target.getVehicle() instanceof ShifterTitan shifter && shifter.isShifter(target)) {
-            shifter.collapseSpent();
-        } else if (inTitanForm(target)) {
+        // Titan kullanıcısı bedenindeyse orada kalır (yeni güç bir sonraki dönüşümde); saf titan halindeyse insana döner
+        boolean staysInBody = target.getVehicle() instanceof ShifterTitan shifter && shifter.isShifter(target);
+        if (!staysInBody && inTitanForm(target)) {
             Entity vehicle = target.getVehicle();
             leaveForm(target, false);
             if (vehicle instanceof PureTitan t) {
@@ -1385,7 +1384,8 @@ public class Titans {
         String note = power == TitanPowers.Power.CENE ? " §7(" + JawTitan.assignRandomVariant(target, -1) + ")"
                 : power == TitanPowers.Power.SAVAS_CEKICI ? " §7(" + SavasCekiciTitan.assignRandomVariant(target) + ")" : "";
         ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + ": §7" + old + " §a→ §6" + power.label + note), true);
-        target.sendSystemMessage(Component.literal("§6⚡ Titan gücün değişti: artık " + power.label + "."));
+        target.sendSystemMessage(Component.literal("§6⚡ Titan gücün değişti: artık " + power.label + "."
+                + (staysInBody ? " §7(Bu bedenden çıkınca bir sonraki dönüşümünde geçerli.)" : "")));
         return 1;
     }
 

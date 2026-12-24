@@ -74,14 +74,14 @@ public class JawTitan extends ShifterTitan {
     private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(JawTitan.class, EntityDataSerializers.INT);
 
     /**
-     * DAoT Çene varyantları: 0 Porco, 1 Marcel, 2 Antik, 3 Ymir, 4 Wildmutt (Spring DAoT, sadece komutla); oyuncu etiketiyle
+     * DAoT Çene varyantları: 0 Porco, 1 Marcel, 2 Antik, 3 Ymir, 4 Wildmutt (Spring DAoT, sadece komut ve panelden); oyuncu etiketiyle
      * tutulur (Porco'nun etiketi yok).
      */
     public static final String[] VARIANT_IDS = {"porco", "marcel", "antik", "ymir", "wildmutt"};
     public static final String[] VARIANT_NAMES = {"Porco", "Marcel", "Antik", "Ymir", "Wildmutt"};
     private static final String[] VARIANT_MODELS = {"jaw_porco", "jaw_marcel", "jaw_ancient", "jaw_ymir", "jaw_wildmutt"};
     private static final String[] VARIANT_TAGS = {null, "jaw_variant_marcel", "jaw_variant_ancient", "jaw_variant_ymir", "jaw_variant_wildmutt"};
-    /** Rastgele çıkan ve paneldeki Varyant butonunun döndürdüğü varyantlar (Wildmutt hariç). */
+    /** Rastgele çıkan varyantlar (Wildmutt hariç; Wildmutt sadece komut ve panelden). */
     public static final int NORMAL_VARIANTS = 4;
     /** Her varyantın ense, göz ve ağız kemik merkezleri (geo, piksel). */
     private static final double[][][] VARIANT_BONES = {

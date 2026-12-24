@@ -21,7 +21,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Gaz Tüpü: Buz Patlaması Kristali ile dolar, eğilip sağ tıklayınca ODM teçhizatına gaz aktarır. */
+/** Gaz Tüpü: Buz Patlaması Kristali ile dolar, eğilip sağ tıklayınca Manevra Teçhizatı'na gaz aktarır. */
 public class GasCanisterItem extends Item implements GeoItem {
     public static final int MAX_GAS = 500;
     private static final String KEY = "CanisterGas";
@@ -57,7 +57,7 @@ public class GasCanisterItem extends Item implements GeoItem {
                 Odm.setGas(player, Odm.gas(Odm.gear(player)) + transfer);
                 setGas(stack, canister - transfer);
                 level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BUCKET_FILL_LAVA, SoundSource.PLAYERS, 1.0F, 2.0F);
-                player.displayClientMessage(Component.literal("§a✔ ODM teçhizatına §f" + transfer + "§a gaz aktarıldı."), true);
+                player.displayClientMessage(Component.literal("§a✔ Manevra Teçhizatı'na §f" + transfer + "§a gaz aktarıldı."), true);
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
@@ -102,7 +102,7 @@ public class GasCanisterItem extends Item implements GeoItem {
         String color = gas > 250 ? "§b" : gas > 100 ? "§e" : "§c";
         tip.add(Component.literal("§7Gaz: " + color + gas + "§7/" + MAX_GAS));
         tip.add(Component.literal("§8Sağ tık: Buz Patlaması Kristali ile doldurur."));
-        tip.add(Component.literal("§8Eğilip sağ tık: ODM teçhizatına gaz aktarır."));
+        tip.add(Component.literal("§8Eğilip sağ tık: Manevra Teçhizatı'na gaz aktarır."));
     }
 
     @Override

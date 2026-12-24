@@ -20,7 +20,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import javax.annotation.Nullable;
 import java.util.List;
 
-/** ODM Teçhizatı (3D Manevra): koşum takımına takılır. Gaz taşır, iki elde Manevra Kabzası ile kanca atılır. */
+/** Manevra Teçhizatı (3D Manevra): koşum takımına takılır. Gaz taşır, iki elde Manevra Kabzası ile kanca atılır. */
 public class OdmGearItem extends Item implements GeoItem {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -30,7 +30,7 @@ public class OdmGearItem extends Item implements GeoItem {
 
     @Override
     public Component getName(ItemStack stack) {
-        return Component.literal("ODM Teçhizatı");
+        return Component.literal("Manevra Teçhizatı");
     }
 
     /** Sağ tık: taktığın koşum takımına yerleştirir (içindekiyle yer değiştirir). */
@@ -40,7 +40,7 @@ public class OdmGearItem extends Item implements GeoItem {
         ItemStack harness = Odm.harness(player);
         if (harness.isEmpty()) {
             if (!level.isClientSide()) {
-                player.displayClientMessage(Component.literal("§c✖ Önce bir ODM Koşum Takımı giymelisin."), true);
+                player.displayClientMessage(Component.literal("§c✖ Önce bir Manevra Koşum Takımı giymelisin."), true);
             }
             return InteractionResultHolder.fail(stack);
         }
@@ -49,7 +49,7 @@ public class OdmGearItem extends Item implements GeoItem {
             Odm.setGear(harness, stack.copyWithCount(1));
             stack.shrink(1);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARMOR_EQUIP_IRON, SoundSource.PLAYERS, 1.0F, 1.0F);
-            player.displayClientMessage(Component.literal("§a✔ ODM Teçhizatı koşum takımına takıldı."), true);
+            player.displayClientMessage(Component.literal("§a✔ Manevra Teçhizatı koşum takımına takıldı."), true);
             if (!old.isEmpty()) {
                 if (stack.isEmpty()) return InteractionResultHolder.success(old);
                 if (!player.getInventory().add(old)) player.drop(old, false);
@@ -64,7 +64,6 @@ public class OdmGearItem extends Item implements GeoItem {
         String color = gas > 250 ? "§b" : gas > 100 ? "§e" : "§c";
         tip.add(Component.literal("§7Gaz: " + color + gas + "§7/" + Odm.MAX_GAS));
         tip.add(Component.literal("§7Koşum takımını giyip bununla sağ tıkla: Teçhizatı takar."));
-        tip.add(Component.literal("§c İki elinde de Manevra Kabzası olmalı."));
         tip.add(Keys.key(Keys.LEFT_HOOK).append(Component.literal(" §7/ ")).append(Keys.key(Keys.RIGHT_HOOK)).append(Component.literal("§7: Sol / sağ kanca")));
         tip.add(Keys.line("§7Gaz (hızlanma): ", Keys.JUMP, ""));
         tip.add(Keys.key(Keys.FORWARD).append(Component.literal(" §7/ ")).append(Keys.key(Keys.BACK)).append(Component.literal("§7: Yüksel / alçal  ")).append(Keys.key(Keys.LEFT)).append(Component.literal(" §7/ ")).append(Keys.key(Keys.RIGHT)).append(Component.literal("§7: Etrafında dön")));

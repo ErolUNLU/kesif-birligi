@@ -27,13 +27,27 @@ public enum Job {
         this.regiment = regiment;
     }
 
+    /** Kayıtta kullanılan kimlik (değişmez, eski kayıtlar bozulmasın). */
     public String id() {
         return name().toLowerCase(java.util.Locale.ROOT);
     }
 
+    /** Komutta yazılan Türkçe kelime. */
+    public String word() {
+        return switch (this) {
+            case SCOUT_COMMANDER -> "keşif_komutanı";
+            case SCOUT -> "keşif_askeri";
+            case GARRISON_COMMANDER -> "garnizon_komutanı";
+            case GARRISON -> "garnizon_askeri";
+            case MILITARY_POLICE_COMMANDER -> "inzibat_komutanı";
+            case MILITARY_POLICE -> "inzibat_subayı";
+            case CITIZEN -> "sivil";
+        };
+    }
+
     public static Job byId(String id) {
         for (Job job : values()) {
-            if (job.id().equalsIgnoreCase(id)) return job;
+            if (job.id().equalsIgnoreCase(id) || job.word().equals(id)) return job;
         }
         return null;
     }

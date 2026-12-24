@@ -20,8 +20,8 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 public class ClientSetup {
     public static final KeyMapping WHEEL = new KeyMapping("Emir Çarkı", GLFW.GLFW_KEY_B, "key.categories.kesif_birligi");
     public static final KeyMapping RELOAD = new KeyMapping("Bıçak Tak / Çıkar", GLFW.GLFW_KEY_R, "key.categories.kesif_birligi");
-    public static final KeyMapping LEFT_HOOK = new KeyMapping("ODM: Sol Kanca", GLFW.GLFW_KEY_G, "key.categories.kesif_birligi");
-    public static final KeyMapping RIGHT_HOOK = new KeyMapping("ODM: Sağ Kanca", GLFW.GLFW_KEY_H, "key.categories.kesif_birligi");
+    public static final KeyMapping LEFT_HOOK = new KeyMapping("Manevra: Sol Kanca", GLFW.GLFW_KEY_G, "key.categories.kesif_birligi");
+    public static final KeyMapping RIGHT_HOOK = new KeyMapping("Manevra: Sağ Kanca", GLFW.GLFW_KEY_H, "key.categories.kesif_birligi");
     public static final KeyMapping SHIFT = new KeyMapping("Titan Dönüşümü", GLFW.GLFW_KEY_X, "key.categories.kesif_birligi");
     public static final KeyMapping DODGE = new KeyMapping("Titan Kaçınma", GLFW.GLFW_KEY_LEFT_ALT, "key.categories.kesif_birligi");
     /** Kurucu'nun Yollar görüşü (titanlar duvar arkasından parlar). */

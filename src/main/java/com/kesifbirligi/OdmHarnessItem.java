@@ -23,7 +23,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** ODM Koşum Takımı: pantolon yuvasına takılır, içine ODM teçhizatı yerleştirilir. */
+/** Manevra Koşum Takımı: pantolon yuvasına takılır, içine ODM teçhizatı yerleştirilir. */
 public class OdmHarnessItem extends ArmorItem implements GeoItem {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -33,7 +33,7 @@ public class OdmHarnessItem extends ArmorItem implements GeoItem {
 
     @Override
     public Component getName(ItemStack stack) {
-        return Component.literal("ODM Koşum Takımı");
+        return Component.literal("Manevra Koşum Takımı");
     }
 
     /** Eğilip sağ tık: içindeki teçhizatı çıkarır. */
@@ -57,7 +57,7 @@ public class OdmHarnessItem extends ArmorItem implements GeoItem {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
         ItemStack gear = Odm.gearOf(stack);
         if (gear.isEmpty()) {
-            tip.add(Component.literal("§7Boş. Taktıktan sonra elinde ODM Teçhizatı ile sağ tıklayarak yerleştir."));
+            tip.add(Component.literal("§7Boş. Taktıktan sonra elinde Manevra Teçhizatı ile sağ tıklayarak yerleştir."));
         } else {
             tip.add(Component.literal("§7Takılı: §b").append(gear.getHoverName()));
             tip.add(Component.literal("§7Gaz: §f" + Odm.gas(gear) + "§7/" + Odm.MAX_GAS));

@@ -261,13 +261,14 @@ public class ShiftEffect {
                 titan.yBodyRot = yaw;
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
-                if (founding) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
+                // Kurucu gücü olan (nasıl alınmış olursa olsun): koza yok, ensede durur
+                boolean founder = founding || Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU);
+                if (founder) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
                 titan.setVariant(SavasCekiciTitan.bodyVariant(p));
                 level.addFreshEntity(titan);
                 p.stopRiding();
                 titan.enter(p);
-                // Kurucu'nun Savaş Çekici bedeni: koza yok, ensede durur
-                if (!founding) titan.spawnCrystal(level, new net.minecraft.world.phys.Vec3(x, y, z), p.getUUID());
+                if (!founder) titan.spawnCrystal(level, new net.minecraft.world.phys.Vec3(x, y, z), p.getUUID());
                 p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
                 return;
             }

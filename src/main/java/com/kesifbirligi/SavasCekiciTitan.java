@@ -615,17 +615,17 @@ public class SavasCekiciTitan extends ShifterTitan {
             case 4 -> {
                 if (thornsCooldown() > 0) return;
                 beginAttack(THORNS_NUM, attackTicks(THORNS_NUM));
-                entityData.set(THORNS_CD, THORNS_COOLDOWN);
+                if (!CrossAbilities.noCooldown(player)) entityData.set(THORNS_CD, THORNS_COOLDOWN);
             }
             case 5 -> {
                 if (fieldCooldown() > 0) return;
                 beginAttack(FIELD_NUM, attackTicks(FIELD_NUM));
-                entityData.set(FIELD_CD, FIELD_COOLDOWN);
+                if (!CrossAbilities.noCooldown(player)) entityData.set(FIELD_CD, FIELD_COOLDOWN);
             }
             case 8 -> {
                 if (impaleCooldown() > 0) return;
                 beginAttack(IMPALE_NUM, attackTicks(IMPALE_NUM));
-                entityData.set(IMPALE_CD, IMPALE_COOLDOWN);
+                if (!CrossAbilities.noCooldown(player)) entityData.set(IMPALE_CD, IMPALE_COOLDOWN);
             }
             case 9 -> {
                 summonTicks = 0;

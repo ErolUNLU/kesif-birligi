@@ -47,11 +47,11 @@
   "subtitles.kesif_birligi.command.stop": "Bekleyin!",
   "subtitles.kesif_birligi.command.continue": "Hareket edin!",
   "subtitles.kesif_birligi.titan.sad": "Hüzünlü titan inliyor",
-  "item.kesif_birligi.odm_harness": "ODM Koşum Takımı",
-  "item.kesif_birligi.odm_gear": "ODM Teçhizatı",
+  "item.kesif_birligi.odm_harness": "Manevra Koşum Takımı",
+  "item.kesif_birligi.odm_gear": "Manevra Teçhizatı",
   "item.kesif_birligi.gas_canister": "Gaz Tüpü",
   "item.kesif_birligi.ice_burst_cluster": "Buz Patlaması Kristali",
-  "subtitles.kesif_birligi.odm.trigger": "ODM tetiği",
+  "subtitles.kesif_birligi.odm.trigger": "Manevra tetiği",
   "subtitles.kesif_birligi.odm.hook_shoot_1": "Kanca atıldı",
   "subtitles.kesif_birligi.odm.hook_shoot_2": "Kanca atıldı",
   "subtitles.kesif_birligi.odm.hook_impact": "Kanca takıldı",
@@ -59,7 +59,7 @@
   "subtitles.kesif_birligi.odm.gas_boost": "Gaz püskürmesi",
   "subtitles.kesif_birligi.odm.flight": "Rüzgâr",
   "subtitles.kesif_birligi.odm.reeling": "Makara dönüyor",
-  "item.kesif_birligi.odm_boots": "ODM Botları",
+  "item.kesif_birligi.odm_boots": "Manevra Botları",
   "item.kesif_birligi.zekes_glasses": "Zeke'nin Gözlüğü",
   "death.attack.kesif_birligi.titan": "%1$s, bir %2$s tarafından yendi",
   "death.attack.kesif_birligi.titan.item": "%1$s, bir %2$s tarafından yendi",
@@ -140,5 +140,7 @@
   "block.kesif_birligi.dark_path_sand_slab": "Koyu Konak Kumu Basamağı",
   "biome.kesif_birligi.paths": "Ymir'in Konağı",
   "entity.kesif_birligi.crystal_shell_female": "Kristal Uyku",
-  "effect.kesif_birligi.kanama": "Bleeding"
+  "effect.kesif_birligi.kanama": "Kanama",
+  "entity.kesif_birligi.regiment_banner": "Alay Sancağı",
+  "entity.kesif_birligi.armor_potion": "Zırh İksiri"
 }

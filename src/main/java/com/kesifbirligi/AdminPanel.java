@@ -119,8 +119,8 @@ public final class AdminPanel {
                     return;
                 }
                 if (pw == TitanPowers.Power.CENE) {
-                    int cur = JawTitan.variantOf(e);
-                    int next = cur < 0 || cur >= JawTitan.NORMAL_VARIANTS ? 0 : (cur + 1) % JawTitan.NORMAL_VARIANTS;
+                    // Panel yönetici aracı: Wildmutt dahil bütün varyantlar döner (rastgele verilişte Wildmutt çıkmaz)
+                    int next = (Math.max(0, JawTitan.variantOf(e)) + 1) % JawTitan.VARIANT_IDS.length;
                     JawTitan.setVariantTag(e, next);
                 } else if (pw == TitanPowers.Power.SAVAS_CEKICI) {
                     SavasCekiciTitan.setVariantTag(e, 1 - SavasCekiciTitan.variantOf(e));

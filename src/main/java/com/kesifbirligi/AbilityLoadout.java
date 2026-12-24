@@ -204,9 +204,43 @@ public final class AbilityLoadout {
     }
 
     public static void sync(ServerPlayer p) {
+        TitanPowers.Power linger = lingeringBody(p);
+        if (linger != null) {
+            // Gücü değişti ama hâlâ eski bedeninde: çubukta o bedenin kendi yetenekleri durur (kaydedilmez)
+            LINGER.add(p.getUUID());
+            int[] slots = new int[SLOTS];
+            for (int s = 1; s <= 9; s++) {
+                if (AbilityCatalog.get(linger, s, kurucuForm(p)) != null) slots[s - 1] = AbilityCatalog.ref(linger, s);
+            }
+            int[] sig = java.util.stream.IntStream.concat(java.util.Arrays.stream(signature(p)), java.util.stream.IntStream.of(linger.ordinal())).toArray();
+            Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.LoadoutSync(slots, sig, kurucuForm(p), linger.ordinal(), false));
+            return;
+        }
         TitanPowers.Power body = effectiveBody(p);
         Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.LoadoutSync(get(p), signature(p), kurucuForm(p),
                 body == null ? -1 : body.ordinal(), canChooseBody(p)));
+    }
+
+    /** /kb titan değiştir ile gücü değişip eski bedeninde kalanlar (bedenden çıkınca yetenek çubuğu yenilenir). */
+    private static final java.util.Set<java.util.UUID> LINGER = new java.util.HashSet<>();
+
+    /** Oyuncu artık sahip olmadığı bir gücün bedenindeyse o güç (yoksa null). */
+    @javax.annotation.Nullable
+    public static TitanPowers.Power lingeringBody(ServerPlayer p) {
+        if (!(p.getVehicle() instanceof ShifterTitan t) || !t.isShifter(p)) return null;
+        TitanPowers.Power body = AbilityCatalog.bodyOf(t);
+        if (body == null || available(p).contains(body)) return null;
+        return body;
+    }
+
+    @SubscribeEvent
+    public static void lingerTick(net.minecraftforge.event.TickEvent.PlayerTickEvent event) {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
+        if (p.tickCount % 10 != 0 || !LINGER.contains(p.getUUID())) return;
+        if (lingeringBody(p) == null) {
+            LINGER.remove(p.getUUID());
+            sync(p);
+        }
     }
 
     @SubscribeEvent
@@ -219,6 +253,12 @@ public final class AbilityLoadout {
         if (KurucuEmir.hudOpen(p)) {
             if (slot == 9) KurucuEmir.toggleHud(p);
             else KurucuEmir.command(p, slot);
+            return;
+        }
+        TitanPowers.Power linger = lingeringBody(p);
+        if (linger != null) {
+            // Eski bedende: sadece o bedenin kendi yetenekleri (1. sayfa, klasik yuvalar)
+            if (page == 0 && slot >= 1 && slot <= 9 && AbilityCatalog.get(linger, slot, kurucuForm(p)) != null) titan.ability(p, slot, target);
             return;
         }
         int[] slots = get(p);

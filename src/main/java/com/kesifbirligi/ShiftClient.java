@@ -67,7 +67,7 @@ public class ShiftClient {
         ShiftAnim.knifeCut(player);
     }
 
-    public static void preshift(int entityId, boolean nuke) {
+    public static void preshift(int entityId, boolean nuke, boolean quiet) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
@@ -78,6 +78,7 @@ public class ShiftClient {
             // DAoT TitanShiftHandler.onPreshiftStart: kamera üçüncü şahsa geçer, titandan inince eski haline döner
             ShifterView.onPreshiftStart();
         }
+        if (quiet) return; // kesik elle anında dönüşüm: ses ve ön dönüşüm efekti yok
         // DAoT PreshiftEffectTracker: oyuncuya bağlı preshift efekti (AAA Particles), Muazzam'da ayrıca nükleer patlama
         AaaFx.bound(level, "preshift", "preshift_" + entityId, e, 0.4F, 0.0);
         RandomSource r = level.random;

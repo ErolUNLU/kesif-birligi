@@ -404,6 +404,7 @@ public class Titans {
         TitanPowers powers = TitanPowers.get(server);
         for (TitanPowers.Power pw : taken) powers.set(pw, new TitanPowers.Holder(killer.getUUID(), false));
         if (taken.contains(TitanPowers.Power.CENE)) JawTitan.assignRandomVariant(killer, -1);
+        if (taken.contains(TitanPowers.Power.SAVAS_CEKICI)) SavasCekiciTitan.assignRandomVariant(killer);
         if (victim instanceof ServerPlayer vp) AbilityLoadout.powersChanged(vp);
         AbilityLoadout.powersChanged(killer);
         String names = String.join(", ", taken.stream().map(pw -> pw.label).toList());
@@ -441,6 +442,7 @@ public class Titans {
         ServerPlayer heir = pool.get(victim.getRandom().nextInt(pool.size()));
         for (TitanPowers.Power pw : taken) powers.set(pw, new TitanPowers.Holder(heir.getUUID(), false));
         if (taken.contains(TitanPowers.Power.CENE)) JawTitan.assignRandomVariant(heir, -1);
+        if (taken.contains(TitanPowers.Power.SAVAS_CEKICI)) SavasCekiciTitan.assignRandomVariant(heir);
         if (victim instanceof ServerPlayer vp) AbilityLoadout.powersChanged(vp);
         AbilityLoadout.powersChanged(heir);
         heir.sendSystemMessage(Component.literal("§6§l⚡ İçinde yeni bir güç uyanıyor... §e(" + names + ")"));
@@ -646,6 +648,7 @@ public class Titans {
             AbilityLoadout.powersChanged(human);
             // DAoT: Çene yeni sahibine yenen kişininkinden farklı rastgele bir varyantla geçer
             if (taken.contains(TitanPowers.Power.CENE)) JawTitan.assignRandomVariant(human, eatenJawVariant);
+            if (taken.contains(TitanPowers.Power.SAVAS_CEKICI)) SavasCekiciTitan.assignRandomVariant(human);
             leaveForm(human, false);
             titan.setHuman(null);
             titan.discard();
@@ -1306,8 +1309,11 @@ public class Titans {
         if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return b.buildFuture();
         List<TitanPowers.Power> held = powersOf(p.server, p.getUUID());
         if (held.isEmpty()) return b.buildFuture();
-        List<String> options = held.contains(TitanPowers.Power.CENE) ? Arrays.asList(JawTitan.VARIANT_IDS)
-                : held.contains(TitanPowers.Power.KURUCU) ? List.of("eren", "ymir") : List.of(DEFAULT_VARIANT);
+        List<String> options = new ArrayList<>();
+        if (held.contains(TitanPowers.Power.CENE)) options.addAll(Arrays.asList(JawTitan.VARIANT_IDS));
+        if (held.contains(TitanPowers.Power.KURUCU)) options.addAll(List.of("eren", "ymir"));
+        if (held.contains(TitanPowers.Power.SAVAS_CEKICI)) options.addAll(Arrays.asList(SavasCekiciTitan.VARIANT_IDS));
+        if (options.isEmpty()) options.add(DEFAULT_VARIANT);
         return SharedSuggestionProvider.suggest(options, b);
     }
 
@@ -1376,7 +1382,8 @@ public class Titans {
         if (ShifterStamina.isShifter(target)) {
             ShifterStamina.set(target, Math.min(ShifterStamina.get(target), ShifterStamina.maxStamina(target)));
         }
-        String note = power == TitanPowers.Power.CENE ? " §7(" + JawTitan.assignRandomVariant(target, -1) + ")" : "";
+        String note = power == TitanPowers.Power.CENE ? " §7(" + JawTitan.assignRandomVariant(target, -1) + ")"
+                : power == TitanPowers.Power.SAVAS_CEKICI ? " §7(" + SavasCekiciTitan.assignRandomVariant(target) + ")" : "";
         ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + ": §7" + old + " §a→ §6" + power.label + note), true);
         target.sendSystemMessage(Component.literal("§6⚡ Titan gücün değişti: artık " + power.label + "."));
         return 1;
@@ -1390,7 +1397,8 @@ public class Titans {
         powers.set(power, new TitanPowers.Holder(target.getUUID(), false));
         AbilityLoadout.powersChanged(target);
         String name = rpName(target.server, target.getUUID());
-        String note = power == TitanPowers.Power.CENE ? " §7(" + JawTitan.assignRandomVariant(target, -1) + ")" : "";
+        String note = power == TitanPowers.Power.CENE ? " §7(" + JawTitan.assignRandomVariant(target, -1) + ")"
+                : power == TitanPowers.Power.SAVAS_CEKICI ? " §7(" + SavasCekiciTitan.assignRandomVariant(target) + ")" : "";
         ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + name + " artık §6" + power.label + "§a gücüne sahip."
                 + (extra ? " §7(ek güç)" : "") + note), true);
         target.sendSystemMessage(Component.literal("§6⚡ " + power.label + " gücü sana geçti."
@@ -1460,9 +1468,21 @@ public class Titans {
             ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
             return 2;
         }
+        if (held.contains(TitanPowers.Power.SAVAS_CEKICI)) {
+            String msg = savasVariants(p);
+            ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
+            return 2;
+        }
         String label = held.get(0).label;
         ctx.getSource().sendSuccess(() -> Component.literal("§6" + label + " varyantları: §f" + DEFAULT_VARIANT + " §7(şu anki)"), false);
         return 1;
+    }
+
+    private static String savasVariants(ServerPlayer p) {
+        int current = SavasCekiciTitan.variantOf(p);
+        boolean founder = powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU);
+        return "§6" + TitanPowers.Power.SAVAS_CEKICI.label + " varyantları: §fnormal" + (current == 0 ? " §7(seçili)" : "") + "§f, ii"
+                + (current == 1 ? " §7(seçili)" : "") + (founder ? "\n§7Kurucu gücün olduğu için Savaş Çekici bedenine hep III ile dönüşürsün." : "");
     }
 
     private static int awaken(CommandContext<CommandSourceStack> ctx, boolean on) throws CommandSyntaxException {
@@ -1501,7 +1521,16 @@ public class Titans {
             ctx.getSource().sendFailure(Component.literal("Bir titan gücün yok."));
             return 0;
         }
-        if (held.contains(TitanPowers.Power.CENE)) {
+        int savas = Arrays.asList(SavasCekiciTitan.VARIANT_IDS).indexOf(variant);
+        if (savas >= 0 && held.contains(TitanPowers.Power.SAVAS_CEKICI)) {
+            SavasCekiciTitan.setVariantTag(p, savas);
+            boolean founder = held.contains(TitanPowers.Power.KURUCU);
+            ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + TitanPowers.Power.SAVAS_CEKICI.label + " varyantı " + variant + " olarak ayarlandı."
+                    + (founder ? " §7(Kurucu gücün olduğu için yine III ile dönüşürsün.)" : "")), false);
+            return 1;
+        }
+        if (held.contains(TitanPowers.Power.CENE) && (Arrays.asList(JawTitan.VARIANT_IDS).contains(variant)
+                || !held.contains(TitanPowers.Power.KURUCU) && !held.contains(TitanPowers.Power.SAVAS_CEKICI))) {
             int index = Arrays.asList(JawTitan.VARIANT_IDS).indexOf(variant);
             if (index < 0) {
                 ctx.getSource().sendFailure(Component.literal("Bilinmeyen " + TitanPowers.Power.CENE.label + " varyantı. Seçenekler: "
@@ -1512,7 +1541,7 @@ public class Titans {
             ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + TitanPowers.Power.CENE.label + " varyantı " + variant + " olarak ayarlandı."), false);
             return 1;
         }
-        if (held.contains(TitanPowers.Power.KURUCU)) {
+        if (held.contains(TitanPowers.Power.KURUCU) && (variant.equals("eren") || variant.equals("ymir") || !held.contains(TitanPowers.Power.SAVAS_CEKICI))) {
             if (!variant.equals("eren") && !variant.equals("ymir")) {
                 ctx.getSource().sendFailure(Component.literal("Bilinmeyen " + TitanPowers.Power.KURUCU.label + " varyantı. Seçenekler: eren, ymir"));
                 return 0;
@@ -1524,6 +1553,11 @@ public class Titans {
             ctx.getSource().sendSuccess(() -> Component.literal("§a✔ " + TitanPowers.Power.KURUCU.label + " varyantı " + variant + " olarak ayarlandı."
                     + (royal ? "" : " §7(Koordinat uyanmadığı için yine 15 blokluk Kurucu Titan'a dönüşürsün.)")), false);
             return 1;
+        }
+        if (held.contains(TitanPowers.Power.SAVAS_CEKICI)) {
+            ctx.getSource().sendFailure(Component.literal("Bilinmeyen " + TitanPowers.Power.SAVAS_CEKICI.label + " varyantı. Seçenekler: "
+                    + String.join(", ", SavasCekiciTitan.VARIANT_IDS)));
+            return 0;
         }
         String label = held.get(0).label;
         if (!DEFAULT_VARIANT.equals(variant)) {

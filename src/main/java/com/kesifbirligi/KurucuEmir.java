@@ -192,7 +192,7 @@ public final class KurucuEmir {
             case GUARDS -> toggleGuards(p);
             case FORTRESS -> {
                 if (p.getVehicle() instanceof KurucuDevTitan dev && dev.isShifter(p)) dev.startCrystalFortress(p);
-                else p.displayClientMessage(Component.literal("§c✖ Kristal kale sadece Kurucu Titan II'de."), true);
+                else p.displayClientMessage(Component.literal("§c✖ Kristal kale sadece Kurucu Titan'ın dev bedeninde kurulabilir."), true);
             }
             default -> {
             }

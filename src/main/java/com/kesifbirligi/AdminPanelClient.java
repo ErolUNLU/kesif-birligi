@@ -10,7 +10,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 import java.util.UUID;
 
-/** Admin titan paneli (istemci): her güç bir satır, düğmelerle ver / al / varyant / uyandır. */
+/** Admin titan paneli (istemci): her güç iki satır (sahibi ve ayrıntılar), sağda ver / al / varyant / uyandır düğmeleri. */
 public final class AdminPanelClient {
     private AdminPanelClient() {
     }
@@ -31,10 +31,11 @@ public final class AdminPanelClient {
     }
 
     static class PanelScreen extends Screen {
-        private static final int W = 470, ROW = 24;
+        private static final int ROW = 30, TOP = 24, LIST_LINE = 11, PICK_ROW = 22;
         Net.PanelData data;
         /** Ver için oyuncu seçilen güç (-1 yok). */
         private int picking = -1;
+        /** Alttaki listenin (oyuncu seçimi ya da güç sahipleri) kaydırması. */
         private int scroll;
 
         PanelScreen(Net.PanelData data) {
@@ -42,58 +43,106 @@ public final class AdminPanelClient {
             this.data = data;
         }
 
+        private int w() {
+            return Math.min(520, width - 20);
+        }
+
         private int left() {
-            return width / 2 - W / 2;
+            return width / 2 - w() / 2;
+        }
+
+        private int buttonW() {
+            return w() < 440 ? 44 : 54;
+        }
+
+        /** Düğme sütununun başladığı x. */
+        private int buttonsX() {
+            return left() + w() - 4 * (buttonW() + 2);
+        }
+
+        private int rowsEnd() {
+            return TOP + data.rows().size() * ROW;
+        }
+
+        /** Alttaki listenin alanı. */
+        private int listTop() {
+            return rowsEnd() + (picking >= 0 ? 26 : 16);
+        }
+
+        private int listBottom() {
+            return height - 40;
+        }
+
+        private int pickCols() {
+            return Math.max(1, w() / 112);
+        }
+
+        private int listSize() {
+            if (picking >= 0) return (data.players().size() + pickCols() - 1) / pickCols();
+            int n = 0;
+            for (Net.PanelPlayer pl : data.players()) if (pl.powers().length > 0) n++;
+            return n;
+        }
+
+        private int listVisible() {
+            return Math.max(1, (listBottom() - listTop()) / (picking >= 0 ? PICK_ROW : LIST_LINE));
         }
 
         void rebuild() {
+            scroll = Math.max(0, Math.min(scroll, Math.max(0, listSize() - listVisible())));
             if (minecraft != null) init(minecraft, width, height);
         }
 
         @Override
         protected void init() {
-            int y = 34;
+            int bw = buttonW(), x = buttonsX();
+            int y = TOP;
             for (Net.PanelRow r : data.rows()) {
-                int x = left() + W - 4 * 64;
+                int by = y + 6;
                 boolean has = !r.holder().isEmpty();
                 addRenderableWidget(Button.builder(Component.literal("Ver"), b -> {
                     picking = r.power();
+                    scroll = 0;
                     rebuild();
-                }).bounds(x, y, 60, 18).build());
-                Button take = Button.builder(Component.literal("Al"), b -> send(AdminPanel.TAKE, r.power(), null)).bounds(x + 64, y, 60, 18).build();
+                }).bounds(x, by, bw, 18).build());
+                Button take = Button.builder(Component.literal("Al"), b -> send(AdminPanel.TAKE, r.power(), null)).bounds(x + bw + 2, by, bw, 18).build();
                 take.active = has;
                 addRenderableWidget(take);
-                boolean hasVariants = r.power() == TitanPowers.Power.CENE.ordinal() || r.power() == TitanPowers.Power.KURUCU.ordinal();
+                boolean hasVariants = r.power() == TitanPowers.Power.CENE.ordinal() || r.power() == TitanPowers.Power.KURUCU.ordinal()
+                        || r.power() == TitanPowers.Power.SAVAS_CEKICI.ordinal();
                 Button variant = Button.builder(Component.literal("Varyant"), b -> send(AdminPanel.VARIANT, r.power(), null))
-                        .bounds(x + 128, y, 60, 18).build();
+                        .bounds(x + 2 * (bw + 2), by, bw, 18).build();
                 variant.active = has && hasVariants && r.online();
                 addRenderableWidget(variant);
                 if (r.power() == TitanPowers.Power.KURUCU.ordinal()) {
                     Button awaken = Button.builder(Component.literal(r.awake() == 1 ? "Uyut" : "Uyandır"),
-                            b -> send(AdminPanel.AWAKEN, r.power(), null)).bounds(x + 192, y, 60, 18).build();
+                            b -> send(AdminPanel.AWAKEN, r.power(), null)).bounds(x + 3 * (bw + 2), by, bw, 18).build();
                     awaken.active = has && !r.villager() && (r.awake() == 0 || r.awake() == 1);
                     addRenderableWidget(awaken);
                 }
                 y += ROW;
             }
             if (picking >= 0) {
-                // Oyuncu seçimi
-                int py = y + 26;
-                int col = 0;
-                for (Net.PanelPlayer pl : data.players()) {
-                    int bx = left() + (col % 4) * (W / 4);
-                    int by = py + (col / 4) * 22;
-                    if (by > height - 30) break;
-                    addRenderableWidget(Button.builder(Component.literal(pl.name()), b -> {
-                        send(AdminPanel.GIVE, picking, pl.id());
-                        picking = -1;
-                    }).bounds(bx, by, W / 4 - 4, 18).build());
-                    col++;
-                }
                 addRenderableWidget(Button.builder(Component.literal("Vazgeç"), b -> {
                     picking = -1;
+                    scroll = 0;
                     rebuild();
-                }).bounds(left() + W - 80, y + 4, 80, 18).build());
+                }).bounds(left() + w() - 70, rowsEnd() + 4, 70, 18).build());
+                int cols = pickCols(), cw = w() / cols;
+                int py = listTop();
+                List<Net.PanelPlayer> players = data.players();
+                for (int i = scroll * cols; i < players.size() && i < (scroll + listVisible()) * cols; i++) {
+                    Net.PanelPlayer pl = players.get(i);
+                    int bx = left() + (i % cols) * cw;
+                    int by = py + (i / cols - scroll) * PICK_ROW;
+                    String label = font.plainSubstrByWidth(pl.name(), cw - 14);
+                    if (!label.equals(pl.name())) label = font.plainSubstrByWidth(pl.name(), cw - 14 - font.width("…")) + "…";
+                    addRenderableWidget(Button.builder(Component.literal(label), b -> {
+                        send(AdminPanel.GIVE, picking, pl.id());
+                        picking = -1;
+                        scroll = 0;
+                    }).bounds(bx, by, cw - 4, 18).build());
+                }
             }
             addRenderableWidget(Button.builder(Component.literal("Kapat"), b -> onClose()).bounds(width / 2 - 50, height - 24, 100, 20).build());
         }
@@ -102,50 +151,71 @@ public final class AdminPanelClient {
             Net.CHANNEL.sendToServer(new Net.PanelAction(action, power, target != null ? target : new UUID(0L, 0L)));
         }
 
+        /** Yazıyı genişliğe sığdırır, sığmazsa sonuna … koyar. */
+        private String fit(String text, int max) {
+            if (font.width(text) <= max) return text;
+            return font.plainSubstrByWidth(text, Math.max(0, max - font.width("…"))) + "…";
+        }
+
         @Override
         public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
             renderBackground(g);
-            g.drawCenteredString(font, "§6§l⚡ Titan Paneli", width / 2, 10, 0xFFFFFF);
-            g.drawString(font, "§7Güç", left(), 24, 0xFFFFFF);
-            g.drawString(font, "§7Sahibi", left() + 92, 24, 0xFFFFFF);
-            int y = 34;
+            int l = left(), w = w();
+            g.drawCenteredString(font, "§6§l⚡ Titan Paneli", width / 2, 8, 0xFFFFFF);
+            int textX = l + 6, textMax = buttonsX() - textX - 6;
+            int y = TOP;
             for (Net.PanelRow r : data.rows()) {
-                g.fill(left(), y - 2, left() + W, y + ROW - 4, 0x80101010);
-                g.drawString(font, "§6" + powerName(r.power()), left() + 4, y + 5, 0xFFFFFF);
-                String holder;
-                if (r.holder().isEmpty()) {
-                    holder = "§8boşta";
-                } else {
-                    holder = (r.online() || r.villager() ? "§f" : "§7") + r.holder() + " §8(" + r.order() + ". güç)";
-                    if (!r.variant().isEmpty() && !"varsayılan".equals(r.variant())) holder += " §b" + r.variant();
-                    if (r.awake() == 1) holder += " §6uyanmış";
-                    else if (r.awake() == 2) holder += " §6kraliyet";
-                    else if (r.awake() == 0) holder += " §7uyanmamış";
-                    if (r.crystal() >= 0) holder += " §b❄" + r.crystal() + "sn";
+                g.fill(l, y + 1, l + w, y + ROW - 1, 0x80101010);
+                // 1. satır: güç ve sahibi
+                String holder = r.holder().isEmpty() ? "§8boşta" : (r.online() || r.villager() ? "§f" : "§7") + r.holder();
+                g.drawString(font, fit("§6" + powerName(r.power()) + " §8» " + holder, textMax), textX, y + 5, 0xFFFFFF);
+                // 2. satır: ayrıntılar
+                if (!r.holder().isEmpty()) {
+                    StringBuilder d = new StringBuilder("§7" + r.order() + ". güç");
+                    if (!r.online() && !r.villager()) d.append(" §8· çevrimdışı");
+                    if (!r.variant().isEmpty() && !"varsayılan".equals(r.variant())) d.append(" §8· §bvaryant: ").append(r.variant());
+                    if (r.awake() == 1) d.append(" §8· §6uyanmış");
+                    else if (r.awake() == 2) d.append(" §8· §6kraliyet");
+                    else if (r.awake() == 0) d.append(" §8· §7uyanmamış");
+                    if (r.crystal() >= 0) d.append(" §8· §bkristal ").append(r.crystal()).append(" sn");
+                    g.drawString(font, fit(d.toString(), textMax), textX, y + 17, 0xFFFFFF);
                 }
-                g.drawString(font, holder, left() + 92, y + 5, 0xFFFFFF);
                 y += ROW;
             }
             if (picking >= 0) {
-                g.drawString(font, "§e" + powerName(picking) + " §fkime verilsin?", left(), y + 9, 0xFFFFFF);
+                g.drawString(font, fit("§e" + powerName(picking) + " §fkime verilsin?", w - 80), l, rowsEnd() + 9, 0xFFFFFF);
+                if (data.players().isEmpty()) g.drawString(font, "§8Çevrimiçi oyuncu yok.", l, listTop() + 4, 0xFFFFFF);
             } else {
-                // Gücü olan oyuncular
-                y += 6;
-                g.drawString(font, "§7Gücü olan oyuncular (alındığı sırayla):", left(), y, 0xFFFFFF);
-                y += 12;
+                g.drawString(font, "§7Gücü olan oyuncular (alındığı sırayla):", l, rowsEnd() + 4, 0xFFFFFF);
+                int ly = listTop(), index = 0, shown = 0;
                 for (Net.PanelPlayer pl : data.players()) {
                     if (pl.powers().length == 0) continue;
-                    if (y > height - 34) break;
+                    if (index++ < scroll) continue;
+                    if (shown >= listVisible()) break;
                     StringBuilder sb = new StringBuilder("§f" + pl.name() + "§7: ");
                     for (int i = 0; i < pl.powers().length; i++) {
                         if (i > 0) sb.append(" §8→ §7");
                         sb.append(powerName(pl.powers()[i]));
                     }
-                    g.drawString(font, sb.toString(), left() + 4, y, 0xFFFFFF);
-                    y += 11;
+                    g.drawString(font, fit(sb.toString(), w - 8), l + 4, ly, 0xFFFFFF);
+                    ly += LIST_LINE;
+                    shown++;
                 }
+                if (index == 0) g.drawString(font, "§8Kimsede titan gücü yok.", l + 4, ly, 0xFFFFFF);
+            }
+            if (listSize() > listVisible()) {
+                g.drawCenteredString(font, "§8" + (scroll + 1) + "-" + Math.min(listSize(), scroll + listVisible()) + " / " + listSize()
+                        + " (tekerlekle kaydır)", width / 2, height - 36, 0xFFFFFF);
             }
             super.render(g, mouseX, mouseY, delta);
+        }
+
+        @Override
+        public boolean mouseScrolled(double mx, double my, double delta) {
+            int old = scroll;
+            scroll = Math.max(0, Math.min(Math.max(0, listSize() - listVisible()), scroll - (int) Math.signum(delta)));
+            if (scroll != old) rebuild();
+            return true;
         }
 
         @Override

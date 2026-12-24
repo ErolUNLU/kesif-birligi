@@ -28,7 +28,7 @@ public class Orders {
     public static final String[] NAMES = {"Sasageyo!", "Hücum!", "Erwin'in Konuşması", "Kraliyet Çığlığı",
             "Fişek Rengi", "Savaş İçgüdüsü", "Adrenalin Patlaması", "Kapüşon",
             "Titan: Dur", "Titan: Takip", "Titan: Saldır", "Titan: Serbest", "Titanlarım", "Titan Gizliliği", "Kurucu Emirleri",
-            "Konak: Gir/Çık", "Konağa Götür", "Herkesi Götür",
+            "Ymir'in Konağı", "Konağa Götür", "Herkesi Götür",
             "Kan Yemini İste", "Kan Yeminini Kabul Et"};
     // Erwin'in konuşması sırasında zamanlı bildirimler (tick cinsinden)
     private static final int[] LINE_TICKS = {0, 80, 160, 240, 320, 380, 440, 560};
@@ -80,7 +80,7 @@ public class Orders {
         // Kurucu'da bu beşi Kurucu emirlerinin içinde; başka bir Kurucu emir verirken de titanlar dinlemez
         if (!Titans.owned(p).isEmpty() && !KurucuEmir.canCommand(p) && !KurucuEmir.otherCommanding(p)) mask |= 0b11111 << 8;
         if (ShifterStamina.isShifter(p)) mask |= 1 << 13;
-        if (KurucuEmir.canCommand(p)) mask |= 0b1111 << 14; // Kurucu emirleri + Yollar
+        if (KurucuEmir.canCommand(p)) mask |= 0b11 << 14; // Kurucu emirleri + Konak (16 ve 17 artık Konak ekranında)
         // Kan yemini: sadece kraliyet kanlı birine (ya da teklif eden Kurucu'ya) bakarken çıkar
         if (BloodOath.canRequest(p)) mask |= 1 << 18;
         if (BloodOath.canAccept(p)) mask |= 1 << 19;
@@ -140,15 +140,7 @@ public class Orders {
             return;
         }
         if (id == 15) {
-            Paths.toggle(p);
-            return;
-        }
-        if (id == 16) {
             Paths.openList(p);
-            return;
-        }
-        if (id == 17) {
-            Paths.bringAll(p);
             return;
         }
         if (id == 18) {

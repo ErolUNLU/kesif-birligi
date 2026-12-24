@@ -73,17 +73,23 @@ public class JawTitan extends ShifterTitan {
     private static final EntityDataAccessor<Boolean> NAPE_HARDENED = SynchedEntityData.defineId(JawTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(JawTitan.class, EntityDataSerializers.INT);
 
-    /** DAoT Çene varyantları: 0 Porco, 1 Marcel, 2 Antik, 3 Ymir; oyuncu etiketiyle tutulur (Porco'nun etiketi yok). */
-    public static final String[] VARIANT_IDS = {"porco", "marcel", "antik", "ymir"};
-    public static final String[] VARIANT_NAMES = {"Porco", "Marcel", "Antik", "Ymir"};
-    private static final String[] VARIANT_MODELS = {"jaw_porco", "jaw_marcel", "jaw_ancient", "jaw_ymir"};
-    private static final String[] VARIANT_TAGS = {null, "jaw_variant_marcel", "jaw_variant_ancient", "jaw_variant_ymir"};
+    /**
+     * DAoT Çene varyantları: 0 Porco, 1 Marcel, 2 Antik, 3 Ymir, 4 Wildmutt (Spring DAoT, sadece komutla); oyuncu etiketiyle
+     * tutulur (Porco'nun etiketi yok).
+     */
+    public static final String[] VARIANT_IDS = {"porco", "marcel", "antik", "ymir", "wildmutt"};
+    public static final String[] VARIANT_NAMES = {"Porco", "Marcel", "Antik", "Ymir", "Wildmutt"};
+    private static final String[] VARIANT_MODELS = {"jaw_porco", "jaw_marcel", "jaw_ancient", "jaw_ymir", "jaw_wildmutt"};
+    private static final String[] VARIANT_TAGS = {null, "jaw_variant_marcel", "jaw_variant_ancient", "jaw_variant_ymir", "jaw_variant_wildmutt"};
+    /** Rastgele çıkan ve paneldeki Varyant butonunun döndürdüğü varyantlar (Wildmutt hariç). */
+    public static final int NORMAL_VARIANTS = 4;
     /** Her varyantın ense, göz ve ağız kemik merkezleri (geo, piksel). */
     private static final double[][][] VARIANT_BONES = {
             {{0.3249, 145.62934, 13.18201}, {0.3249, 159.62934, -11.81799}, {0.3249, 151.62934, -6.81799}},
             {{0.3249, 145.62934, 15.18201}, {0.3249, 159.62934, -15.81799}, {0.3249, 150.62934, -8.81799}},
             {{0.3249, 145.62934, 15.18201}, {0.3249, 166.62934, -13.81799}, {0.3249, 155.62934, -8.81799}},
-            {{1.58955, 119.96685, 16.68503}, {-0.01045, 138.96685, -22.31497}, {-0.01045, 123.96685, -18.31497}}};
+            {{1.58955, 119.96685, 16.68503}, {-0.01045, 138.96685, -22.31497}, {-0.01045, 123.96685, -18.31497}},
+            {{0.0, 122.32947, 20.40474}, {0.0, 135.32947, -8.59526}, {0.0, 127.32947, -6.6}}};
 
     /** Saldırı numaraları (DAoT). */
     public static final int POUNCE_1 = 11, POUNCE_2 = 12, KICKBACK = 13, BARRAGE = 14;
@@ -155,7 +161,7 @@ public class JawTitan extends ShifterTitan {
     /** Çene gücü geçince rastgele bir varyant seçer (yenen birinden geçtiyse onunkini hariç tutar). */
     public static String assignRandomVariant(Entity e, int exclude) {
         java.util.List<Integer> pool = new java.util.ArrayList<>();
-        for (int i = 0; i < VARIANT_IDS.length; i++) {
+        for (int i = 0; i < NORMAL_VARIANTS; i++) {
             if (i != exclude) pool.add(i);
         }
         int chosen = pool.get(e.level().random.nextInt(pool.size()));

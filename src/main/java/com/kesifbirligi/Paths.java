@@ -47,7 +47,6 @@ import java.util.UUID;
 public final class Paths {
     public static final ResourceKey<Level> PATHS = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(KesifBirligi.MODID, "paths"));
     private static final String ORIGIN = "kb_paths_origin";
-    private static final int CONFIRM_TICKS = 200;
 
     private static final class Session {
         final UUID founder;
@@ -65,7 +64,6 @@ public final class Paths {
 
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
     /** Onay bekleyen seçim: oyuncu + emir -> son geçerli tik. */
-    private static final Map<String, Long> CONFIRM = new HashMap<>();
 
     private Paths() {
     }
@@ -91,20 +89,6 @@ public final class Paths {
         return true;
     }
 
-    /** 10 saniye içinde ikinci kez seçilince true. */
-    private static boolean confirmed(ServerPlayer p, int id, String what) {
-        String key = p.getUUID() + ":" + id;
-        long now = p.server.getTickCount();
-        Long until = CONFIRM.get(key);
-        if (until != null && now <= until) {
-            CONFIRM.remove(key);
-            return true;
-        }
-        CONFIRM.put(key, now + CONFIRM_TICKS);
-        p.displayClientMessage(Component.literal("§6✦ §f" + what + " §7için 10 saniye içinde bir kez daha seç."), true);
-        return false;
-    }
-
     @Nullable
     private static Session sessionOf(UUID player) {
         Session s = SESSIONS.get(player);
@@ -118,9 +102,7 @@ public final class Paths {
     /** Çark 15: Yollar'a gir / çık (onaylı). */
     public static void toggle(ServerPlayer p) {
         if (!able(p)) return;
-        boolean inside = inPaths(p);
-        if (!confirmed(p, 15, inside ? "Ymir'in Konağı'ndan çıkmak" : "Ymir'in Konağı'na girmek")) return;
-        if (inside) {
+        if (inPaths(p)) {
             end(p.server, p.getUUID(), true);
         } else {
             enter(p);
@@ -130,7 +112,6 @@ public final class Paths {
     /** Çark 17: herkesi götür (onaylı). Kurucu ve seçtikleri dışında kimse hareket edemez ve yazamaz. */
     public static void bringAll(ServerPlayer p) {
         if (!able(p)) return;
-        if (!confirmed(p, 17, "Herkesi Ymir'in Konağı'na götürmek")) return;
         Session s = enter(p);
         if (s == null) return;
         int count = 0;
@@ -142,6 +123,7 @@ public final class Paths {
             other.sendSystemMessage(Component.literal("§6✦ §fKurucu herkesi Ymir'in Konağı'na çağırdı."));
         }
         p.displayClientMessage(Component.literal("§6✦ §f" + count + " oyuncu Ymir'in Konağı'na geldi."), true);
+        openList(p);
     }
 
     /** Çark 16: Yollar'a götür listesi. */
@@ -155,7 +137,7 @@ public final class Paths {
             boolean allowed = s != null && s.allowed.contains(other.getUUID());
             entries.add(new Net.PathsEntry(other.getUUID(), Titans.rpName(p.server, other.getUUID()), member, allowed));
         }
-        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.PathsList(entries));
+        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.PathsList(entries, inPaths(p)));
     }
 
     /** Listeden seçilenler: Kurucu de girer (içeride değilse); zaten Yollar'daysa çözülür, yürüyüp yazabilir. */
@@ -170,6 +152,14 @@ public final class Paths {
             if (bring(s, other, true)) count++;
         }
         p.displayClientMessage(Component.literal("§6✦ §f" + count + " oyuncu Ymir'in Konağı'nda seninle."), true);
+        openList(p);
+    }
+
+    /** Konak ekranındaki butonlar: 0 Gir/Çık, 1 Herkesi Götür. */
+    public static void screenAction(@Nullable ServerPlayer p, int action) {
+        if (p == null) return;
+        if (action == 0) toggle(p);
+        else if (action == 1) bringAll(p);
     }
 
     // ---------- Giriş, getirme ----------
@@ -188,7 +178,7 @@ public final class Paths {
         Vec3 spot = spot(paths, 0, 0);
         p.teleportTo(paths, spot.x, spot.y, spot.z, p.getYRot(), p.getXRot());
         arrive(paths, spot);
-        p.displayClientMessage(Component.literal("§6✦ §fYmir'in Konağı'ndasın. §7(Çıkmak için çarktan Konak: Gir/Çık)"), true);
+        p.displayClientMessage(Component.literal("§6✦ §fYmir'in Konağı'ndasın. §7(Çıkmak için çarktan Konak → Gir/Çık)"), true);
         return s;
     }
 
@@ -393,7 +383,6 @@ public final class Paths {
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
-        CONFIRM.keySet().removeIf(k -> k.startsWith(p.getUUID().toString()));
         if (SESSIONS.containsKey(p.getUUID())) {
             end(p.server, p.getUUID(), true);
             return;

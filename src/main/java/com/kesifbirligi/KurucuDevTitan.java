@@ -46,7 +46,7 @@ public class KurucuDevTitan extends KurucuTitan implements KurucuEmir.Founder {
 
     @Override
     public String titanName() {
-        return "Kurucu Titan II";
+        return "Kurucu Titan";
     }
 
     @Override

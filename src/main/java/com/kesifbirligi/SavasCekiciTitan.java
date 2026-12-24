@@ -87,6 +87,46 @@ public class SavasCekiciTitan extends ShifterTitan {
     private static final EntityDataAccessor<Boolean> ARMED = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> WAS_MOVING = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> CRYSTAL_ID = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.INT);
+
+    /**
+     * Spring DAoT Savaş Çekici varyantları: 0 normal, 1 II (rastgele, komut, panel), 2 III (sadece Kurucu gücü olan biri
+     * Savaş Çekici bedenine dönüşünce). Normal ve II oyuncu etiketiyle tutulur.
+     */
+    public static final String[] VARIANT_IDS = {"normal", "ii"};
+    private static final String[] VARIANT_MODELS = {"warhammertitan", "warhammer2titan", "warhammer3titan"};
+    public static final String VARIANT_TAG = "warhammer_variant_2";
+
+    public int variant() {
+        return Mth.clamp(entityData.get(VARIANT), 0, VARIANT_MODELS.length - 1);
+    }
+
+    public void setVariant(int variant) {
+        entityData.set(VARIANT, Mth.clamp(variant, 0, VARIANT_MODELS.length - 1));
+    }
+
+    /** Oyuncunun etiketindeki varyant: 0 normal, 1 II. */
+    public static int variantOf(Entity e) {
+        return e.getTags().contains(VARIANT_TAG) ? 1 : 0;
+    }
+
+    public static void setVariantTag(Entity e, int variant) {
+        if (variant == 1) e.addTag(VARIANT_TAG);
+        else e.removeTag(VARIANT_TAG);
+    }
+
+    /** Savaş Çekici gücü geçince normal ya da II rastgele. */
+    public static String assignRandomVariant(Entity e) {
+        int v = e.level().random.nextInt(2);
+        setVariantTag(e, v);
+        return v == 1 ? "II" : "normal";
+    }
+
+    /** Dönüşürken kullanılacak model: Kurucu gücü olan biri hep III, diğerleri etiketindeki. */
+    public static int bodyVariant(ServerPlayer p) {
+        if (Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU)) return 2;
+        return variantOf(p);
+    }
     private static final EntityDataAccessor<Integer> THORNS_CD = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FIELD_CD = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> IMPALE_CD = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.INT);
@@ -141,6 +181,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         entityData.define(ARMED, false);
         entityData.define(WAS_MOVING, false);
         entityData.define(CRYSTAL_ID, -1);
+        entityData.define(VARIANT, 0);
         entityData.define(THORNS_CD, 0);
         entityData.define(FIELD_CD, 0);
         entityData.define(IMPALE_CD, 0);
@@ -155,7 +196,19 @@ public class SavasCekiciTitan extends ShifterTitan {
 
     @Override
     public String modelName() {
-        return "warhammertitan";
+        return VARIANT_MODELS[variant()];
+    }
+
+    @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("WarhammerVariant", variant());
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        setVariant(tag.getInt("WarhammerVariant"));
     }
 
     @Override

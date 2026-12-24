@@ -58,6 +58,10 @@ public final class AdminPanel {
             return v >= 0 && v < JawTitan.VARIANT_IDS.length ? JawTitan.VARIANT_IDS[v] : JawTitan.VARIANT_IDS[0];
         }
         if (pw == TitanPowers.Power.KURUCU) return holder.getTags().contains(KurucuEmir.YMIR_TAG) ? "ymir" : "eren";
+        if (pw == TitanPowers.Power.SAVAS_CEKICI) {
+            if (holder instanceof ServerPlayer sp && Titans.powersOf(sp.server, sp.getUUID()).contains(TitanPowers.Power.KURUCU)) return "iii (Kurucu)";
+            return SavasCekiciTitan.VARIANT_IDS[SavasCekiciTitan.variantOf(holder)];
+        }
         return "varsayılan";
     }
 
@@ -94,6 +98,7 @@ public final class AdminPanel {
                     holder.sendSystemMessage(Component.literal("§7⚡ " + pw.label + " gücü senden alındı."));
                 }
                 if (pw == TitanPowers.Power.CENE) JawTitan.assignRandomVariant(to, -1);
+                if (pw == TitanPowers.Power.SAVAS_CEKICI) SavasCekiciTitan.assignRandomVariant(to);
                 AbilityLoadout.powersChanged(to);
                 to.sendSystemMessage(Component.literal("§6⚡ " + pw.label + " gücü sana geçti."));
                 p.displayClientMessage(Component.literal("§a✔ " + pw.label + " → " + Titans.rpName(server, to.getUUID())), true);
@@ -114,8 +119,11 @@ public final class AdminPanel {
                     return;
                 }
                 if (pw == TitanPowers.Power.CENE) {
-                    int next = (Math.max(0, JawTitan.variantOf(e)) + 1) % JawTitan.VARIANT_IDS.length;
+                    int cur = JawTitan.variantOf(e);
+                    int next = cur < 0 || cur >= JawTitan.NORMAL_VARIANTS ? 0 : (cur + 1) % JawTitan.NORMAL_VARIANTS;
                     JawTitan.setVariantTag(e, next);
+                } else if (pw == TitanPowers.Power.SAVAS_CEKICI) {
+                    SavasCekiciTitan.setVariantTag(e, 1 - SavasCekiciTitan.variantOf(e));
                 } else if (pw == TitanPowers.Power.KURUCU) {
                     if (e.getTags().contains(KurucuEmir.YMIR_TAG)) e.removeTag(KurucuEmir.YMIR_TAG);
                     else e.addTag(KurucuEmir.YMIR_TAG);

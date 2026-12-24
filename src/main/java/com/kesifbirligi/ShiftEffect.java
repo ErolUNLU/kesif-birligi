@@ -113,11 +113,11 @@ public class ShiftEffect {
         Pending pending = new Pending(type, nuke, p.position());
         PENDING.put(p.getUUID(), pending);
         if (Kanama.bleeding(p)) {
-            // Bıçakla kesilmiş el zaten kanıyor: ısırmadan hemen ön dönüşüm
+            // Bıçakla kesilmiş el zaten kanıyor: ısırma ve ön dönüşüm yok, bir sonraki tickte titan çıkar (sessiz, sadece kamera)
             p.removeEffect(KesifBirligi.KANAMA.get());
-            preshift(p, pending);
+            Net.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), new Net.ShiftPreshift(p.getId(), false, true));
             pending.preshifted = true;
-            pending.ticks = PRESHIFT_TICKS;
+            pending.ticks = 1;
             return;
         }
         // El ısırma animasyonu: kendisi ve çevresindekiler görür
@@ -181,7 +181,7 @@ public class ShiftEffect {
     }
 
     private static void preshift(ServerPlayer p, Pending s) {
-        Net.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), new Net.ShiftPreshift(p.getId(), s.nuke));
+        Net.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), new Net.ShiftPreshift(p.getId(), s.nuke, false));
         ServerLevel level = p.serverLevel();
         BlockParticleOption blood = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState());
         double x = p.getX(), y = p.getY() + 1.0, z = p.getZ();
@@ -262,6 +262,7 @@ public class ShiftEffect {
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
                 if (founding) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
+                titan.setVariant(SavasCekiciTitan.bodyVariant(p));
                 level.addFreshEntity(titan);
                 p.stopRiding();
                 titan.enter(p);

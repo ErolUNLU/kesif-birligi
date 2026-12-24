@@ -112,7 +112,10 @@ public class Net {
     /** Yollar'a götür listesi: oyuncu, Yollar'da mı, seçili (hareket edip konuşabilir) mi. */
     public record PathsEntry(java.util.UUID id, String name, boolean member, boolean allowed) {}
 
-    public record PathsList(List<PathsEntry> entries) {}
+    public record PathsList(List<PathsEntry> entries, boolean inside) {}
+
+    /** Konak ekranı butonu: 0 Gir/Çık, 1 Herkesi Götür. */
+    public record PathsAction(int action) {}
 
     public record PathsBring(List<java.util.UUID> ids) {}
 
@@ -126,7 +129,8 @@ public class Net {
     /** Bıçakla el kesme animasyonu. */
     public record KnifeCut(int entityId) {}
 
-    public record ShiftPreshift(int entityId, boolean nuke) {}
+    /** quiet: kesik elle anında dönüşüm (ses ve ön dönüşüm efekti yok, sadece kamera). */
+    public record ShiftPreshift(int entityId, boolean nuke, boolean quiet) {}
 
     public record ShiftBoom(int entityId, double x, double y, double z, int type) {}
 
@@ -301,8 +305,9 @@ public class Net {
         CHANNEL.registerMessage(29, ShiftPreshift.class, (m, buf) -> {
             buf.writeVarInt(m.entityId());
             buf.writeBoolean(m.nuke());
-        }, buf -> new ShiftPreshift(buf.readVarInt(), buf.readBoolean()), (m, ctx) -> {
-            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShiftClient.preshift(m.entityId(), m.nuke())));
+            buf.writeBoolean(m.quiet());
+        }, buf -> new ShiftPreshift(buf.readVarInt(), buf.readBoolean(), buf.readBoolean()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShiftClient.preshift(m.entityId(), m.nuke(), m.quiet())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(30, ShiftBoom.class, (m, buf) -> {
@@ -439,12 +444,15 @@ public class Net {
             });
             ctx.get().setPacketHandled(true);
         });
-        CHANNEL.registerMessage(44, PathsList.class, (m, buf) -> buf.writeCollection(m.entries(), (b, e) -> {
-            b.writeUUID(e.id());
-            b.writeUtf(e.name());
-            b.writeBoolean(e.member());
-            b.writeBoolean(e.allowed());
-        }), buf -> new PathsList(buf.readList(b -> new PathsEntry(b.readUUID(), b.readUtf(), b.readBoolean(), b.readBoolean()))), (m, ctx) -> {
+        CHANNEL.registerMessage(44, PathsList.class, (m, buf) -> {
+            buf.writeCollection(m.entries(), (b, e) -> {
+                b.writeUUID(e.id());
+                b.writeUtf(e.name());
+                b.writeBoolean(e.member());
+                b.writeBoolean(e.allowed());
+            });
+            buf.writeBoolean(m.inside());
+        }, buf -> new PathsList(buf.readList(b -> new PathsEntry(b.readUUID(), b.readUtf(), b.readBoolean(), b.readBoolean())), buf.readBoolean()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> PathsClient.openList(m)));
             ctx.get().setPacketHandled(true);
         });
@@ -452,6 +460,11 @@ public class Net {
                 buf -> new PathsBring(buf.readList(b -> b.readUUID())), (m, ctx) -> {
             ServerPlayer p = ctx.get().getSender();
             ctx.get().enqueueWork(() -> Paths.bringSelected(p, m.ids().size() > 500 ? m.ids().subList(0, 500) : m.ids()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(51, PathsAction.class, (m, buf) -> buf.writeVarInt(m.action()), buf -> new PathsAction(buf.readVarInt()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> Paths.screenAction(p, m.action()));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(38, KurucuHud.class, (m, buf) -> {

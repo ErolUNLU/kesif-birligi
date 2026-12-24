@@ -48,6 +48,17 @@ final class ShiftAnim {
         modifier.setAnimation(new KeyframeAnimationPlayer(anim).setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL));
     }
 
+    /** Bıçakla el kesme animasyonu (bir kez oynar). */
+    @SuppressWarnings("unchecked")
+    static void knifeCut(AbstractClientPlayer player) {
+        var data = PlayerAnimationAccess.getPlayerAssociatedData(player);
+        if (data == null) return;
+        IAnimation layer = data.get(LAYER);
+        KeyframeAnimation anim = PlayerAnimationRegistry.getAnimation(new ResourceLocation(KesifBirligi.MODID, "knife_cut"));
+        if (!(layer instanceof ModifierLayer<?>) || anim == null) return;
+        ((ModifierLayer<IAnimation>) layer).setAnimation(new KeyframeAnimationPlayer(anim).setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL));
+    }
+
     /** El ısırma animasyonunu başlatır; durdurmak için çalıştırılacak işi döner. */
     @Nullable
     @SuppressWarnings("unchecked")

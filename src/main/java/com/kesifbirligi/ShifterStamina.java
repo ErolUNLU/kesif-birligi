@@ -61,9 +61,8 @@ public class ShifterStamina {
 
     /** Kurucu Titan gücü: dayanıklılık hep dolu. */
     public static boolean infinite(ServerPlayer p) {
-        // Kurucu bedeni (ilk güç ya da seçilen beden) olan: hangi titana dönüşürse dönüşsün dayanıklılık sonsuz
-        return Titans.bodyPower(p.server, p.getUUID()) == TitanPowers.Power.KURUCU
-                || AbilityLoadout.effectiveBody(p) == TitanPowers.Power.KURUCU;
+        // Kurucu gücü olan (ilk ya da ikinci güç): hangi titana dönüşürse dönüşsün dayanıklılık sonsuz
+        return Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU);
     }
 
     public static boolean stealth(ServerPlayer p) {

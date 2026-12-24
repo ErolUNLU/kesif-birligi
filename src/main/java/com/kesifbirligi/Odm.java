@@ -120,6 +120,8 @@ public class Odm {
         if (!(e instanceof LivingEntity target) || target == p || target instanceof PureTitan) return;
         if (p.distanceTo(target) > 260.0) return;
         target.hurt(p.damageSources().playerAttack(p), 1.0F);
+        // DAoT ODMTickHandler: kanca canlıya saplanınca kan efekti
+        AaaFx.blood(p.level(), target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 1.0F);
         net.minecraft.world.phys.Vec3 push = target.position().subtract(p.position()).normalize().scale(0.4).add(0, 0.15, 0);
         target.setDeltaMovement(target.getDeltaMovement().add(push));
         target.hurtMarked = true;

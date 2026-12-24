@@ -30,12 +30,12 @@ public final class PathsVision {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         if (!KurucuClient.founder()) {
-            mc.player.displayClientMessage(Component.literal("§c✖ Yollar görüşü sadece Kurucu Titan'da."), true);
+            mc.player.displayClientMessage(Component.literal("§c✖ Ymir'in Konağı görüşü sadece Kurucu Titan'da."), true);
             return;
         }
         on = !on;
         if (!on) clear();
-        mc.player.displayClientMessage(Component.literal(on ? "§6✦ Yollar görüşü açık" : "§7Yollar görüşü kapandı"), true);
+        mc.player.displayClientMessage(Component.literal(on ? "§6✦ Ymir'in Konağı görüşü açık" : "§7Ymir'in Konağı görüşü kapandı"), true);
     }
 
     public static void disable() {

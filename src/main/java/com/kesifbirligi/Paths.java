@@ -85,7 +85,7 @@ public final class Paths {
 
     private static boolean able(ServerPlayer p) {
         if (!KurucuEmir.canCommand(p)) {
-            p.displayClientMessage(Component.literal("§c✖ Yollar'a sadece kraliyet kanlı ya da uyanmış Kurucu girebilir."), true);
+            p.displayClientMessage(Component.literal("§c✖ Ymir'in Konağı'na sadece kraliyet kanlı ya da uyanmış Kurucu girebilir."), true);
             return false;
         }
         return true;
@@ -119,7 +119,7 @@ public final class Paths {
     public static void toggle(ServerPlayer p) {
         if (!able(p)) return;
         boolean inside = inPaths(p);
-        if (!confirmed(p, 15, inside ? "Yollar'dan çıkmak" : "Yollar'a girmek")) return;
+        if (!confirmed(p, 15, inside ? "Ymir'in Konağı'ndan çıkmak" : "Ymir'in Konağı'na girmek")) return;
         if (inside) {
             end(p.server, p.getUUID(), true);
         } else {
@@ -130,7 +130,7 @@ public final class Paths {
     /** Çark 17: herkesi götür (onaylı). Kurucu ve seçtikleri dışında kimse hareket edemez ve yazamaz. */
     public static void bringAll(ServerPlayer p) {
         if (!able(p)) return;
-        if (!confirmed(p, 17, "Herkesi Yollar'a götürmek")) return;
+        if (!confirmed(p, 17, "Herkesi Ymir'in Konağı'na götürmek")) return;
         Session s = enter(p);
         if (s == null) return;
         int count = 0;
@@ -139,9 +139,9 @@ public final class Paths {
             if (bring(s, other, false)) count++;
         }
         for (ServerPlayer other : p.server.getPlayerList().getPlayers()) {
-            other.sendSystemMessage(Component.literal("§6✦ §fKurucu herkesi Yollar'a çağırdı."));
+            other.sendSystemMessage(Component.literal("§6✦ §fKurucu herkesi Ymir'in Konağı'na çağırdı."));
         }
-        p.displayClientMessage(Component.literal("§6✦ §f" + count + " oyuncu Yollar'a geldi."), true);
+        p.displayClientMessage(Component.literal("§6✦ §f" + count + " oyuncu Ymir'in Konağı'na geldi."), true);
     }
 
     /** Çark 16: Yollar'a götür listesi. */
@@ -169,7 +169,7 @@ public final class Paths {
             if (other == null || other == p || other.isSpectator()) continue;
             if (bring(s, other, true)) count++;
         }
-        p.displayClientMessage(Component.literal("§6✦ §f" + count + " oyuncu Yollar'da seninle."), true);
+        p.displayClientMessage(Component.literal("§6✦ §f" + count + " oyuncu Ymir'in Konağı'nda seninle."), true);
     }
 
     // ---------- Giriş, getirme ----------
@@ -178,7 +178,7 @@ public final class Paths {
     private static Session enter(ServerPlayer p) {
         ServerLevel paths = level(p.server);
         if (paths == null) {
-            p.displayClientMessage(Component.literal("§c✖ Yollar boyutu yüklenemedi."), true);
+            p.displayClientMessage(Component.literal("§c✖ Ymir'in Konağı boyutu yüklenemedi."), true);
             return null;
         }
         Session s = SESSIONS.computeIfAbsent(p.getUUID(), Session::new);
@@ -188,7 +188,7 @@ public final class Paths {
         Vec3 spot = spot(paths, 0, 0);
         p.teleportTo(paths, spot.x, spot.y, spot.z, p.getYRot(), p.getXRot());
         arrive(paths, spot);
-        p.displayClientMessage(Component.literal("§6✦ §fYollar'dasın. §7(Çıkmak için çarktan Yollar: Gir/Çık)"), true);
+        p.displayClientMessage(Component.literal("§6✦ §fYmir'in Konağı'ndasın. §7(Çıkmak için çarktan Konak: Gir/Çık)"), true);
         return s;
     }
 
@@ -196,7 +196,7 @@ public final class Paths {
     private static boolean bring(Session s, ServerPlayer other, boolean allowed) {
         if (Titans.inTitanForm(other) || other.getVehicle() instanceof PureTitan pt && pt.isHuman(other)) {
             sender(other.server, s).ifPresent(f -> f.displayClientMessage(
-                    Component.literal("§c✖ " + Titans.rpName(other.server, other.getUUID()) + " saf titan halinde, Yollar'a giremez."), false));
+                    Component.literal("§c✖ " + Titans.rpName(other.server, other.getUUID()) + " saf titan halinde, Ymir'in Konağı'na giremez."), false));
             return false;
         }
         Session old = sessionOf(other.getUUID());
@@ -220,8 +220,8 @@ public final class Paths {
         other.teleportTo(paths, spot.x, spot.y, spot.z, other.getYRot(), other.getXRot());
         arrive(paths, spot);
         if (!allowed) s.anchors.put(other.getUUID(), spot);
-        other.displayClientMessage(Component.literal(allowed ? "§6✦ §fKurucu seni Yollar'a getirdi."
-                : "§6✦ §fKurucu seni Yollar'a getirdi. §7Hareket edemez ve konuşamazsın."), true);
+        other.displayClientMessage(Component.literal(allowed ? "§6✦ §fKurucu seni Ymir'in Konağı'na getirdi."
+                : "§6✦ §fKurucu seni Ymir'in Konağı'na getirdi. §7Hareket edemez ve konuşamazsın."), true);
         return true;
     }
 
@@ -294,14 +294,14 @@ public final class Paths {
                 ServerPlayer other = server.getPlayerList().getPlayer(id);
                 if (other == null) continue;
                 sendBack(other);
-                other.displayClientMessage(Component.literal("§6✦ §fYollar'dan döndün."), true);
+                other.displayClientMessage(Component.literal("§6✦ §fYmir'in Konağı'ndan döndün."), true);
             }
         }
         if (founderBack) {
             ServerPlayer p = server.getPlayerList().getPlayer(founder);
             if (p != null) {
                 sendBack(p);
-                p.displayClientMessage(Component.literal("§6✦ §fYollar'dan çıktın."), true);
+                p.displayClientMessage(Component.literal("§6✦ §fYmir'in Konağı'ndan çıktın."), true);
             }
         }
     }
@@ -361,7 +361,7 @@ public final class Paths {
         ServerPlayer p = event.getPlayer();
         if (p != null && frozen(p)) {
             event.setCanceled(true);
-            p.displayClientMessage(Component.literal("§c✖ Yollar'dasın, Kurucu seçmeden konuşamazsın."), true);
+            p.displayClientMessage(Component.literal("§c✖ Ymir'in Konağı'ndasın, Kurucu seçmeden konuşamazsın."), true);
         }
     }
 

@@ -102,7 +102,10 @@ public final class AbilityLoadout {
         int[] out = new int[SLOTS];
         List<TitanPowers.Power> powers = Titans.powersOf(p.server, p.getUUID());
         TitanPowers.Power body = effectiveBody(p);
-        if (body != null) for (int s = 1; s <= 9; s++) out[s - 1] = AbilityCatalog.ref(body, s);
+        int bodyForm = kurucuForm(p);
+        if (body != null) for (int s = 1; s <= 9; s++) {
+            if (AbilityCatalog.get(body, s, bodyForm) != null) out[s - 1] = AbilityCatalog.ref(body, s);
+        }
         int form = kurucuForm(p);
         boolean royal = KurucuEmir.isRoyal(p);
         // 2. sayfa: ikinci gücün bu bedende de çalışan yetenekleri (sadece o bedene ait olanlar konmaz)
@@ -114,7 +117,19 @@ public final class AbilityLoadout {
             }
             break;
         }
+        placeCrystal(out);
         return out;
+    }
+
+    /** Kristal Uyku yerleşimde yoksa ilk boş yuvaya (1. sayfa, sonra 2. sayfa) konur. */
+    private static void placeCrystal(int[] out) {
+        for (int v : out) if (v == AbilityCatalog.CRYSTAL) return;
+        for (int i = 0; i < out.length; i++) {
+            if (out[i] == 0) {
+                out[i] = AbilityCatalog.CRYSTAL;
+                return;
+            }
+        }
     }
 
     /** Oyuncunun yerleşimi; güçleri değiştiyse güncellenir. */
@@ -130,6 +145,7 @@ public final class AbilityLoadout {
                 // Elden çıkan güçlerin yetenekleri yuvalardan kalkar
                 List<TitanPowers.Power> held = available(p);
                 for (int i = 0; i < SLOTS; i++) {
+                    if (slots[i] == AbilityCatalog.CRYSTAL) continue;
                     TitanPowers.Power pw = AbilityCatalog.power(slots[i]);
                     if (pw == null || !held.contains(pw)) slots[i] = 0;
                 }
@@ -174,6 +190,10 @@ public final class AbilityLoadout {
         int form = kurucuForm(p);
         int[] clean = new int[SLOTS];
         for (int i = 0; i < SLOTS; i++) {
+            if (slots[i] == AbilityCatalog.CRYSTAL) {
+                clean[i] = slots[i];
+                continue;
+            }
             TitanPowers.Power pw = AbilityCatalog.power(slots[i]);
             int s = AbilityCatalog.slot(slots[i]);
             if (pw != null && held.contains(pw) && s >= 1 && s <= 9 && AbilityCatalog.get(pw, s, form) != null) clean[i] = slots[i];
@@ -205,6 +225,10 @@ public final class AbilityLoadout {
         int index = Math.max(0, Math.min(1, page)) * 9 + slot - 1;
         if (index < 0 || index >= SLOTS) return;
         int ref = slots[index];
+        if (ref == AbilityCatalog.CRYSTAL) {
+            KristalUyku.seal(p, titan);
+            return;
+        }
         TitanPowers.Power pw = AbilityCatalog.power(ref);
         if (pw == null) return;
         int s = AbilityCatalog.slot(ref);

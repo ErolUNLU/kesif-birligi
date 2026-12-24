@@ -134,9 +134,11 @@
   "entity.kesif_birligi.founding_titan": "Kurucu Titan",
   "entity.kesif_birligi.founding_2_titan": "Kurucu Titan II",
   "entity.kesif_birligi.ymirfounding": "Ymir Kurucu Titanı",
-  "block.kesif_birligi.path_sand": "Yolların Kumu",
-  "block.kesif_birligi.dark_path_sand": "Koyu Yolların Kumu",
-  "block.kesif_birligi.path_sand_slab": "Yolların Kumu Basamağı",
-  "block.kesif_birligi.dark_path_sand_slab": "Koyu Yolların Kumu Basamağı",
-  "biome.kesif_birligi.paths": "Yollar"
+  "block.kesif_birligi.path_sand": "Konak Kumu",
+  "block.kesif_birligi.dark_path_sand": "Koyu Konak Kumu",
+  "block.kesif_birligi.path_sand_slab": "Konak Kumu Basamağı",
+  "block.kesif_birligi.dark_path_sand_slab": "Koyu Konak Kumu Basamağı",
+  "biome.kesif_birligi.paths": "Ymir'in Konağı",
+  "entity.kesif_birligi.crystal_shell_female": "Kristal Uyku",
+  "effect.kesif_birligi.kanama": "Bleeding"
 }

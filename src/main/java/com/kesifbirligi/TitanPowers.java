@@ -59,6 +59,17 @@ public class TitanPowers extends SavedData {
     private long nextOrder = 1L;
     /** Kan yeminiyle Koordinat'ı uyanmış Kurucu (güç başkasına geçince silinir). */
     @Nullable private UUID awakened;
+    /** Kristal Uyku süresi (saniye, adminler ayarlar). */
+    private int crystalSeconds = 60;
+
+    public int crystalSeconds() {
+        return crystalSeconds;
+    }
+
+    public void setCrystalSeconds(int seconds) {
+        crystalSeconds = Math.max(1, Math.min(3600, seconds));
+        setDirty();
+    }
 
     /** Kurucu gücünü taşıyan bu kişi kan yeminiyle uyandı mı (kraliyet kanı ayrıca bakılır). */
     public boolean awakened(UUID id) {
@@ -118,6 +129,7 @@ public class TitanPowers extends SavedData {
             data.nextOrder = Math.max(data.nextOrder, o + 1);
         }
         if (tag.hasUUID("Awakened")) data.awakened = tag.getUUID("Awakened");
+        if (tag.contains("CrystalSeconds")) data.crystalSeconds = tag.getInt("CrystalSeconds");
         return data;
     }
 
@@ -131,6 +143,7 @@ public class TitanPowers extends SavedData {
             tag.put(p.id, e);
         });
         if (awakened != null) tag.putUUID("Awakened", awakened);
+        tag.putInt("CrystalSeconds", crystalSeconds);
         return tag;
     }
 }

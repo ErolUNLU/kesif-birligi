@@ -25,7 +25,7 @@ public class ClientSetup {
     public static final KeyMapping SHIFT = new KeyMapping("Titan Dönüşümü", GLFW.GLFW_KEY_X, "key.categories.kesif_birligi");
     public static final KeyMapping DODGE = new KeyMapping("Titan Kaçınma", GLFW.GLFW_KEY_LEFT_ALT, "key.categories.kesif_birligi");
     /** Kurucu'nun Yollar görüşü (titanlar duvar arkasından parlar). */
-    public static final KeyMapping PATHS = new KeyMapping("Kurucu: Yollar Görüşü", GLFW.GLFW_KEY_N, "key.categories.kesif_birligi");
+    public static final KeyMapping PATHS = new KeyMapping("Kurucu: Konak Görüşü", GLFW.GLFW_KEY_N, "key.categories.kesif_birligi");
     /** Yetenek sayfası (1/2) ve yetenek ekranı. */
     public static final KeyMapping ABILITY_PAGE = new KeyMapping("Titan Yeteneği: Sayfa", GLFW.GLFW_KEY_0, "key.categories.kesif_birligi");
     public static final KeyMapping ABILITY_SCREEN = new KeyMapping("Yetenek Ekranı", GLFW.GLFW_KEY_K, "key.categories.kesif_birligi");
@@ -99,6 +99,7 @@ public class ClientSetup {
         event.registerEntityRenderer(KesifBirligi.FOUNDING2_TITAN.get(), KurucuDevRenderer::new);
         event.registerEntityRenderer(KesifBirligi.YMIR_TITAN.get(), YmirTitanRenderer::new);
         event.registerEntityRenderer(KesifBirligi.CRYSTAL_SHELL.get(), KristalKabukRenderer::new);
+        event.registerEntityRenderer(KesifBirligi.CRYSTAL_SLEEP.get(), KristalUykuRenderer::new);
         event.registerEntityRenderer(KesifBirligi.WARHAMMER_SPIKE.get(), SavasDikenRenderer::new);
         event.registerBlockEntityRenderer(KesifBirligi.REGIMENT_BANNER_BE.get(), BannerRenderers.Block::new);
         event.registerBlockEntityRenderer(KesifBirligi.ARMOR_POTION_BE.get(), ArmorPotionRenderers.Block::new);
@@ -113,6 +114,8 @@ public class ClientSetup {
         event.registerSpriteSet(KesifBirligi.NAPE_STEAM.get(), sprites -> new NapeSteamParticle.Provider(sprites, 1.0F, 1.0F));
         event.registerSpriteSet(KesifBirligi.SHIFTER_TRAIL.get(), sprites -> new NapeSteamParticle.Provider(sprites, 1.0F, 0.5F));
         event.registerSpriteSet(KesifBirligi.PLAYER_DISMOUNT.get(), sprites -> new NapeSteamParticle.Provider(sprites, 0.5F, 0.5F));
+        event.registerSpriteSet(KesifBirligi.COLOSSAL_NAPE_TRAIL.get(), sprites -> new NapeSteamParticle.Provider(sprites, 3.0F, 0.5F));
+        event.registerSpriteSet(KesifBirligi.COLOSSAL_BODY_STEAM.get(), ColossalBodySteamParticle.Provider::new);
     }
 
     private static class Smoke extends TextureSheetParticle {

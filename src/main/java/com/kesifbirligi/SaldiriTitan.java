@@ -801,7 +801,9 @@ public class SaldiriTitan extends ShifterTitan {
 
     /** Saldırı Titanı: 12 blok yüksek, 2 kalın, iç yarıçap 5; bütün gücünü verir, sonunda çöker. */
     private void startWall(ServerPlayer player) {
-        startFortress(player, 5, 12, 2, 50, true);
+        // Kurucu gücü olan (Saldırı bedeninde) çökmez, kalenin dışına çıkıp devam eder
+        boolean founder = Titans.powersOf(player.server, player.getUUID()).contains(TitanPowers.Power.KURUCU);
+        startFortress(player, 5, 12, 2, 50, !founder);
     }
 
     /** Titanın etrafında kristal kale örmeye başlar (KristalKale planı, alttan yukarı büyür). */

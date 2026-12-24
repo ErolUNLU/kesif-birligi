@@ -72,7 +72,11 @@ public class Titans {
     private static void beginTransform(LivingEntity e, @Nullable UUID owner, int delay) {
         if (!(e.level() instanceof ServerLevel level) || isTransforming(e)) return;
         PENDING.add(new Pending(e.getUUID(), level, owner, level.getServer().getTickCount() + delay, e.position()));
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, e.getX(), e.getY() + 1.0, e.getZ(), 30, 0.4, 0.8, 0.4, 0.02);
+        // DAoT VillagerTransformEffectHandler: preshift efekti, el ısırma, güç toplanma ve çan sesi
+        AaaFx.bound(level, "preshift", e, 0.4F, 0.0);
+        level.playSound(null, e.getX(), e.getY(), e.getZ(), sound("shift.handbite"), SoundSource.HOSTILE, 1.0F, 1.0F);
+        level.playSound(null, e.getX(), e.getY(), e.getZ(), sound("shift.chargeup"), SoundSource.HOSTILE, 1.0F, 1.0F);
+        level.playSound(null, e.getX(), e.getY(), e.getZ(), net.minecraft.sounds.SoundEvents.BELL_RESONATE, SoundSource.HOSTILE, 2.0F, 1.0F);
         if (e instanceof ServerPlayer sp) sp.displayClientMessage(Component.literal("§4§lVücudun dönüşüyor..."), true);
     }
 
@@ -447,7 +451,7 @@ public class Titans {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void heirOnDeath(LivingDeathEvent event) {
         if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer victim)) return;
-        if (powersOf(victim.server, victim.getUUID()).isEmpty()) return;
+        if (powersOf(victim.server, victim.getUUID()).isEmpty() || KristalUyku.sealed(victim)) return;
         // Saf titan yiyorsa güçler yiyene geçer (PureTitan devralma)
         if (event.getSource().getEntity() instanceof PureTitan || event.getSource().getDirectEntity() instanceof PureTitan
                 || victim.getVehicle() instanceof PureTitan) return;
@@ -464,7 +468,7 @@ public class Titans {
         MinecraftServer server = victim.server;
         if (powersOf(server, victim.getUUID()).isEmpty()) return;
         net.minecraft.world.effect.MobEffectInstance tired = victim.getEffect(MobEffects.WEAKNESS);
-        if (tired == null || tired.getAmplifier() < 4) return;
+        if (tired == null || tired.getAmplifier() < 4 || KristalUyku.sealed(victim)) return;
         if (event.getSource().getDirectEntity() instanceof PureTitan) return; // saf titan yiyor: güç yiyene geçer
         ServerPlayer killer = poweredKiller(event.getSource(), victim);
         if (killer == null) return;
@@ -482,6 +486,9 @@ public class Titans {
     /** Saf titan oyuncunun eğilme tuşunu basılı tuttuğu süre (tick). */
     private static final Map<UUID, Integer> DEATH_HOLD = new HashMap<>();
     private static final int DEATH_HOLD_TICKS = 100;
+    /** Basılı tutarken tuşun gelmediği en fazla bu kadar tick hoş görülür. */
+    private static final Map<UUID, Integer> DEATH_GAP = new HashMap<>();
+    private static final int DEATH_GAP_TICKS = 6;
 
     /** Tick başında çalışır: binerken eğilme tuşu, oyuncu tick'inde sıfırlanmadan önce okunur. */
     @SubscribeEvent
@@ -491,12 +498,18 @@ public class Titans {
 
     private static void tickDeathHold(MinecraftServer server) {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (!inTitanForm(p) || !p.isShiftKeyDown() || !(p.getVehicle() instanceof PureTitan t) || !t.isHuman(p)) {
-                if (DEATH_HOLD.remove(p.getUUID()) != null && inTitanForm(p)) {
-                    p.displayClientMessage(Component.literal("§7Vazgeçtin."), true);
-                }
+            boolean riding = inTitanForm(p) && p.getVehicle() instanceof PureTitan pt && pt.isHuman(p);
+            if (!riding || !p.isShiftKeyDown()) {
+                // Binerken eğilme tuşu sunucuya her tick gelmeyebilir (gecikme dalgalanması); kısa boşluklar sayılmaz
+                int gap = riding && DEATH_HOLD.containsKey(p.getUUID()) ? DEATH_GAP.merge(p.getUUID(), 1, Integer::sum) : DEATH_GAP_TICKS + 1;
+                if (gap <= DEATH_GAP_TICKS) continue;
+                DEATH_GAP.remove(p.getUUID());
+                Integer was = DEATH_HOLD.remove(p.getUUID());
+                if (was != null && was >= 20 && inTitanForm(p)) p.displayClientMessage(Component.literal("§7Pes etmekten vazgeçtin."), true);
                 continue;
             }
+            DEATH_GAP.remove(p.getUUID());
+            PureTitan t = (PureTitan) p.getVehicle();
             int held = DEATH_HOLD.merge(p.getUUID(), 1, Integer::sum);
             if (held >= DEATH_HOLD_TICKS) {
                 DEATH_HOLD.remove(p.getUUID());
@@ -508,10 +521,10 @@ public class Titans {
                 }
                 continue;
             }
-            if (held % 5 == 0) {
+            if (held >= 20 && held % 5 == 0) {
                 int left = (DEATH_HOLD_TICKS - held + 19) / 20;
                 int bars = held * 20 / DEATH_HOLD_TICKS;
-                p.displayClientMessage(Keys.line("§4☠ Ölmek için basılı tut ", Keys.SNEAK, " §c" + "▮".repeat(bars) + "§8" + "▮".repeat(20 - bars)
+                p.displayClientMessage(Keys.line("§4☠ Pes etmek için basılı tut ", Keys.SNEAK, " §c" + "▮".repeat(bars) + "§8" + "▮".repeat(20 - bars)
                         + " §f" + left), true);
             }
         }
@@ -541,8 +554,7 @@ public class Titans {
         }
 
         ShiftBoltClient.strike(level, e.getX(), e.getY(), e.getZ());
-        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, e.getX(), e.getY() + 1.0, e.getZ(), 1, 0, 0, 0, 0);
-        level.sendParticles(ParticleTypes.CLOUD, e.getX(), e.getY() + 3.0, e.getZ(), 120, 2.0, 4.0, 2.0, 0.05);
+        AaaFx.play(level, "shift", e.getX(), e.getY(), e.getZ(), 0.25F);
         level.playSound(null, e.getX(), e.getY(), e.getZ(), sound("titan.shift"), SoundSource.HOSTILE, 8.0F, 1.0F);
 
         PureTitan titan = KesifBirligi.PURE_TITAN.get().create(level);
@@ -1080,7 +1092,7 @@ public class Titans {
 
     /** /kb titan ... */
     /** Ver, al ve değiştir komutlarında çıkan güçler: sadece bedeni olan titanlar (Muazzam, Dişi, Canavar, Yük henüz yok). */
-    private static final TitanPowers.Power[] COMMAND_POWERS = {TitanPowers.Power.KURUCU, TitanPowers.Power.SALDIRI,
+    static final TitanPowers.Power[] COMMAND_POWERS = {TitanPowers.Power.KURUCU, TitanPowers.Power.SALDIRI,
             TitanPowers.Power.ZIRHLI, TitanPowers.Power.CENE, TitanPowers.Power.SAVAS_CEKICI};
 
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> titan() {
@@ -1165,6 +1177,24 @@ public class Titans {
             return v == null ? 0 : clean(ctx, v);
         }), "köylü");
         root.then(temizle);
+
+        // panel: admin titan paneli
+        root.then(Commands.literal("panel").executes(ctx -> {
+            AdminPanel.open(ctx.getSource().getPlayerOrException());
+            return 1;
+        }));
+
+        // kristal [saniye]: Kristal Uyku süresi
+        root.then(Commands.literal("kristal").executes(ctx -> {
+            int sec = TitanPowers.get(ctx.getSource().getServer()).crystalSeconds();
+            ctx.getSource().sendSuccess(() -> Component.literal("§bKristal Uyku süresi: §f" + sec + " sn"), false);
+            return sec;
+        }).then(Commands.argument("saniye", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 3600)).executes(ctx -> {
+            int sec = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "saniye");
+            TitanPowers.get(ctx.getSource().getServer()).setCrystalSeconds(sec);
+            ctx.getSource().sendSuccess(() -> Component.literal("§a✔ Kristal Uyku süresi " + sec + " saniye oldu."), true);
+            return sec;
+        })));
 
         // uyanış <oyuncu> aç|kapat: Kurucu'nun Koordinat'ı (kan yemini yerine admin)
         PlayerArg.literal(root, lit -> {

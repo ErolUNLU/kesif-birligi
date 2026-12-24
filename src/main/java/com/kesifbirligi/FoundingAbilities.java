@@ -157,11 +157,13 @@ final class FoundingAbilities {
         performColossalBlast(titan);
     }
 
-    /** Saldırı Titanı kükremesi, çok kalın (eklentideki gibi; kükreme parçacığı AAA Particles ister, yok). */
+    /** Saldırı Titanı kükremesi, çok kalın; eklentideki gibi başın önünde (8 blok ileri, 56 yukarı) kükreme efekti. */
     private void playVentRoar(ShifterTitan titan) {
         roarTicks = ROAR_ANIM_TICKS;
         titan.level().playSound(null, titan.getX(), titan.getY() + 30.0, titan.getZ(), Titans.sound("shifter.attack_roar"),
                 SoundSource.HOSTILE, 10.0F, 0.2F);
+        double yaw = Math.toRadians(titan.getYRot());
+        AaaFx.play(titan.level(), "roar", titan.getX() - Math.sin(yaw) * 8.0, titan.getY() + 56.0, titan.getZ() + Math.cos(yaw) * 8.0, 1.5F);
     }
 
     // ---------- Etkiler ----------

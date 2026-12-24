@@ -28,7 +28,7 @@ public class Orders {
     public static final String[] NAMES = {"Sasageyo!", "Hücum!", "Erwin'in Konuşması", "Kraliyet Çığlığı",
             "Fişek Rengi", "Savaş İçgüdüsü", "Adrenalin Patlaması", "Kapüşon",
             "Titan: Dur", "Titan: Takip", "Titan: Saldır", "Titan: Serbest", "Titanlarım", "Titan Gizliliği", "Kurucu Emirleri",
-            "Yollar: Gir/Çık", "Yollar'a Götür", "Herkesi Götür",
+            "Konak: Gir/Çık", "Konağa Götür", "Herkesi Götür",
             "Kan Yemini İste", "Kan Yeminini Kabul Et"};
     // Erwin'in konuşması sırasında zamanlı bildirimler (tick cinsinden)
     private static final int[] LINE_TICKS = {0, 80, 160, 240, 320, 380, 440, 560};

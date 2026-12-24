@@ -141,8 +141,13 @@ public final class AbilityLoadoutClient {
         TitanPowers.Power body = AbilityCatalog.bodyOf(t);
         for (int i = 0; i < 9; i++) {
             int ref = slots == null ? (page == 0 && body != null ? AbilityCatalog.ref(body, i + 1) : 0) : slots[page * 9 + i];
+            if (ref == AbilityCatalog.CRYSTAL) {
+                // Genel: Kristal Uyku (bütün titanlarda)
+                oi[i] = icon(AbilityCatalog.CRYSTAL_INFO.icon());
+                continue;
+            }
             TitanPowers.Power pw = AbilityCatalog.power(ref);
-            if (pw == null) continue;
+            if (pw == null || AbilityCatalog.get(pw, AbilityCatalog.slot(ref), form) == null) continue;
             int s = AbilityCatalog.slot(ref) - 1;
             if (pw == body) {
                 oi[i] = s < icons.length ? icons[s] : null;
@@ -246,6 +251,7 @@ public final class AbilityLoadoutClient {
         }
 
         private boolean usable(int ref) {
+            if (ref == AbilityCatalog.CRYSTAL) return true;
             TitanPowers.Power pw = AbilityCatalog.power(ref);
             if (pw == null) return false;
             AbilityCatalog.Info info = AbilityCatalog.get(pw, AbilityCatalog.slot(ref), form);
@@ -257,9 +263,7 @@ public final class AbilityLoadoutClient {
         private void drawAbility(GuiGraphics g, int ref, int x, int y, boolean highlight) {
             g.fill(x, y, x + SLOT, y + SLOT, highlight ? 0xFF2E7D4F : 0xFF202020);
             g.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, highlight ? 0xFF3E9D6F : 0xFF3A3A3A);
-            TitanPowers.Power pw = AbilityCatalog.power(ref);
-            if (pw == null) return;
-            AbilityCatalog.Info info = AbilityCatalog.get(pw, AbilityCatalog.slot(ref), form);
+            AbilityCatalog.Info info = AbilityCatalog.info(ref, form);
             if (info == null) return;
             boolean ok = usable(ref);
             g.setColor(ok ? 1.0F : 0.4F, ok ? 1.0F : 0.4F, ok ? 1.0F : 0.4F, 1.0F);
@@ -321,6 +325,17 @@ public final class AbilityLoadoutClient {
                 }
                 y += SLOT + 6;
             }
+            // Genel: bütün titanlarda çalışan yetenekler
+            g.drawString(font, "§6Genel §7(bütün titanlarda)", bx - 50, y, 0xFFFFFF);
+            y += 11;
+            {
+                int ref = AbilityCatalog.CRYSTAL, x = bx;
+                if (y + SLOT > top && y < bottom) entries.add(new int[]{ref, x, y});
+                boolean over = inList && mouseX >= x && mouseX < x + SLOT && mouseY >= y && mouseY < y + SLOT;
+                drawAbility(g, ref, x, y, held == ref);
+                if (over) hover = tooltip(ref);
+                y += SLOT + 6;
+            }
             g.disableScissor();
             maxScroll = Math.max(0, y + scroll - top - (bottom - top));
             scroll = Math.min(scroll, maxScroll);
@@ -332,6 +347,7 @@ public final class AbilityLoadoutClient {
 
         @Nullable
         private String tooltip(int ref) {
+            if (ref == AbilityCatalog.CRYSTAL) return "Genel: Kristal Uyku §7(Zırh İksiri gerekir)";
             TitanPowers.Power pw = AbilityCatalog.power(ref);
             if (pw == null) return null;
             AbilityCatalog.Info info = AbilityCatalog.get(pw, AbilityCatalog.slot(ref), form);

@@ -1,6 +1,9 @@
 package com.kesifbirligi;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.RenderType;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -12,17 +15,19 @@ import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * DAoT TestShifterTitanRenderer: modeli çizer, birinci şahısta kendi başını gizler, ense/göz kemiklerini vuruş kutularına
- * uygular ve sunucuya bildirir. Dönüşürken gövde büyüyerek belirir (DAoT ShiftFormRender'ın sadeleşmişi).
+ * uygular ve sunucuya bildirir. Dönüşürken DAoT ShiftFormRender gibi enseden dışarı köşe köşe oluşur (Savaş Çekici yerden yükselir).
  */
 public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRenderer<T> {
     private static final Map<Integer, Long> LAST_SEND = new HashMap<>();
-    /** DAoT: dönüşüm boyunca 75 tickte büyür. */
-    private static final float FORM_TICKS = 75.0F;
+    /** Şu an çizilen titanın oluşma oranı (actuallyRender'a geçer). */
+    private float formProgress = 1.0F;
 
     public ShifterTitanRenderer(EntityRendererProvider.Context context) {
         super(context, new GeoModel<T>() {
@@ -60,29 +65,40 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
         if (head != null) head.setTrackingMatrices(true);
         beforeRender(titan);
         int t = titan.transformTicks();
-        float grow = 1.0F;
-        if (t > 0) {
-            float p = Math.min(1.0F, (80 - t + partialTick) / FORM_TICKS);
-            grow = Math.max(0.05F, p * (2.0F - p));
-        }
+        long now = titan.level().getGameTime();
+        // DAoT ShiftFormRender.start: titan belirdiği an (dönüşüm 80'den geri sayar) oluşma başlar
+        if (t > 0 && !ShiftFormRender.started(titan.getId())) ShiftFormRender.start(titan.getId(), now - (80 - t));
+        formProgress = ShiftFormRender.progress(titan.getId(), now, partialTick, titan instanceof SavasCekiciTitan);
+        boolean formedFully = formProgress >= 1.0F;
         // Kurucu II: model 4,67 kat büyük çizilir; kemiklerin dünyadaki yerleri de aynı oranda ayakların etrafında açılır
         float scale = (float) titan.renderScale();
+        // DAoT ShiftSteam: dönüşürken buhar iskelet boyunca çıkar, bunun için kemiklerin dünyadaki yerleri izlenir
+        boolean steam = ShiftSteam.wants(titan);
+        List<GeoBone> bones = steam ? allBones(titan) : List.of();
+        for (GeoBone b : bones) b.setTrackingMatrices(true);
         pose.pushPose();
-        if (grow * scale != 1.0F) pose.scale(grow * scale, grow * scale, grow * scale);
+        if (scale != 1.0F) pose.scale(scale, scale, scale);
         super.render(titan, yaw, partialTick, pose, buffer, light);
         pose.popPose();
+        if (steam) {
+            Map<GeoBone, Vec3> world = ShiftSteam.newMap();
+            for (GeoBone b : bones) {
+                if (!ShiftSteam.ignored(b)) world.put(b, scaled(titan, vec(b.getWorldPosition()), scale));
+            }
+            ShiftSteam.onRender(titan, world, partialTick);
+        }
         if (head != null && firstPerson) hideHead(head, false);
-        afterRender(titan, grow >= 1.0F);
+        afterRender(titan, formedFully);
         double max = titan.partSyncRange() * titan.partSyncRange();
         double bodyMax = (titan.visualHeight() + 6.0) * (titan.visualHeight() + 6.0);
         if (head != null) {
             // DAoT ShifterHeadCameraAnchor: kamera başın bu noktasına bağlanır (büyürken ölçekle birlikte)
             Vec3 off = vec(head.getWorldPosition()).subtract(titan.position()).scale(scale);
-            if (off.lengthSqr() <= bodyMax) titan.clientHeadOffset = grow < 1.0F ? off.scale(grow) : off;
+            if (off.lengthSqr() <= bodyMax) titan.clientHeadOffset = off;
         }
-        if (mouth != null && grow >= 1.0F) titan.setClientMouth(scaled(titan, vec(mouth.getWorldPosition()), scale));
+        if (mouth != null && formedFully) titan.setClientMouth(scaled(titan, vec(mouth.getWorldPosition()), scale));
         Vec3 custom = customNapePos(titan);
-        if ((nape == null && custom == null) || eye == null || grow < 1.0F) return;
+        if ((nape == null && custom == null) || eye == null || !formedFully) return;
         Vec3 napePos = custom != null ? custom : scaled(titan, vec(nape.getWorldPosition()), scale);
         Vec3 eyePos = scaled(titan, vec(eye.getWorldPosition()), scale);
         if (napePos.distanceToSqr(titan.position()) > max || eyePos.distanceToSqr(titan.position()) > max) return;
@@ -95,6 +111,51 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
         LAST_SEND.put(titan.getId(), tick);
         if (LAST_SEND.size() > 256) LAST_SEND.clear();
         Net.CHANNEL.sendToServer(new Net.DummySync(titan.getId(), napePos.x, napePos.y, napePos.z, eyePos.x, eyePos.y, eyePos.z));
+    }
+
+    @Override
+    public void actuallyRender(PoseStack poseStack, T animatable, BakedGeoModel model, RenderType renderType, MultiBufferSource bufferSource,
+                               VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay,
+                               float red, float green, float blue, float alpha) {
+        ShiftFormRender.enterModel(animatable.getId(), model, formProgress, animatable instanceof SavasCekiciTitan);
+        try {
+            super.actuallyRender(poseStack, animatable, model, renderType, bufferSource, buffer, isReRender, partialTick, packedLight,
+                    packedOverlay, red, green, blue, alpha);
+        } finally {
+            ShiftFormRender.exitModel();
+        }
+    }
+
+    @Override
+    public void renderRecursively(PoseStack poseStack, T animatable, GeoBone bone, RenderType renderType, MultiBufferSource bufferSource,
+                                  VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay,
+                                  float red, float green, float blue, float alpha) {
+        ShiftFormRender.enterBone(poseStack, bone);
+        super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight,
+                packedOverlay, red, green, blue, alpha);
+    }
+
+    @Override
+    public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight, int packedOverlay,
+                                  float red, float green, float blue, float alpha) {
+        if (!ShiftFormRender.renderCubes(poseStack, bone, buffer, packedLight, packedOverlay, red, green, blue, alpha)) {
+            super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        }
+    }
+
+    private List<GeoBone> allBones(T titan) {
+        List<GeoBone> out = new ArrayList<>();
+        try {
+            BakedGeoModel model = getGeoModel().getBakedModel(getGeoModel().getModelResource(titan));
+            for (GeoBone b : model.topLevelBones()) collect(b, out);
+        } catch (RuntimeException ignored) {
+        }
+        return out;
+    }
+
+    private static void collect(GeoBone bone, List<GeoBone> out) {
+        out.add(bone);
+        for (GeoBone c : bone.getChildBones()) collect(c, out);
     }
 
     /** Çizimden önce (kemik izleme, gizleme). */

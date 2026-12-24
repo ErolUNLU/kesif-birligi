@@ -522,6 +522,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     private void blood(double x, double y, double z, int count) {
         ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
                 x, y, z, count, 0.4, 0.4, 0.4, 0.15);
+        // DAoT EffectPayload "blood": göz ve ense vuruşlarında kan efekti
+        if (count >= 30) AaaFx.blood(level(), x, y, z, 1.0F);
     }
 
     /** Titanı kesin olarak öldürür. */
@@ -595,7 +597,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     }
 
     private boolean validPrey(LivingEntity e) {
-        if (KurucuEmir.isFounder(e)) return false;
+        if (KurucuEmir.isFounder(e) || KristalUyku.sealed(e)) return false;
         if (e.getUUID().equals(punishTarget)) return e.isAlive();
         return e.isAlive() && !(e.getVehicle() instanceof PureTitan) && !(e.getVehicle() instanceof ShifterTitan) && !Titans.inTitanForm(e) && !isHuman(e)
                 && !e.getUUID().equals(owner);
@@ -645,8 +647,13 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             getNavigation().stop();
             setReach(-1, 0);
             Entity held = level().getEntity(getHeld());
+            boolean dropForOrder = false;
             if (!(held instanceof LivingEntity victim) || !held.isAlive() || victim.isDeadOrDying() || held.getVehicle() != this) {
                 setHeld(-1);
+            } else if (orderTarget != null && !held.getUUID().equals(orderTarget)) {
+                // Saldır emri: elindekini hemen bırakır (bir süre ona dokunmaz) ve hedefe gider
+                releaseHeldAndIgnore(200);
+                dropForOrder = true;
             } else if (owner != null && mode == STAY && orderTarget == null) {
                 // Dur emri: elinde tutar, çiğnemez
             } else if (heldTicks > 0) {
@@ -654,7 +661,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             } else if (tickCount % CHEW_INTERVAL == 0) {
                 chew(victim);
             }
-            return;
+            if (!dropForOrder) return;
         }
 
         tickPunish();

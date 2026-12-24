@@ -96,6 +96,10 @@ public class KesifBirligi {
     public static final RegistryObject<EntityType<KristalKabuk>> CRYSTAL_SHELL = ENTITIES.register("crystal_shell_warhammer",
             () -> EntityType.Builder.<KristalKabuk>of(KristalKabuk::new, MobCategory.MISC)
                     .sized(1.5F, 3.0F).fireImmune().clientTrackingRange(16).updateInterval(20).build("crystal_shell_warhammer"));
+    /** Kristal Uyku (DAoT FemaleCrystalShellEntity). */
+    public static final RegistryObject<EntityType<KristalUyku>> CRYSTAL_SLEEP = ENTITIES.register("crystal_shell_female",
+            () -> EntityType.Builder.<KristalUyku>of(KristalUyku::new, MobCategory.MISC)
+                    .sized(2.5F, 3.5F).fireImmune().clientTrackingRange(16).build("crystal_shell_female"));
     /** Savaş Çekici'nin dikeni (DAoT WarhammerSpikeEntity). */
     public static final RegistryObject<EntityType<SavasDiken>> WARHAMMER_SPIKE = ENTITIES.register("warhammer_spike",
             () -> EntityType.Builder.<SavasDiken>of(SavasDiken::new, MobCategory.MISC)
@@ -215,6 +219,10 @@ public class KesifBirligi {
     public static final RegistryObject<Item> PURE_TITAN_EGG = ITEMS.register("pure_titan_spawn_egg",
             () -> new ForgeSpawnEggItem(PURE_TITAN, 0xFFFFFF, 0xFFFFFF, new Item.Properties()) /* beyaz = DAoT resmi boyanmaz */);
 
+    public static final DeferredRegister<net.minecraft.world.effect.MobEffect> MOB_EFFECTS =
+            DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, MODID);
+    /** Bıçakla kesilen el: 3 dakika kanar, kanarken dönüşmek için ısırmaya gerek kalmaz. */
+    public static final RegistryObject<net.minecraft.world.effect.MobEffect> KANAMA = MOB_EFFECTS.register("kanama", Kanama::new);
     public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, MODID);
     public static final RegistryObject<SimpleParticleType> SIGNAL_SMOKE = PARTICLES.register("signal_smoke",
             () -> new SimpleParticleType(true));
@@ -224,6 +232,11 @@ public class KesifBirligi {
     public static final RegistryObject<SimpleParticleType> SHIFTER_TRAIL = PARTICLES.register("shifter_trail",
             () -> new SimpleParticleType(false));
     public static final RegistryObject<SimpleParticleType> PLAYER_DISMOUNT = PARTICLES.register("player_dismount",
+            () -> new SimpleParticleType(false));
+    /** DAoT ShiftSteam: dönüşümde titanın iskeleti boyunca çıkan buhar. */
+    public static final RegistryObject<SimpleParticleType> COLOSSAL_NAPE_TRAIL = PARTICLES.register("colossal_nape_trail",
+            () -> new SimpleParticleType(false));
+    public static final RegistryObject<SimpleParticleType> COLOSSAL_BODY_STEAM = PARTICLES.register("colossal_body_steam",
             () -> new SimpleParticleType(false));
     static {
         ITEMS.register("identity_reset_scroll", () -> new ResetScrollItem(new Item.Properties().stacksTo(1)));
@@ -313,6 +326,7 @@ public class KesifBirligi {
         BLOCK_ENTITIES.register(bus);
         RECIPE_SERIALIZERS.register(bus);
         PARTICLES.register(bus);
+        MOB_EFFECTS.register(bus);
         CHUNK_GENERATORS.register(bus);
         bus.addListener(KesifBirligi::attributes);
     }

@@ -59,6 +59,14 @@ public class ShiftClient {
         if (stop != null) later(PRESHIFT_TICKS / 2 + 21 + 20, stop);
     }
 
+    /** Bıçakla el kesme: sol avuç öne, sağ eldeki bıçak avucun üstünden çekilir. */
+    public static void knifeCut(int entityId) {
+        if (!ANIMATOR) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !(mc.level.getEntity(entityId) instanceof AbstractClientPlayer player)) return;
+        ShiftAnim.knifeCut(player);
+    }
+
     public static void preshift(int entityId, boolean nuke) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
@@ -70,40 +78,23 @@ public class ShiftClient {
             // DAoT TitanShiftHandler.onPreshiftStart: kamera üçüncü şahsa geçer, titandan inince eski haline döner
             ShifterView.onPreshiftStart();
         }
-        SPARKS.put(entityId, PRESHIFT_TICKS);
+        // DAoT PreshiftEffectTracker: oyuncuya bağlı preshift efekti (AAA Particles), Muazzam'da ayrıca nükleer patlama
+        AaaFx.bound(level, "preshift", "preshift_" + entityId, e, 0.4F, 0.0);
         RandomSource r = level.random;
         mc.getSoundManager().play(new SimpleSoundInstance(sound("shift.handbite"), SoundSource.PLAYERS, 1.0F, 1.0F, r, e.getX(), e.getY(), e.getZ()));
         mc.getSoundManager().play(new SimpleSoundInstance(sound("shift.chargeup"), SoundSource.PLAYERS, 1.0F, 1.0F, r, e.getX(), e.getY(), e.getZ()));
         mc.getSoundManager().play(new SimpleSoundInstance(SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 2.0F, 1.0F, r, e.getX(), e.getY(), e.getZ()));
-        if (nuke) {
-            // Muazzam: ayağının altında büyük bir parlama
-            for (int i = 0; i < 6; i++) level.addParticle(ParticleTypes.FLASH, e.getX(), e.getY() - 3.0 + i, e.getZ(), 0, 0, 0);
-            for (int i = 0; i < 40; i++) {
-                level.addParticle(ParticleTypes.LARGE_SMOKE, e.getX() + r.nextGaussian() * 2.0, e.getY() - 2.0, e.getZ() + r.nextGaussian() * 2.0,
-                        0, 0.15, 0);
-            }
-        }
+        if (nuke) AaaFx.play(level, "colossal_nuke", e.getX(), e.getY() - 3.0, e.getZ(), 1.0F);
     }
 
     public static void boom(int entityId, double x, double y, double z, int type) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) return;
-        SPARKS.remove(entityId);
-        RandomSource r = level.random;
-        if (type != 6) {
-            // DAoT shift efekti: parlama, patlama ve yükselen buhar
-            level.addParticle(ParticleTypes.FLASH, x, y + 1.0, z, 0, 0, 0);
-            level.addParticle(ParticleTypes.EXPLOSION_EMITTER, x, y + 1.0, z, 0, 0, 0);
-        } else {
-            for (int i = 0; i < 10; i++) level.addParticle(ParticleTypes.EXPLOSION_EMITTER, x + r.nextGaussian() * 3, y + i * 2.0, z + r.nextGaussian() * 3, 0, 0, 0);
-        }
-        int steam = type == 6 ? 400 : 160;
-        for (int i = 0; i < steam; i++) {
-            double h = r.nextDouble() * (type == 6 ? 40.0 : 15.0);
-            level.addParticle(ParticleTypes.CLOUD, x + r.nextGaussian() * 1.5, y + h, z + r.nextGaussian() * 1.5,
-                    r.nextGaussian() * 0.05, 0.05 + r.nextDouble() * 0.1, r.nextGaussian() * 0.05);
-        }
+        // DAoT TitanShiftSoundHandler.onTitanSpawn: shift efekti (Muazzam hariç), titan belirince üstünde duman
+        AaaFx.stopNamed("preshift", "preshift_" + entityId);
+        if (type != 6) AaaFx.play(level, "shift", x, y + 1.0, z, 0.5F);
+        SPARKS.put(entityId, 40);
         double dist = mc.player.position().distanceTo(new net.minecraft.world.phys.Vec3(x, y, z));
         if (dist > 1000.0) return;
         // Ses uzaklıkla gecikir (saniyede 200 blok), DAoT TitanShiftSoundHandler
@@ -151,18 +142,15 @@ public class ShiftClient {
                 r.run();
             }
         }
-        // Ön dönüşüm: vücudun etrafında elektrik kıvılcımları
+        // DAoT pendingSmokeEffects: dönüşen oyuncunun titanı belirince titana bağlı duman (60 blok yukarıda)
         SPARKS.entrySet().removeIf(e -> {
             Entity ent = mc.level.getEntity(e.getKey());
-            if (ent == null || e.getValue() <= 0) return true;
-            e.setValue(e.getValue() - 1);
-            RandomSource r = mc.level.random;
-            for (int i = 0; i < 4; i++) {
-                mc.level.addParticle(ParticleTypes.ELECTRIC_SPARK, ent.getX() + r.nextGaussian() * 0.5, ent.getY() + r.nextDouble() * 2.0,
-                        ent.getZ() + r.nextGaussian() * 0.5, r.nextGaussian() * 0.2, r.nextGaussian() * 0.2, r.nextGaussian() * 0.2);
+            if (ent != null && ent.getVehicle() instanceof ShifterTitan titan) {
+                AaaFx.bound(mc.level, "smoke", titan, 1.0F, 60.0);
+                return true;
             }
-            if (r.nextInt(3) == 0) mc.level.addParticle(ParticleTypes.CLOUD, ent.getX(), ent.getY() + 1.0, ent.getZ(), 0, 0.05, 0);
-            return false;
+            e.setValue(e.getValue() - 1);
+            return e.getValue() <= 0;
         });
     }
 }

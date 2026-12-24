@@ -1770,6 +1770,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (level() instanceof ServerLevel sl) {
             sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
                     at.getX(), at.getY() + 0.25, at.getZ(), count, 0.4, 0.5, 0.4, 0.1);
+            AaaFx.blood(sl, at.getX(), at.getY(), at.getZ(), 1.0F);
         }
     }
 
@@ -1931,7 +1932,6 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (t > 0) setTransformTicks(t - 1);
         tickJump();
         if (level().isClientSide()) {
-            clientSteam();
             clientTickAbilities();
             return;
         }
@@ -2110,16 +2110,6 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             float size = Math.min(1.5F, visualHeight() / 15.0F);
             Net.CHANNEL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p),
                     new Net.Shake(8, size * size * falloff * falloff * (p.getVehicle() == this ? 0.4F : 0.8F)));
-        }
-    }
-
-    /** İstemci: dönüşürken gövdeden buhar. */
-    private void clientSteam() {
-        if (!isTransforming()) return;
-        for (int i = 0; i < 6; i++) {
-            double h = random.nextDouble() * visualHeight();
-            level().addParticle(ParticleTypes.CLOUD, getX() + random.nextGaussian() * 1.2, getY() + h, getZ() + random.nextGaussian() * 1.2,
-                    0.0, 0.05 + random.nextDouble() * 0.05, 0.0);
         }
     }
 

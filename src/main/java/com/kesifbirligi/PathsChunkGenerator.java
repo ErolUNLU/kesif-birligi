@@ -204,6 +204,6 @@ public class PathsChunkGenerator extends ChunkGenerator {
 
     @Override
     public void addDebugScreenInfo(List<String> info, RandomState random, BlockPos pos) {
-        info.add("Yollar Boyutu");
+        info.add("Ymir'in Konağı Boyutu");
     }
 }

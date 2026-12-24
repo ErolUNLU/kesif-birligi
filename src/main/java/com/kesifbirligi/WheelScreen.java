@@ -21,7 +21,7 @@ public class WheelScreen extends Screen {
     private static final String[][] LABELS = {{"Sasageyo!"}, {"Hücum!"}, {"Erwin'in", "Sözü"}, {"Kraliyet", "Çığlığı"},
             {"Fişek", "Rengi"}, {"Savaş", "İçgüdüsü"}, {"Adrenalin"}, {"Kapüşon"},
             {"Dur"}, {"Takip"}, {"Saldır"}, {"Serbest"}, {"Titanlarım"}, {"Gizlilik"}, {"Kurucu", "Emirleri"},
-            {"Yollar", "Gir/Çık"}, {"Yollar'a", "Götür"}, {"Herkesi", "Götür"}, {"Kan Yemini", "İste"}, {"Yemini", "Kabul Et"}};
+            {"Konak", "Gir/Çık"}, {"Konağa", "Götür"}, {"Herkesi", "Götür"}, {"Kan Yemini", "İste"}, {"Yemini", "Kabul Et"}};
 
     private final Net.Wheel data;
     private final List<Integer> ids = new ArrayList<>();

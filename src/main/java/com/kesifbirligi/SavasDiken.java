@@ -214,6 +214,8 @@ public class SavasDiken extends Entity implements GeoEntity {
                 sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), getX(), getY(), getZ(), 40, 0.8, 0.5, 0.8, 0.15);
             }
             sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.5, getZ(), 5, 0.5, 0.3, 0.5, 0.02);
+            // DAoT WarhammerSpikeRenderer: saplama dikeninde spike_emerge efekti
+            if (isImpale()) AaaFx.play(sl, "spike_emerge", getX(), getY(), getZ(), 1.0F);
         }
         computeDirection();
         if (age >= 0 && age <= growTicks() && sl.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) flingBlocks(sl, age);

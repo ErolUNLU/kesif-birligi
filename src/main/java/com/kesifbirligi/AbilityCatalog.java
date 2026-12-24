@@ -15,6 +15,18 @@ public final class AbilityCatalog {
     private AbilityCatalog() {
     }
 
+    /** Genel yetenek (bütün titanlarda): Kristal Uyku. Bir güce bağlı değil. */
+    public static final int CRYSTAL = 990;
+    public static final Info CRYSTAL_INFO = new Info("Kristal Uyku", "ability_titan_crystal_cocoon", null, true, false);
+
+    /** Herhangi bir yuva değerinin bilgisi (genel yetenekler dahil). */
+    @Nullable
+    public static Info info(int ref, int form) {
+        if (ref == CRYSTAL) return CRYSTAL_INFO;
+        TitanPowers.Power pw = power(ref);
+        return pw == null ? null : get(pw, slot(ref), form);
+    }
+
     public static int ref(TitanPowers.Power p, int slot) {
         return p.ordinal() * 10 + slot;
     }
@@ -91,7 +103,6 @@ public final class AbilityCatalog {
                 case 4 -> cross("Delici Dikenler", "ability_titan_piercing_thorns", null, false);
                 case 5 -> cross("Diken Tarlası", "ability_titan_spike_field", null, false);
                 case 6 -> cross("Sert Blok", "ability_titan_hardened_block", null, false);
-                case 7 -> body("Kontrol Merkezi", "ability_titan_control_center", null);
                 case 8 -> cross("Dev Diken", "abilities_titan_giant_spike", null, false);
                 case 9 -> body("Çekiç Çağır", "abilities_titan_summon_hammer", null);
                 default -> null;

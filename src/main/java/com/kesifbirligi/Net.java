@@ -94,6 +94,15 @@ public class Net {
     /** Yetenek yerleşimi (sunucu -> istemci): 18 yuva, güçler (alındığı sırayla), Kurucu bedeni. */
     public record LoadoutSync(int[] slots, int[] powers, int kurucuForm, int body, boolean bodySelect) {}
 
+    /** Admin titan paneli: her güç bir satır; awake -1 yok, 0 uyumadı, 1 uyandı, 2 kraliyet kanı; crystal -1 yok. */
+    public record PanelRow(int power, String holder, boolean villager, boolean online, int order, String variant, int awake, int crystal) {}
+
+    public record PanelPlayer(java.util.UUID id, String name, int[] powers) {}
+
+    public record PanelData(List<PanelRow> rows, List<PanelPlayer> players) {}
+
+    public record PanelAction(int action, int power, java.util.UUID target) {}
+
     /** Başka gücün yeteneklerinin ekran bilgisi: dörtlüler halinde ref, kalan, toplam, açık. */
     public record CrossHud(int[] data) {}
 
@@ -114,6 +123,8 @@ public class Net {
     public record DummySync(int id, double nx, double ny, double nz, double ex, double ey, double ez) {}
 
     public record ShiftBite(int entityId) {}
+    /** Bıçakla el kesme animasyonu. */
+    public record KnifeCut(int entityId) {}
 
     public record ShiftPreshift(int entityId, boolean nuke) {}
 
@@ -377,6 +388,44 @@ public class Net {
             ctx.get().enqueueWork(() -> {
                 if (p != null) AbilityLoadout.set(p, m.slots());
             });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(48, PanelData.class, (m, buf) -> {
+            buf.writeCollection(m.rows(), (b, r) -> {
+                b.writeVarInt(r.power());
+                b.writeUtf(r.holder());
+                b.writeBoolean(r.villager());
+                b.writeBoolean(r.online());
+                b.writeVarInt(r.order());
+                b.writeUtf(r.variant());
+                b.writeVarInt(r.awake() + 1);
+                b.writeVarInt(r.crystal() + 1);
+            });
+            buf.writeCollection(m.players(), (b, pl) -> {
+                b.writeUUID(pl.id());
+                b.writeUtf(pl.name());
+                b.writeVarIntArray(pl.powers());
+            });
+        }, buf -> new PanelData(
+                buf.readList(b -> new PanelRow(b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readVarInt(), b.readUtf(),
+                        b.readVarInt() - 1, b.readVarInt() - 1)),
+                buf.readList(b -> new PanelPlayer(b.readUUID(), b.readUtf(), b.readVarIntArray(32)))), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> AdminPanelClient.open(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(49, PanelAction.class, (m, buf) -> {
+            buf.writeVarInt(m.action());
+            buf.writeVarInt(m.power());
+            buf.writeUUID(m.target());
+        }, buf -> new PanelAction(buf.readVarInt(), buf.readVarInt(), buf.readUUID()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> {
+                if (p != null) AdminPanel.action(p, m.action(), m.power(), m.target());
+            });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(50, KnifeCut.class, (m, buf) -> buf.writeVarInt(m.entityId()), buf -> new KnifeCut(buf.readVarInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ShiftClient.knifeCut(m.entityId())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(47, CrossHud.class, (m, buf) -> buf.writeVarIntArray(m.data()), buf -> new CrossHud(buf.readVarIntArray(512)), (m, ctx) -> {

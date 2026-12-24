@@ -93,7 +93,7 @@ public class ShiftEffect {
         }
         if (Titans.inTitanForm(p) || Titans.isTransforming(p)) return;
         if (Paths.inPaths(p)) {
-            p.displayClientMessage(Component.literal("§c✖ Yollar'da titana dönüşülemez."), true);
+            p.displayClientMessage(Component.literal("§c✖ Ymir'in Konağı'nda titana dönüşülemez."), true);
             return;
         }
         MobEffectInstance weak = p.getEffect(MobEffects.WEAKNESS);
@@ -110,7 +110,16 @@ public class ShiftEffect {
         ShifterStamina.set(p, stamina - max * cost);
         int type = type(powers);
         boolean nuke = type == 6 && !ShifterStamina.stealth(p);
-        PENDING.put(p.getUUID(), new Pending(type, nuke, p.position()));
+        Pending pending = new Pending(type, nuke, p.position());
+        PENDING.put(p.getUUID(), pending);
+        if (Kanama.bleeding(p)) {
+            // Bıçakla kesilmiş el zaten kanıyor: ısırmadan hemen ön dönüşüm
+            p.removeEffect(KesifBirligi.KANAMA.get());
+            preshift(p, pending);
+            pending.preshifted = true;
+            pending.ticks = PRESHIFT_TICKS;
+            return;
+        }
         // El ısırma animasyonu: kendisi ve çevresindekiler görür
         Net.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), new Net.ShiftBite(p.getId()));
     }

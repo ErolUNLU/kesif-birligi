@@ -73,6 +73,10 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     private static final EntityDataAccessor<Integer> FOUNDER_CMD = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     /** Kurucu emrinin hedefinin yeri (Gel: Kurucu, Saldır: hedef). */
     private static final EntityDataAccessor<org.joml.Vector3f> FOUNDER_POS = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.VECTOR3);
+    /** Bedenin sahibine göre bonuslar (sunucu ilk tikte hesaplar, istemci hız için okur). */
+    private static final EntityDataAccessor<Integer> BONUS = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    /** Uyanmış Kurucu ve ikinci güç bonusları: Saldırı +%20 vuruş, Zırhlı -%15 titan hasarı, Savaş -%25 kristal dayanıklılığı, Çene +%10 koşu, Kurucu -%25 dönüşüm bedeli. */
+    public static final int B_AWAKE = 1, B_SALDIRI = 2, B_ZIRHLI = 4, B_SAVAS = 8, B_CENE = 16, B_KURUCU = 32;
     /** Başka bir gücün bu bedende kullanılan yetenekleri: 1 hücum (Zırhlı), 2 bilinç aktarımı (Zırhlı). */
     private static final EntityDataAccessor<Integer> CROSS_FLAGS = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     /** Hücumda koşulan tik (hız 200 tikte 1,5 kata çıkar). */
@@ -149,7 +153,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             FALLING = 64, LANDING = 128, JUMPING = 256, LOW_STAMINA = 512, RUNNING = 1024, BLINDED = 2048, SLIDING = 4096,
             IMPALED = 8192, KNOCKED = 16384;
     /** DAoT varsayılanları (ModConfig): saldırı 15 hasar, 14 blok menzil; oyuncuya en fazla 8. */
-    private static final float ATTACK_DAMAGE = 15.0F, PLAYER_DAMAGE_CAP = 8.0F;
+    private static final float ATTACK_DAMAGE = 15.0F, PLAYER_DAMAGE_CAP = 8.0F, TITAN_LIGHT = 8.0F, TITAN_HEAVY = 15.0F;
     private static final double ATTACK_RANGE = 14.0;
     /** Boş kalan beden 60 saniyede buharlaşır. */
     private static final long DESPAWN_TICKS = 1200L;
@@ -248,6 +252,38 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     protected abstract float damageMultiplier();
 
+    /** Başka titanlara vuruşların çarpanı (Saldırı 1.5, Zırhlı 1.25, Çene 0.75). */
+    protected float titanMultiplier() {
+        return damageMultiplier();
+    }
+
+    public boolean bonus(int bit) {
+        return (entityData.get(BONUS) & bit) != 0;
+    }
+
+    /** Bu bedenin ait olduğu titan gücü. */
+    public TitanPowers.Power bodyPowerOf() {
+        if (this instanceof YmirTitan || this instanceof KurucuTitan) return TitanPowers.Power.KURUCU;
+        if (this instanceof SavasCekiciTitan) return TitanPowers.Power.SAVAS_CEKICI;
+        if (this instanceof JawTitan) return TitanPowers.Power.CENE;
+        if (this instanceof ZirhliTitan) return TitanPowers.Power.ZIRHLI;
+        return TitanPowers.Power.SALDIRI;
+    }
+
+    private int computeBonus() {
+        if (getShifter() == null || getServer() == null) return 0;
+        java.util.List<TitanPowers.Power> held = Titans.powersOf(getServer(), getShifter());
+        TitanPowers.Power own = bodyPowerOf();
+        int b = 0;
+        if (held.contains(TitanPowers.Power.KURUCU) && KurucuEmir.awakened(getServer(), getShifter())) b |= B_AWAKE;
+        if (own != TitanPowers.Power.SALDIRI && held.contains(TitanPowers.Power.SALDIRI)) b |= B_SALDIRI;
+        if (own != TitanPowers.Power.ZIRHLI && held.contains(TitanPowers.Power.ZIRHLI)) b |= B_ZIRHLI;
+        if (own != TitanPowers.Power.SAVAS_CEKICI && held.contains(TitanPowers.Power.SAVAS_CEKICI)) b |= B_SAVAS;
+        if (own != TitanPowers.Power.CENE && held.contains(TitanPowers.Power.CENE)) b |= B_CENE;
+        if (own != TitanPowers.Power.KURUCU && held.contains(TitanPowers.Power.KURUCU)) b |= B_KURUCU;
+        return b;
+    }
+
     protected abstract double reachScale();
 
     /** Eğilebilir mi (Saldırı titanı eğilir, Çene eğilmez). */
@@ -322,7 +358,20 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (!(e instanceof LivingEntity) || !e.isAlive()) return false;
         if (e instanceof PureTitan || e instanceof ShifterTitan || e instanceof TitanDummy) return false;
         if (e instanceof Player p && p.isSpectator()) return false;
+        if (KristalUyku.sealed(e)) return false; // kristale gömülü tutulamaz
         return !(e.getVehicle() instanceof ShifterTitan) && !(e.getVehicle() instanceof PureTitan);
+    }
+
+    /**
+     * Tutma önceliği: 2 yorgun düşmüş (ya da istemsiz dönüşümü kapalı) titan kullanıcısı, 1 gücü olan köylü, 0 diğerleri.
+     */
+    protected static int grabPriority(Entity e) {
+        if (e.getServer() == null || Titans.powersOf(e.getServer(), e.getUUID()).isEmpty()) return 0;
+        if (e instanceof ServerPlayer sp) {
+            net.minecraft.world.effect.MobEffectInstance tired = sp.getEffect(net.minecraft.world.effect.MobEffects.WEAKNESS);
+            return tired != null && tired.getAmplifier() >= 4 || !AbilityLoadout.involuntary(sp) ? 2 : 0;
+        }
+        return Titans.isVillagerLike(e) ? 1 : 0;
     }
 
     /** Tutulan varlık bırakılmış olsa da tutuluyor sayılır (DAoT: yerken ağza düşen). */
@@ -655,6 +704,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         entityData.define(CROSS_CHARGE, 0);
         entityData.define(CROSS_ANIM, 0);
         entityData.define(FOUNDER_POS, new org.joml.Vector3f());
+        entityData.define(BONUS, 0);
     }
 
     protected boolean flag(int bit) {
@@ -920,7 +970,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             Vec3 to = new Vec3(e.getX() - getX(), 0.0, e.getZ() - getZ());
             Vec3 push = to.lengthSqr() < 1.0E-4 ? Vec3.ZERO : to.normalize().scale(0.6);
             if (e instanceof PureTitan pure) {
-                pure.hitByShifter(this, true);
+                pure.napeKill(this);
             } else {
                 living.hurt(damageSources().mobAttack(this), 15.0F);
                 living.setDeltaMovement(living.getDeltaMovement().add(push.x, 0.3, push.z));
@@ -963,7 +1013,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             if (dist <= 0.0 || dist >= 20.0) continue;
             // DAoT: dönüşüm patlaması 20 blok içindeki saf titanları öldürür
             if (e instanceof PureTitan pure) {
-                pure.hitByShifter(this, true);
+                pure.napeKill(this);
                 continue;
             }
             double k = (20.0 - dist) / 20.0;
@@ -1072,7 +1122,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     protected float getRiddenSpeed(Player player) {
         boolean run = isRunning() && !isTitanCrouching() && !(isTitanAttacking() && fullBodyAttack(attackNumber()));
         if (founderLocked()) run = founderPos().subtract(position()).horizontalDistance() > 40.0 && runSpeed() > walkSpeed();
-        double target = isTitanCrouching() ? walkSpeed() * 0.5 : run ? runSpeed() : walkSpeed();
+        double target = isTitanCrouching() ? walkSpeed() * 0.5 : run ? runSpeed() * (bonus(B_CENE) ? 1.1 : 1.0) : walkSpeed();
         if (run && crossFlag(CROSS_BREACH)) target = target * (1.0 + 0.5 * Math.min(1.0, crossCharge() / 200.0));
         double step = speedLerp();
         currentSpeed = currentSpeed < target ? Math.min(currentSpeed + step, target) : Math.max(currentSpeed - step, target);
@@ -1210,10 +1260,17 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     public void triggerAttack() {
         if (knockedInput()) return;
         if (isDefeated() || isIncapacitated() || isTransforming() || isDismounting() || attackCooldown > 0) return;
-        // DAoT: ağzında/elinde biri varken sol tık kombo başlatmaz
-        if (isGrabbing()) return;
+        // DAoT: ağzında/elinde biri varken sol tık kombo başlatmaz; Shift + sol tık yer
+        if (isGrabbing()) {
+            if (crouchHeld()) eatHeld();
+            return;
+        }
         int next = nextComboAttack();
         beginAttack(next, attackTicks(next));
+    }
+
+    /** Tutulanı yeme (Shift + sol tık): Çene ve Savaş Çekici'nin kristal pençesi. */
+    protected void eatHeld() {
     }
 
     /** Kombodaki sıradaki vuruş (1, 2, ...). */
@@ -1396,9 +1453,11 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
                 pure.hitByShifter(this, pure.napeWithin(box) && napeInFront(pure, forward, range));
                 continue;
             }
-            float dmg = ATTACK_DAMAGE;
-            if (target instanceof ShifterTitan) dmg = num3() ? ATTACK_DAMAGE * 2.0F / 3.0F : ATTACK_DAMAGE / 3.0F;
-            dmg *= damageMultiplier();
+            float dmg;
+            // Titanlara: hafif 8, ağır 15 (bedenin titan çarpanıyla); diğer canlılara eskisi gibi
+            if (target instanceof ShifterTitan) dmg = (num3() ? TITAN_HEAVY : TITAN_LIGHT) * titanMultiplier();
+            else dmg = ATTACK_DAMAGE * damageMultiplier();
+            if (bonus(B_SALDIRI)) dmg *= 1.2F;
             if (jab && target instanceof ShifterTitan) dmg *= 2.0F;
             if (isArmsHardened() && (num == 1 || num == 2 || jab)) dmg *= 2.0F;
             boolean blocked = armedBlock(target);
@@ -1563,6 +1622,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             KurucuEmir.founderBodyHit(this, attacker);
             float scaled = titanDamageScale(attacker, amount);
             if (crossBreachFront(attacker)) scaled *= 0.2F;
+            if (bonus(B_ZIRHLI)) scaled *= 0.85F;
             takeTitanDamage(scaled, attacker);
             // DAoT: başka bir titanın vuruşunda sendeler ve bir saniye yavaşlar
             if (!isDefeated()) {
@@ -1914,6 +1974,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             // Her ek titan gücü bedene %10 can ve biraz daha hızlı iyileşme verir
             extraPowers = 0;
             if (getShifter() != null && getServer() != null) extraPowers = Math.max(0, Titans.powersOf(getServer(), getShifter()).size() - 1);
+            entityData.set(BONUS, computeBonus());
             double hp = configHealth() * (1.0 + 0.1 * extraPowers);
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
             setHealth((float) hp);

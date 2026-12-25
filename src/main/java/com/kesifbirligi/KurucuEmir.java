@@ -391,6 +391,19 @@ public final class KurucuEmir {
         }
     }
 
+    /**
+     * Kaydedilmiş Kurucu emriyle yüklenen saf titan: Kurucu çevrimiçi ve emredebiliyorsa emir listesine geri eklenir.
+     * false dönerse titan emirden çıkmalıdır.
+     */
+    public static boolean reclaim(PureTitan t, UUID founder) {
+        MinecraftServer server = t.getServer();
+        if (server == null) return false;
+        ServerPlayer p = server.getPlayerList().getPlayer(founder);
+        if (p == null || !p.isAlive() || !holdsFounding(p) || !isRoyal(p)) return false;
+        state(p).controlled.add(t.getUUID());
+        return true;
+    }
+
     private static void releaseAll(MinecraftServer server, UUID founder, State s) {
         for (UUID id : s.controlled) release(find(server, id), founder);
         s.controlled.clear();

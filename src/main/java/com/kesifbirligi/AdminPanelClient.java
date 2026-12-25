@@ -31,7 +31,7 @@ public final class AdminPanelClient {
     }
 
     static class PanelScreen extends Screen {
-        private static final int ROW = 30, TOP = 24, LIST_LINE = 11, PICK_ROW = 22;
+        private static final int ROW = 30, TOP = 24, LIST_LINE = 20, PICK_ROW = 22;
         Net.PanelData data;
         /** Ver için oyuncu seçilen güç (-1 yok). */
         private int picking = -1;
@@ -52,12 +52,12 @@ public final class AdminPanelClient {
         }
 
         private int buttonW() {
-            return w() < 440 ? 44 : 54;
+            return w() < 460 ? 40 : 50;
         }
 
         /** Düğme sütununun başladığı x. */
         private int buttonsX() {
-            return left() + w() - 4 * (buttonW() + 2);
+            return left() + w() - 5 * (buttonW() + 2);
         }
 
         private int rowsEnd() {
@@ -119,6 +119,14 @@ public final class AdminPanelClient {
                             b -> send(AdminPanel.AWAKEN, r.power(), null)).bounds(x + 3 * (bw + 2), by, bw, 18).build();
                     awaken.active = has && !r.villager() && (r.awake() == 0 || r.awake() == 1);
                     addRenderableWidget(awaken);
+                    // Savaş Çekici bedeninde koza mı ense mi (görünen durumun tersine geçer)
+                    boolean inBody = r.nape() == 1 || r.nape() == 3;
+                    Button nape = Button.builder(Component.literal(inBody ? "Ense" : "Koza"), b -> send(AdminPanel.NAPE, r.power(), null))
+                            .bounds(x + 4 * (bw + 2), by, bw, 18).build();
+                    nape.active = has && r.nape() >= 0 && r.online();
+                    nape.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                            "Savaş Çekici bedenine dönüşünce ense bedende mi olsun yoksa koza mı çıksın. Tıklayınca değişir.")));
+                    addRenderableWidget(nape);
                 }
                 y += ROW;
             }
@@ -142,6 +150,29 @@ public final class AdminPanelClient {
                         picking = -1;
                         scroll = 0;
                     }).bounds(bx, by, cw - 4, 18).build());
+                }
+            }
+            if (picking < 0) {
+                // Gücü olanlar listesi: sertleşme ve kristal kırma düğmeleri
+                int ly = listTop(), index = 0, shown = 0;
+                for (Net.PanelPlayer pl : data.players()) {
+                    if (pl.powers().length == 0) continue;
+                    if (index++ < scroll) continue;
+                    if (shown >= listVisible()) break;
+                    String hard = pl.hardening() == 2 ? "§bDoğuştan" : pl.hardening() == 1 ? "§aSertleşme" : "§7Sertleşme yok";
+                    Button hb = Button.builder(Component.literal(hard), b -> send(AdminPanel.HARDENING, 0, pl.id()))
+                            .bounds(left() + w() - 172, ly, 96, 18).build();
+                    hb.active = pl.hardening() != 2;
+                    hb.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(pl.hardening() == 2
+                            ? "Savaş Çekici ve uyanmış Kurucu sertleşmeyi doğuştan bilir."
+                            : "Sertleşme yeteneği (Zırh İksiri ile açılan). Tıklayınca açılır/kapanır.")));
+                    addRenderableWidget(hb);
+                    if (pl.sealed()) {
+                        addRenderableWidget(Button.builder(Component.literal("§bKristali Kır"), b -> send(AdminPanel.BREAK_CRYSTAL, 0, pl.id()))
+                                .bounds(left() + w() - 74, ly, 74, 18).build());
+                    }
+                    ly += LIST_LINE;
+                    shown++;
                 }
             }
             addRenderableWidget(Button.builder(Component.literal("Kapat"), b -> onClose()).bounds(width / 2 - 50, height - 24, 100, 20).build());
@@ -178,6 +209,8 @@ public final class AdminPanelClient {
                     else if (r.awake() == 2) d.append(" §8· §6kraliyet");
                     else if (r.awake() == 0) d.append(" §8· §7uyanmamış");
                     if (r.crystal() >= 0) d.append(" §8· §bkristal ").append(r.crystal()).append(" sn");
+                    if (r.nape() >= 0) d.append(" §8· §7Savaş Çekici'nde: §f").append(r.nape() % 2 == 1 ? "ense" : "koza")
+                            .append(r.nape() >= 2 ? " §7(seçili)" : " §8(otomatik)");
                     g.drawString(font, fit(d.toString(), textMax), textX, y + 17, 0xFFFFFF);
                 }
                 y += ROW;
@@ -197,7 +230,8 @@ public final class AdminPanelClient {
                         if (i > 0) sb.append(" §8→ §7");
                         sb.append(powerName(pl.powers()[i]));
                     }
-                    g.drawString(font, fit(sb.toString(), w - 8), l + 4, ly, 0xFFFFFF);
+                    if (pl.sealed()) sb.append(" §b(Kristal Uyku)");
+                    g.drawString(font, fit(sb.toString(), w - 180), l + 4, ly + 5, 0xFFFFFF);
                     ly += LIST_LINE;
                     shown++;
                 }

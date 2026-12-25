@@ -85,6 +85,11 @@ public class KurucuDevTitan extends KurucuTitan implements KurucuEmir.Founder {
     }
 
     @Override
+    protected double configHealth() {
+        return 1500.0;
+    }
+
+    @Override
     protected double reachScale() {
         return 4.666666666666667;
     }

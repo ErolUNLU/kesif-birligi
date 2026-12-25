@@ -352,6 +352,14 @@ public class SavasDiken extends Entity implements GeoEntity {
         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 5, 255, false, false));
         if (target instanceof ShifterTitan t && !t.isImpaled()) t.setImpaled(true);
         if (target.getControllingPassenger() instanceof Player p) p.hurtMarked = true;
+        // Saplanan her 2 saniyede bir hasar alır: titanlar 40, diğerleri 10 (oyuncular en çok 8)
+        if (age > 35 && age % 40 == 0) {
+            java.util.UUID owner = entityData.get(OWNER).orElse(null);
+            net.minecraft.world.entity.player.Player op = owner == null ? null : sl.getPlayerByUUID(owner);
+            Entity source = op != null && op.getVehicle() instanceof ShifterTitan ot ? ot : op;
+            float dmg = target instanceof ShifterTitan ? 40.0F : target instanceof Player ? 8.0F : 10.0F;
+            target.hurt(source instanceof LivingEntity le ? sl.damageSources().mobAttack(le) : sl.damageSources().generic(), dmg);
+        }
         if (age % 5 == 0) {
             sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()), target.getX(), target.getY(),
                     target.getZ(), 5, 0.3, 0.3, 0.3, 0.02);

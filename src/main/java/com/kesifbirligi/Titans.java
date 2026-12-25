@@ -375,25 +375,50 @@ public class Titans {
             DEATH_HOLD.remove(p.getUUID());
             return;
         }
-        // Titan gücü olan köylü öldü: gücü olan biri öldürdüyse güçleri ona, yoksa güç halefine geçer
+        // Titan gücü olan köylü öldü: güç sadece yenerek alınır; yenmeden öldüyse güç halefine geçer
         boolean eaten = event.getSource().getEntity() instanceof PureTitan || event.getSource().getDirectEntity() instanceof PureTitan
-                || e.getVehicle() instanceof PureTitan;
+                || e.getVehicle() instanceof PureTitan || EATER.containsKey(e.getUUID());
         if (isVillagerLike(e) && e.getServer() != null && !eaten && !powersOf(e.getServer(), e.getUUID()).isEmpty()) {
-            ServerPlayer killer = poweredKiller(event.getSource(), e);
-            if (killer != null) takePowers(e, killer, " §6titan gücü olan " + e.getName().getString() + "'i öldürüp gücünü aldı! ");
-            else successor(e);
+            successor(e);
         }
     }
 
-    /** Öldüren: titan gücü olan oyuncu ya da onun yönettiği titan (dikenler dahil). */
-    @Nullable
-    private static ServerPlayer poweredKiller(net.minecraft.world.damagesource.DamageSource source, LivingEntity victim) {
-        Entity e = source.getEntity();
-        ServerPlayer killer = null;
-        if (e instanceof ServerPlayer sp) killer = sp;
-        else if (e instanceof ShifterTitan st && st.getControllingPassenger() instanceof ServerPlayer sp && st.isShifter(sp)) killer = sp;
-        if (killer == null || killer == victim || powersOf(killer.server, killer.getUUID()).isEmpty()) return null;
-        return killer;
+    /** Şu an bir titan kullanıcısı tarafından yenen -> yiyen oyuncu. */
+    private static final Map<UUID, UUID> EATER = new HashMap<>();
+
+    /**
+     * Titan bedenindeki oyuncunun yemesi. Yenen titan gücü taşıyorsa (köylü, yorgun düşmüş ya da istemsiz dönüşümü kapalı
+     * oyuncu) ölür ve bütün güçleri yiyene geçer; dönüşebilen biri istemsiz dönüşümle kurtulabilir.
+     */
+    public static void eat(ShifterTitan titan, LivingEntity victim, float damage) {
+        MinecraftServer server = titan.getServer();
+        ServerPlayer eater = titan.getControllingPassenger() instanceof ServerPlayer sp && titan.isShifter(sp) ? sp : null;
+        boolean holder = server != null && !powersOf(server, victim.getUUID()).isEmpty();
+        if (eater == null || !holder) {
+            victim.hurt(titan.damageSources().mobAttack(titan), damage);
+            return;
+        }
+        EATER.put(victim.getUUID(), eater.getUUID());
+        try {
+            victim.invulnerableTime = 0;
+            victim.hurt(titan.damageSources().mobAttack(titan), Math.max(damage, victim.getMaxHealth() * 10.0F));
+        } finally {
+            EATER.remove(victim.getUUID());
+        }
+    }
+
+    /** Yenerek öldürülen titan gücü sahibinin güçleri yiyene geçer. */
+    @SubscribeEvent
+    public static void eatenOnDeath(LivingDeathEvent event) {
+        if (event.isCanceled()) return;
+        LivingEntity victim = event.getEntity();
+        UUID eaterId = EATER.get(victim.getUUID());
+        MinecraftServer server = victim.getServer();
+        if (eaterId == null || server == null) return;
+        ServerPlayer eater = server.getPlayerList().getPlayer(eaterId);
+        if (eater == null || powersOf(server, victim.getUUID()).isEmpty()) return;
+        String who = victim instanceof ServerPlayer ? rpName(server, victim.getUUID()) : victim.getName().getString();
+        takePowers(victim, eater, " §6" + who + "'i yiyip gücünü aldı! ");
     }
 
     /** Ölenin bütün güçleri, alındığı sırayla öldürenin güçlerinin arkasına geçer. */
@@ -454,27 +479,11 @@ public class Titans {
     public static void heirOnDeath(LivingDeathEvent event) {
         if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer victim)) return;
         if (powersOf(victim.server, victim.getUUID()).isEmpty() || KristalUyku.sealed(victim)) return;
-        // Saf titan yiyorsa güçler yiyene geçer (PureTitan devralma)
+        // Saf titan ya da titan kullanıcısı yiyorsa güçler yiyene geçer
+        if (EATER.containsKey(victim.getUUID())) return;
         if (event.getSource().getEntity() instanceof PureTitan || event.getSource().getDirectEntity() instanceof PureTitan
                 || victim.getVehicle() instanceof PureTitan) return;
         successor(victim);
-    }
-
-    /**
-     * Yenik düşüp yorgun kalan (Halsizlik V) titan kullanıcısını başka bir titan kullanıcısı öldürürse ölenin bütün güçleri,
-     * alındığı sırayla öldürenin güçlerinin arkasına geçer. Gücü olmayan biri öldürürse bir şey olmaz.
-     */
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public static void exhaustedKill(LivingDeathEvent event) {
-        if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer victim)) return;
-        MinecraftServer server = victim.server;
-        if (powersOf(server, victim.getUUID()).isEmpty()) return;
-        net.minecraft.world.effect.MobEffectInstance tired = victim.getEffect(MobEffects.WEAKNESS);
-        if (tired == null || tired.getAmplifier() < 4 || KristalUyku.sealed(victim)) return;
-        if (event.getSource().getDirectEntity() instanceof PureTitan) return; // saf titan yiyor: güç yiyene geçer
-        ServerPlayer killer = poweredKiller(event.getSource(), victim);
-        if (killer == null) return;
-        takePowers(victim, killer, " §6yorgun düşen " + rpName(server, victim.getUUID()) + "'i öldürüp güçlerini aldı! ");
     }
 
     /** Vanilla ya da MCA köylüsü. */
@@ -604,6 +613,16 @@ public class Titans {
      * Saf titan, titan gücü taşıyan birini yedi. İçinde insan varsa insan haline döner ve gücü alır (Ymir, Falco gibi).
      * İçinde insan yoksa titan gücü taşıyan bir köylüye dönüşür.
      */
+    /** Sertleşme yetenekleri açık mı: Zırh İksiri içmiş ya da doğuştan (Savaş Çekici, uyanmış Kurucu). */
+    public static boolean hasHardening(ServerPlayer p) {
+        return p.getTags().contains(JawTitan.HARDENING_TAG) || innateHardening(p);
+    }
+
+    public static boolean innateHardening(ServerPlayer p) {
+        List<TitanPowers.Power> held = powersOf(p.server, p.getUUID());
+        return held.contains(TitanPowers.Power.SAVAS_CEKICI) || held.contains(TitanPowers.Power.KURUCU) && KurucuEmir.isRoyal(p);
+    }
+
     /** Bu kişinin/köylünün taşıdığı güçler. */
     public static List<TitanPowers.Power> powersOf(@Nullable MinecraftServer server, UUID id) {
         List<TitanPowers.Power> list = new ArrayList<>();

@@ -23,7 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public final class ShifterMarks {
-    public static final int ACTIVE_AFTER_DISMOUNT_TICKS = 1200, FADE_DURATION_TICKS = 600;
+    // Titandan inildiği an solmaya başlar, 1 dakikada tamamen gider (gizlilik bunu durdurmaz)
+    public static final int ACTIVE_AFTER_DISMOUNT_TICKS = 0, FADE_DURATION_TICKS = 1200;
 
     public record MarkState(String type, long dismountedAt, long fadeStart) {}
 
@@ -66,9 +67,8 @@ public final class ShifterMarks {
             ServerLevel level = player != null ? player.serverLevel() : server.overworld();
             long now = level.getGameTime();
             long elapsed = now - state.dismountedAt();
-            boolean stealth = player != null && player.getTags().contains(ShifterStamina.STEALTH_TAG);
             long fade = state.fadeStart();
-            if (elapsed < ACTIVE_AFTER_DISMOUNT_TICKS || stealth) {
+            if (elapsed < ACTIVE_AFTER_DISMOUNT_TICKS) {
                 fade = -1L;
             } else if (fade == -1L) {
                 fade = now;

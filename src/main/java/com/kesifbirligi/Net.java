@@ -92,12 +92,17 @@ public class Net {
     public record ShifterAbility(int slot, int target, int page) {}
 
     /** Yetenek yerleşimi (sunucu -> istemci): 18 yuva, güçler (alındığı sırayla), Kurucu bedeni. */
-    public record LoadoutSync(int[] slots, int[] powers, int kurucuForm, int body, boolean bodySelect) {}
+    public record LoadoutSync(int[] slots, int[] powers, int kurucuForm, int body, boolean bodySelect, boolean involuntary) {}
+
+    /** K ekranı: istemsiz dönüşümü aç/kapa. */
+    public record InvoluntaryToggle() {}
 
     /** Admin titan paneli: her güç bir satır; awake -1 yok, 0 uyumadı, 1 uyandı, 2 kraliyet kanı; crystal -1 yok. */
-    public record PanelRow(int power, String holder, boolean villager, boolean online, int order, String variant, int awake, int crystal) {}
+    /** nape: -1 yok, 0 koza (otomatik), 1 ense (otomatik), 2 koza (seçili), 3 ense (seçili). */
+    public record PanelRow(int power, String holder, boolean villager, boolean online, int order, String variant, int awake, int crystal, int nape) {}
 
-    public record PanelPlayer(java.util.UUID id, String name, int[] powers) {}
+    /** hardening: 0 kapalı, 1 açık (iksir), 2 doğuştan. */
+    public record PanelPlayer(java.util.UUID id, String name, int[] powers, boolean sealed, int hardening) {}
 
     public record PanelData(List<PanelRow> rows, List<PanelPlayer> players) {}
 
@@ -383,8 +388,17 @@ public class Net {
             buf.writeVarInt(m.kurucuForm());
             buf.writeVarInt(m.body());
             buf.writeBoolean(m.bodySelect());
-        }, buf -> new LoadoutSync(buf.readVarIntArray(), buf.readVarIntArray(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean()), (m, ctx) -> {
+            buf.writeBoolean(m.involuntary());
+        }, buf -> new LoadoutSync(buf.readVarIntArray(), buf.readVarIntArray(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> AbilityLoadoutClient.sync(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(52, InvoluntaryToggle.class, (m, buf) -> {
+        }, buf -> new InvoluntaryToggle(), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> {
+                if (p != null) AbilityLoadout.toggleInvoluntary(p);
+            });
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(43, LoadoutSet.class, (m, buf) -> buf.writeVarIntArray(m.slots()),
@@ -405,16 +419,19 @@ public class Net {
                 b.writeUtf(r.variant());
                 b.writeVarInt(r.awake() + 1);
                 b.writeVarInt(r.crystal() + 1);
+                b.writeVarInt(r.nape() + 1);
             });
             buf.writeCollection(m.players(), (b, pl) -> {
                 b.writeUUID(pl.id());
                 b.writeUtf(pl.name());
                 b.writeVarIntArray(pl.powers());
+                b.writeBoolean(pl.sealed());
+                b.writeVarInt(pl.hardening());
             });
         }, buf -> new PanelData(
                 buf.readList(b -> new PanelRow(b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readVarInt(), b.readUtf(),
-                        b.readVarInt() - 1, b.readVarInt() - 1)),
-                buf.readList(b -> new PanelPlayer(b.readUUID(), b.readUtf(), b.readVarIntArray(32)))), (m, ctx) -> {
+                        b.readVarInt() - 1, b.readVarInt() - 1, b.readVarInt() - 1)),
+                buf.readList(b -> new PanelPlayer(b.readUUID(), b.readUtf(), b.readVarIntArray(32), b.readBoolean(), b.readVarInt()))), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> AdminPanelClient.open(m)));
             ctx.get().setPacketHandled(true);
         });

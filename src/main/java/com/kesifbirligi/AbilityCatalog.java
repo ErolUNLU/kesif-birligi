@@ -103,6 +103,7 @@ public final class AbilityCatalog {
                 case 4 -> cross("Delici Dikenler", "ability_titan_piercing_thorns", null, false);
                 case 5 -> cross("Diken Tarlası", "ability_titan_spike_field", null, false);
                 case 6 -> cross("Sert Blok", "ability_titan_hardened_block", null, false);
+                case 7 -> body("Kristal Pençe", "ability_titan_grab_female", null);
                 case 8 -> cross("Dev Diken", "abilities_titan_giant_spike", null, false);
                 case 9 -> body("Çekiç Çağır", "abilities_titan_summon_hammer", null);
                 default -> null;

@@ -108,8 +108,9 @@ public final class AbilityLoadout {
         }
         int form = kurucuForm(p);
         boolean royal = KurucuEmir.isRoyal(p);
-        // 2. sayfa: ikinci gücün bu bedende de çalışan yetenekleri (sadece o bedene ait olanlar konmaz)
-        for (TitanPowers.Power second : powers) {
+        // 2. sayfa: ikinci gücün bu bedende de çalışan yetenekleri (sadece o bedene ait olanlar konmaz).
+        // Uyanmış Kurucu bütün titanların yeteneklerini kendisi dizer: 2. sayfa boş başlar.
+        if (!canChooseBody(p)) for (TitanPowers.Power second : powers) {
             if (second == body) continue;
             for (int s = 1; s <= 9; s++) {
                 AbilityCatalog.Info info = AbilityCatalog.get(second, s, form);
@@ -151,6 +152,13 @@ public final class AbilityLoadout {
                 }
             }
             store(p, slots, sig, custom);
+        } else if (!custom) {
+            // Elle düzenlenmemiş yerleşim kurallar değişince (uyanma, yeni kural) kendiliğinden güncellenir
+            int[] fresh = defaults(p);
+            if (!java.util.Arrays.equals(fresh, slots)) {
+                slots = fresh;
+                store(p, slots, sig, false);
+            }
         }
         return slots;
     }
@@ -213,12 +221,27 @@ public final class AbilityLoadout {
                 if (AbilityCatalog.get(linger, s, kurucuForm(p)) != null) slots[s - 1] = AbilityCatalog.ref(linger, s);
             }
             int[] sig = java.util.stream.IntStream.concat(java.util.Arrays.stream(signature(p)), java.util.stream.IntStream.of(linger.ordinal())).toArray();
-            Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.LoadoutSync(slots, sig, kurucuForm(p), linger.ordinal(), false));
+            Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.LoadoutSync(slots, sig, kurucuForm(p), linger.ordinal(), false, involuntary(p)));
             return;
         }
         TitanPowers.Power body = effectiveBody(p);
         Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.LoadoutSync(get(p), signature(p), kurucuForm(p),
-                body == null ? -1 : body.ordinal(), canChooseBody(p)));
+                body == null ? -1 : body.ordinal(), canChooseBody(p), involuntary(p)));
+    }
+
+    private static final String NO_INVOLUNTARY = "kb_no_involuntary";
+
+    /** İstemsiz dönüşüm açık mı (K ekranından kapatılabilir; gücünü yedirerek devretmek isteyen için). */
+    public static boolean involuntary(ServerPlayer p) {
+        return !root(p).getBoolean(NO_INVOLUNTARY);
+    }
+
+    public static void toggleInvoluntary(ServerPlayer p) {
+        boolean off = involuntary(p);
+        root(p).putBoolean(NO_INVOLUNTARY, off);
+        p.displayClientMessage(Component.literal(off ? "§7İstemsiz dönüşüm kapandı: ölümcül hasarda titana dönüşmeyeceksin."
+                : "§aİstemsiz dönüşüm açıldı."), true);
+        sync(p);
     }
 
     /** /kb titan değiştir ile gücü değişip eski bedeninde kalanlar (bedenden çıkınca yetenek çubuğu yenilenir). */

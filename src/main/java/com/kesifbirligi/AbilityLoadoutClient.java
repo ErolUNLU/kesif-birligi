@@ -30,6 +30,7 @@ public final class AbilityLoadoutClient {
     /** Dönüşülecek bedenin gücü (-1 yok) ve uyanmış Kurucu'nun beden seçebilmesi. */
     private static int body = -1;
     private static boolean bodySelect;
+    private static boolean involuntary = true;
     /** Başka gücün yetenekleri: ref -> {kalan, toplam, açık}. */
     private static final java.util.Map<Integer, int[]> CROSS = new java.util.HashMap<>();
 
@@ -66,6 +67,7 @@ public final class AbilityLoadoutClient {
         form = m.kurucuForm();
         body = m.body();
         bodySelect = m.bodySelect();
+        involuntary = m.involuntary();
         // Yerleşim değiştiyse ekran yenilenir; sadece beden değiştiyse yapılan düzenleme kaybolmaz
         if (Minecraft.getInstance().screen instanceof AbilityScreen screen) {
             if (!java.util.Arrays.equals(old, slots)) screen.reload();
@@ -223,6 +225,15 @@ public final class AbilityLoadoutClient {
             addRenderableWidget(Button.builder(Component.literal("Sıfırla"), b -> Net.CHANNEL.sendToServer(new Net.LoadoutSet(new int[0])))
                     .bounds(width / 2 - 50, y, 100, 20).build());
             addRenderableWidget(Button.builder(Component.literal("Kapat"), b -> onClose()).bounds(width / 2 + 54, y, 100, 20).build());
+            if (powers.length > 0) {
+                // Gücünü yiyerek devretmek isteyen istemsiz dönüşümü kapatabilir
+                Button inv = Button.builder(Component.literal(involuntary ? "§aİstemsiz Dönüşüm: Açık" : "§cİstemsiz Dönüşüm: Kapalı"),
+                        b -> Net.CHANNEL.sendToServer(new Net.InvoluntaryToggle())).bounds(width - 150, 8, 142, 18).build();
+                inv.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                        "Açıkken ölümcül hasar alınca (dayanıklılığın yetiyorsa) kendiliğinden titana dönüşürsün.\n"
+                                + "Kapalıyken ölümcül hasarda titana dönüşmezsin. Gücünü bir başkasına yiyerek almasına izin vermek istiyorsan kapat.")));
+                addRenderableWidget(inv);
+            }
             if (bodySelect) {
                 // Uyanmış Kurucu: dönüşeceği titan (Kurucu Titan'ın Eren mi Ymir mi olacağı varyant komutundan)
                 List<TitanPowers.Power> choices = AbilityLoadout.BODY_CHOICES;

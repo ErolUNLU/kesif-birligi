@@ -238,7 +238,7 @@ final class FoundingAbilities {
                 continue;
             }
             boolean shifter = target instanceof ShifterTitan;
-            target.hurt(titan.damageSources().mobAttack(titan), shifter ? 300.0F : 100.0F);
+            target.hurt(titan.damageSources().mobAttack(titan), shifter ? 150.0F : 100.0F);
             titan.level().playSound(null, target.getX(), target.getY(), target.getZ(), Titans.sound("shifter.flesh_impact_4"),
                     SoundSource.HOSTILE, 8.0F, 0.9F);
             Vec3 knock = new Vec3(fx, 0.5, fz).normalize().multiply(shifter ? 150.0 : 50.0, shifter ? 75.0 : 25.0, shifter ? 150.0 : 50.0);

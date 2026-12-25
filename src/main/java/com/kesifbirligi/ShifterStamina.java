@@ -38,12 +38,16 @@ public class ShifterStamina {
         return powers.contains(pw);
     }
 
-    /** DAoT varsayılanları: Zırhlı 4000, Canavar 6000, diğerleri 2000. */
+    /** Zırhlı 4000, Savaş Çekici 3000, Saldırı ve Kurucu 2000, Çene 1500 (Canavar 6000). */
     public static float maxStamina(ServerPlayer p) {
-        TitanPowers.Power body = Titans.bodyPower(p.server, p.getUUID());
+        TitanPowers.Power body = p.getVehicle() instanceof ShifterTitan t && t.isShifter(p) ? t.bodyPowerOf() : AbilityLoadout.effectiveBody(p);
+        if (body == null) body = Titans.bodyPower(p.server, p.getUUID());
         List<TitanPowers.Power> powers = body != null ? List.of(body) : Titans.powersOf(p.server, p.getUUID());
         if (has(powers, TitanPowers.Power.SALDIRI)) return 2000.0F;
         if (has(powers, TitanPowers.Power.ZIRHLI)) return 4000.0F;
+        if (has(powers, TitanPowers.Power.SAVAS_CEKICI)) return 3000.0F;
+        if (has(powers, TitanPowers.Power.CENE)) return 1500.0F;
+        if (has(powers, TitanPowers.Power.KURUCU)) return 2000.0F;
         if (has(powers, TitanPowers.Power.MUAZZAM) || has(powers, TitanPowers.Power.DISI)) return 2000.0F;
         if (has(powers, TitanPowers.Power.CANAVAR)) return 6000.0F;
         return 2000.0F;
@@ -61,8 +65,8 @@ public class ShifterStamina {
 
     /** Kurucu Titan gücü: dayanıklılık hep dolu. */
     public static boolean infinite(ServerPlayer p) {
-        // Kurucu gücü olan (ilk ya da ikinci güç): hangi titana dönüşürse dönüşsün dayanıklılık sonsuz
-        return Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU);
+        // Sadece uyanmış Kurucu: hangi titana dönüşürse dönüşsün dayanıklılık sonsuz
+        return Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU) && KurucuEmir.isRoyal(p);
     }
 
     public static boolean stealth(ServerPlayer p) {
@@ -116,7 +120,7 @@ public class ShifterStamina {
                 if (IdentityData.get(server).of(p.getUUID()).blood() == Bloodline.ROYAL) rate *= 1.15F;
                 stamina = Math.min(max, stamina + rate);
             }
-            if (has(powers, TitanPowers.Power.KURUCU)) stamina = max;
+            if (infinite(p)) stamina = max;
             STAMINA.put(p.getUUID(), stamina);
             if (now % 10 == 0) {
                 float s = stamina;

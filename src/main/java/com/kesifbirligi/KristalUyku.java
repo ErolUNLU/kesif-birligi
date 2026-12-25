@@ -90,7 +90,7 @@ public class KristalUyku extends Entity implements GeoEntity {
     /** Yetenek: titan halindeyken basınca titan çöker, kullanıcı ensede kristale kapanır. */
     public static void seal(ServerPlayer p, ShifterTitan titan) {
         if (titan.isDefeated() || titan.isTransforming() || titan.isDismounting() || !(titan.level() instanceof ServerLevel sl)) return;
-        if (!p.getTags().contains(JawTitan.HARDENING_TAG)) {
+        if (!Titans.hasHardening(p)) {
             p.sendSystemMessage(Component.literal("§cKristal Uyku için önce Zırh İksiri içmelisin."));
             return;
         }
@@ -171,6 +171,17 @@ public class KristalUyku extends Entity implements GeoEntity {
             }
         }
         if (left <= 0) shatter(p);
+    }
+
+    /** Panelden: bu oyuncunun kristali kırılır (çevrimdışıysa girişte kristalden çıkar). */
+    public static boolean breakFor(net.minecraft.server.MinecraftServer server, java.util.UUID id) {
+        for (ServerLevel level : server.getAllLevels()) {
+            for (KristalUyku c : level.getEntities(KesifBirligi.CRYSTAL_SLEEP.get(), c -> id.equals(c.shifter()))) {
+                c.shatter(server.getPlayerList().getPlayer(id));
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Süre bitti: kristal kırılır, içindeki çıkar. */

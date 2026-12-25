@@ -38,7 +38,13 @@ public class KurucuTitan extends SaldiriTitan {
 
     @Override
     protected double configHealth() {
-        return 1000.0;
+        return 600.0;
+    }
+
+    @Override
+    protected double runSpeed() {
+        // Uyanmış Kurucu'nun bedenleri daha hızlı koşar
+        return bonus(B_AWAKE) ? 1.0 : super.runSpeed();
     }
 
     /** Eklentinin foundingtitan modeli: ense ve göz 1 piksel aşağıda. */

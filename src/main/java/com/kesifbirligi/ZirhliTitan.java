@@ -207,7 +207,7 @@ public class ZirhliTitan extends ShifterTitan {
 
     @Override
     protected double configHealth() {
-        return 400.0;
+        return 600.0;
     }
 
     @Override
@@ -263,6 +263,11 @@ public class ZirhliTitan extends ShifterTitan {
     @Override
     protected float damageMultiplier() {
         return 1.0F;
+    }
+
+    @Override
+    protected float titanMultiplier() {
+        return 1.25F;
     }
 
     @Override
@@ -568,7 +573,8 @@ public class ZirhliTitan extends ShifterTitan {
         if (tossPhase() == 2) return;
         if (isGrabbing() || isThrowing() || isEating()) {
             if (isThrowing() || isEating()) return;
-            if (isTitanCrouching()) startEat();
+            // Shift basılıyken sol tık: yer (elinde biri varken eğilme kapalı, tuşa bakılır)
+            if (crouchHeld()) startEat();
             else if (grabPhase() == 2) startThrow();
             return;
         }
@@ -1114,6 +1120,7 @@ public class ZirhliTitan extends ShifterTitan {
         AABB box = getBoundingBox().inflate(10.0, 6.0, 10.0).move(fx * 4.0, 0.0, fz * 4.0);
         Entity best = null;
         double bestDot = -1.0, bestDist = Double.MAX_VALUE;
+        int bestPrio = -1;
         for (Entity e : level().getEntities(this, box)) {
             if (!canBeGrabbed(e) || e == controller) continue;
             double dx = e.getX() - getX(), dz = e.getZ() - getZ();
@@ -1122,7 +1129,10 @@ public class ZirhliTitan extends ShifterTitan {
             double dot = (dx * fx + dz * fz) / horiz;
             if (dot < 0.5) continue;
             double distSq = dx * dx + dz * dz;
-            if (!(dot > bestDot - 0.05) || !(distSq < bestDist)) continue;
+            // Önce yorgun düşmüş titan kullanıcısı, sonra gücü olan köylü, sonra en öndeki ve en yakın
+            int prio = grabPriority(e);
+            if (prio < bestPrio || prio == bestPrio && (!(dot > bestDot - 0.05) || !(distSq < bestDist))) continue;
+            bestPrio = prio;
             best = e;
             bestDot = dot;
             bestDist = distSq;
@@ -1202,7 +1212,7 @@ public class ZirhliTitan extends ShifterTitan {
         }
         if (eatTicks >= EAT_DAMAGE_TICK && !eatDamageDone) {
             eatDamageDone = true;
-            if (grabbed instanceof LivingEntity living) living.hurt(damageSources().mobAttack(this), EAT_DAMAGE);
+            if (grabbed instanceof LivingEntity living) Titans.eat(this, living, EAT_DAMAGE);
             level().playSound(null, getX(), getY() + 8.0, getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 4.0F, 0.4F);
         }
         if (eatTicks >= EAT_TICKS) {

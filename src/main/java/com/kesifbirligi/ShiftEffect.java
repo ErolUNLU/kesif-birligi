@@ -49,14 +49,21 @@ public class ShiftEffect {
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
 
     /** Güce göre dönüşüm maliyeti (en fazla dayanıklılığın oranı). Dönüşmek için en az %50 ya da maliyet kadar gerekir. */
+    /** Dönüşümün dayanıklılık payı (tam dayanıklılıkla: Savaş Çekici 1, Zırhlı 2, Saldırı/Kurucu/Çene 3 dönüşüm). */
     public static float cost(List<TitanPowers.Power> powers) {
         if (powers.contains(TitanPowers.Power.MUAZZAM)) return 0.6F;
-        if (powers.contains(TitanPowers.Power.ZIRHLI) || powers.contains(TitanPowers.Power.DISI)
-                || powers.contains(TitanPowers.Power.SAVAS_CEKICI)) return 0.25F;
+        if (powers.contains(TitanPowers.Power.SAVAS_CEKICI)) return 0.6F;
+        if (powers.contains(TitanPowers.Power.ZIRHLI) || powers.contains(TitanPowers.Power.DISI)) return 0.4F;
         if (powers.contains(TitanPowers.Power.SALDIRI) || powers.contains(TitanPowers.Power.CANAVAR)
-                || powers.contains(TitanPowers.Power.KURUCU)) return 0.2F;
-        if (powers.contains(TitanPowers.Power.CENE)) return 0.15F;
+                || powers.contains(TitanPowers.Power.KURUCU) || powers.contains(TitanPowers.Power.CENE)) return 0.3F;
         return 0.1F; // Yük
+    }
+
+    /** İkinci güç olarak Kurucu taşıyan başka bir bedene dönüşürken %25 daha az harcar. */
+    public static float cost(ServerPlayer p, List<TitanPowers.Power> body) {
+        float c = cost(body);
+        if (!body.contains(TitanPowers.Power.KURUCU) && Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU)) c *= 0.75F;
+        return c;
     }
 
     /** DAoT'taki ses tipleri: 1 Saldırı, 2 Zırhlı, 3 Dişi, 4 Canavar, 5 Savaş Çekici, 6 Muazzam, 0 diğerleri. */
@@ -102,8 +109,8 @@ public class ShiftEffect {
             return;
         }
         List<TitanPowers.Power> powers = bodyList(p);
-        float max = ShifterStamina.maxStamina(p), stamina = ShifterStamina.get(p), cost = cost(powers);
-        if (stamina < max * Math.max(0.5F, cost)) {
+        float max = ShifterStamina.maxStamina(p), stamina = ShifterStamina.get(p), cost = cost(p, powers);
+        if (stamina < max * cost) {
             p.displayClientMessage(Component.literal("§c✖ Dönüşmek için yeterli dayanıklılığın yok."), true);
             return;
         }
@@ -138,14 +145,14 @@ public class ShiftEffect {
     public static void death(net.minecraftforge.event.entity.living.LivingDeathEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p) || event.isCanceled()) return;
         if (event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
-        if (PENDING.containsKey(p.getUUID()) || !ShifterStamina.isShifter(p)) return;
+        if (PENDING.containsKey(p.getUUID()) || !ShifterStamina.isShifter(p) || !AbilityLoadout.involuntary(p)) return;
         if (Titans.inTitanForm(p) || Titans.isTransforming(p)) return;
-        // Yenik düşüp yorgun kalmışsa istemsiz dönüşemez (yorgunken öldürülürse güçleri öldürene geçer)
+        // Yenik düşüp yorgun kalmışsa istemsiz dönüşemez (bu haldeyken bir titan kullanıcısı onu yiyip güçlerini alabilir)
         MobEffectInstance tired = p.getEffect(MobEffects.WEAKNESS);
         if (tired != null && tired.getAmplifier() >= 4) return;
         if (Paths.inPaths(p)) return; // Yollar'da titana dönüşülemez
         List<TitanPowers.Power> powers = bodyList(p);
-        float max = ShifterStamina.maxStamina(p), stamina = ShifterStamina.get(p), cost = cost(powers);
+        float max = ShifterStamina.maxStamina(p), stamina = ShifterStamina.get(p), cost = cost(p, powers);
         if (stamina < max * cost) return;
         event.setCanceled(true);
         p.setHealth(Math.min(p.getMaxHealth(), 4.0F));
@@ -156,9 +163,10 @@ public class ShiftEffect {
         Pending s = new Pending(type, type == 6 && !ShifterStamina.stealth(p), p.position());
         PENDING.put(p.getUUID(), s);
         p.displayClientMessage(Component.literal("§c§l⚡ İstemsiz dönüşüm!"), true);
-        preshift(p, s);
+        // Ön dönüşüm yok: bir sonraki tickte titan çıkar (sessiz, sadece kamera)
+        Net.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), new Net.ShiftPreshift(p.getId(), false, true));
         s.preshifted = true;
-        s.ticks = PRESHIFT_TICKS;
+        s.ticks = 1;
     }
 
     @SubscribeEvent
@@ -262,7 +270,8 @@ public class ShiftEffect {
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
                 // Kurucu gücü olan (nasıl alınmış olursa olsun): koza yok, ensede durur
-                boolean founder = founding || Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU);
+                // Uyanmış Kurucu (ya da panelden "Ense" seçilen Kurucu sahibi): koza yok, ense bedende
+                boolean founder = founding && !p.getTags().contains(SavasCekiciTitan.COCOON_TAG) || SavasCekiciTitan.napeInBody(p);
                 if (founder) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
                 titan.setVariant(SavasCekiciTitan.bodyVariant(p));
                 level.addFreshEntity(titan);

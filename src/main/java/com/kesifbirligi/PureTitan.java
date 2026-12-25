@@ -391,7 +391,13 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         super.addAdditionalSaveData(tag);
         tag.putInt("Kind", entityData.get(KIND));
         tag.putInt("Variant", variant());
-        // Kurucu emri kaydedilmez: titan eski sahibi ve moduyla kaydedilir
+        // Kurucu emri de kaydedilir (bölge boşalıp yeniden yüklenince emir kaybolmasın);
+        // Kurucu yoksa ya da artık emretmiyorsa yüklenince eski haline döner
+        if (founder != null) {
+            tag.putUUID("Founder", founder);
+            tag.putInt("FounderMode", mode);
+            if (guardPos != null) tag.putLong("FounderGuard", guardPos.asLong());
+        }
         UUID savedOwner = founder != null ? prevOwner : owner;
         net.minecraft.core.BlockPos savedGuard = founder != null ? prevGuard : guardPos;
         tag.putInt("Mode", founder != null ? prevMode : mode);
@@ -410,6 +416,16 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         setHuman(tag.hasUUID("Human") ? tag.getUUID("Human") : null);
         guardPos = tag.contains("Guard") ? net.minecraft.core.BlockPos.of(tag.getLong("Guard")) : null;
         if (mode == GUARD && guardPos == null) mode = STAY;
+        if (tag.hasUUID("Founder")) {
+            prevOwner = owner;
+            prevMode = mode;
+            prevGuard = guardPos;
+            founder = tag.getUUID("Founder");
+            owner = founder;
+            mode = tag.getInt("FounderMode");
+            guardPos = tag.contains("FounderGuard") ? net.minecraft.core.BlockPos.of(tag.getLong("FounderGuard")) : null;
+            if (mode == GUARD && guardPos == null) mode = STAY;
+        }
     }
 
     @Nullable
@@ -1110,6 +1126,10 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     @Override
     public void tick() {
         super.tick();
+        // Kurucu emrindeki titan yeniden yüklendiyse emre geri bağlanır; Kurucu artık emretmiyorsa serbest kalır
+        if (!level().isClientSide() && founder != null && (tickCount == 1 || tickCount % 100 == 0) && !KurucuEmir.reclaim(this, founder)) {
+            releaseFounder();
+        }
         if (level().isClientSide()) {
             // Kolların ağırlığı yumuşakça değişir (DAoT: kalkarken hızlı, inerken yavaş)
             armLO = armL;
@@ -1264,16 +1284,20 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         }
     }
 
-    /** Şifter titanın vuruşu: ensesi menzildeyse tek vuruşta ölür, değilse yumruk gibi sayılır (DAoT). */
+    /** Tek vuruşta ense koparma: Çene'nin atılması, dönüşüm patlaması, Ymir'in vuruşları. */
+    public void napeKill(ShifterTitan shifter) {
+        if (level().isClientSide() || !isAlive()) return;
+        blood(getX(), getY() + getBbHeight() * 0.7, getZ(), 40);
+        level().playSound(null, this.nape.getX(), this.nape.getY(), this.nape.getZ(), Titans.sound("titan.slash"), SoundSource.HOSTILE, 8.0F, 0.8F);
+        lethal(damageSources().mobAttack(shifter));
+    }
+
+    /** Titan kullanıcısının vuruşu: enseye 4, gövdeye 2 puan; puan titanın dayanıklılığına ulaşınca ölür. */
     public void hitByShifter(ShifterTitan shifter, boolean nape) {
         if (level().isClientSide() || !isAlive()) return;
         blood(getX(), getY() + getBbHeight() * 0.7, getZ(), 40);
-        if (nape) {
-            level().playSound(null, this.nape.getX(), this.nape.getY(), this.nape.getZ(), Titans.sound("titan.slash"), SoundSource.HOSTILE, 8.0F, 0.8F);
-            lethal(damageSources().mobAttack(shifter));
-            return;
-        }
-        titanHits += 2;
+        if (nape) level().playSound(null, this.nape.getX(), this.nape.getY(), this.nape.getZ(), Titans.sound("titan.slash"), SoundSource.HOSTILE, 8.0F, 0.8F);
+        titanHits += nape ? 4 : 2;
         if (titanHits >= kind().toughness()) {
             lethal(damageSources().mobAttack(shifter));
             return;

@@ -57,6 +57,11 @@ public final class CrossAbilities {
         ShifterStamina.set(p, ShifterStamina.get(p) - amount);
     }
 
+    /** Kristal yetenekleri: ikinci güç Savaş Çekici olduğu için %25 daha az dayanıklılık. */
+    private static void crystalDrain(ServerPlayer p, float amount) {
+        drain(p, amount * 0.75F);
+    }
+
     /** Kurucu gücü olanda kristal yeteneklerinin (Sert Blok ve dikenler) bekleme süresi yok. */
     static boolean noCooldown(ServerPlayer p) {
         return Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU);
@@ -108,26 +113,26 @@ public final class CrossAbilities {
                     s.thornsCd = noCooldown(p) ? 0 : SavasCekiciTitan.THORNS_COOLDOWN;
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     thorns(t);
-                    drain(p, 350.0F);
+                    crystalDrain(p, 350.0F);
                 } else if (slot == 5) {
                     if (waiting(p, info.name(), s.fieldCd)) return;
                     s.fieldCd = noCooldown(p) ? 0 : SavasCekiciTitan.FIELD_COOLDOWN;
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     field(t);
-                    drain(p, 300.0F);
+                    crystalDrain(p, 300.0F);
                 } else if (slot == 6) {
                     if (waiting(p, info.name(), s.blockCd)) return;
                     if (!t.onGround()) return;
                     s.blockCd = noCooldown(p) ? 0 : BLOCK_COOLDOWN;
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     hardenedWall(t);
-                    drain(p, 100.0F);
+                    crystalDrain(p, 100.0F);
                 } else if (slot == 8) {
                     if (waiting(p, info.name(), s.impaleCd)) return;
                     s.impaleCd = noCooldown(p) ? 0 : SavasCekiciTitan.IMPALE_COOLDOWN;
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     impale(t);
-                    drain(p, 15.0F);
+                    crystalDrain(p, 15.0F);
                 }
             }
             case ZIRHLI -> {
@@ -165,7 +170,7 @@ public final class CrossAbilities {
                         return;
                     }
                     if (waiting(p, info.name(), s.napeCd)) return;
-                    if (!p.getTags().contains(JawTitan.HARDENING_TAG)) {
+                    if (!Titans.hasHardening(p)) {
                         p.sendSystemMessage(Component.literal("§cBu yetenek için önce Zırh İksiri içmelisin."));
                         return;
                     }
@@ -264,7 +269,7 @@ public final class CrossAbilities {
                 if (pure.napeWithin(box)) pure.hitByShifter(t, true);
                 continue;
             }
-            float dmg = target instanceof ShifterTitan ? 10.0F : 15.0F;
+            float dmg = 15.0F; // titanlara da 15
             target.hurt(t.damageSources().mobAttack(t), dmg);
             sl.playSound(null, target.getX(), target.getY(), target.getZ(), Titans.sound("shifter.flesh_hit"), SoundSource.HOSTILE, 8.0F, 0.85F);
             Vec3 dir = new Vec3(target.getX() - t.getX(), 0.0, target.getZ() - t.getZ()).normalize();

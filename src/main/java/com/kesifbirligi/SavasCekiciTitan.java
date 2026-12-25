@@ -122,10 +122,32 @@ public class SavasCekiciTitan extends ShifterTitan {
         return v == 1 ? "II" : "normal";
     }
 
-    /** Dönüşürken kullanılacak model: Kurucu gücü olan biri hep III, diğerleri etiketindeki. */
+    /** Uyanmış Kurucu gücü olan. */
+    public static boolean awakenedFounder(ServerPlayer p) {
+        return Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU) && KurucuEmir.isRoyal(p);
+    }
+
+    /** Dönüşürken kullanılacak model: uyanmış Kurucu hep III, diğerleri etiketindeki. */
     public static int bodyVariant(ServerPlayer p) {
-        if (Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU)) return 2;
+        if (awakenedFounder(p)) return 2;
         return variantOf(p);
+    }
+
+    /** Panelden Kurucu sahibine seçilen ense/koza (seçilmemişse uyanmışlığa göre). */
+    public static final String NAPE_TAG = "kb_wh_ense", COCOON_TAG = "kb_wh_koza";
+
+    /** Savaş Çekici bedeninde ense bedende mi (koza yok)? */
+    public static boolean napeInBody(ServerPlayer p) {
+        if (p.getTags().contains(NAPE_TAG)) return true;
+        if (p.getTags().contains(COCOON_TAG)) return false;
+        return awakenedFounder(p);
+    }
+
+    /** Panel için: 0 koza (otomatik), 1 ense (otomatik), 2 koza (seçili), 3 ense (seçili). */
+    public static int napeState(Entity e) {
+        if (e.getTags().contains(NAPE_TAG)) return 3;
+        if (e.getTags().contains(COCOON_TAG)) return 2;
+        return e instanceof ServerPlayer sp && awakenedFounder(sp) ? 1 : 0;
     }
     private static final EntityDataAccessor<Integer> THORNS_CD = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FIELD_CD = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.INT);
@@ -223,7 +245,7 @@ public class SavasCekiciTitan extends ShifterTitan {
 
     @Override
     protected double configHealth() {
-        return 400.0;
+        return 550.0;
     }
 
     @Override
@@ -405,6 +427,10 @@ public class SavasCekiciTitan extends ShifterTitan {
     /** Titan kullanıcısını dönüştüğü yerde kristale gömer; o bölge yüklü tutulur. */
     public void spawnCrystal(ServerLevel sl, Vec3 pos, UUID shifter) {
         removeCrystal();
+        // Havada dönüşülse de koza altındaki ilk sağlam bloğun üstüne iner
+        BlockPos.MutableBlockPos cursor = BlockPos.containing(pos).mutable();
+        while (cursor.getY() > sl.getMinBuildHeight() && !sl.getBlockState(cursor.below()).isSolid()) cursor.move(0, -1, 0);
+        if (cursor.getY() > sl.getMinBuildHeight()) pos = new Vec3(pos.x, cursor.getY(), pos.z);
         KristalKabuk crystal = KesifBirligi.CRYSTAL_SHELL.get().create(sl);
         if (crystal == null) return;
         crystal.moveTo(pos.x, pos.y, pos.z, getYRot(), 0.0F);
@@ -561,6 +587,11 @@ public class SavasCekiciTitan extends ShifterTitan {
     public void triggerAttack() {
         if (knockedInput()) return;
         if (isDefeated() || isIncapacitated() || isImpaled()) return;
+        // Kristal pençede biri varken: Shift + sol tık yer, sol tık bir şey yapmaz
+        if (isGrabbing()) {
+            if (crouchHeld()) eatHeld();
+            return;
+        }
         if (spinActive) {
             cancelSpin();
             return;
@@ -594,6 +625,10 @@ public class SavasCekiciTitan extends ShifterTitan {
     public void ability(ServerPlayer player, int slot, int target) {
         if (level().isClientSide() || knockedInput() || isDefeated() || isIncapacitated() || isImpaled()) return;
         if (isTransforming() || isDismounting() || !onGround()) return;
+        if (slot == 7) {
+            crystalClaw();
+            return;
+        }
         if (slot == 3 && spinActive) {
             cancelSpin();
             return;
@@ -703,6 +738,45 @@ public class SavasCekiciTitan extends ShifterTitan {
         }
     }
 
+    /** 7: Kristal Pençe. Önündeki en yakını (önce yorgun düşmüş titan kullanıcısı, sonra gücü olan köylü) kristalle kavrar; tekrar basınca bırakır. */
+    private void crystalClaw() {
+        if (isGrabbing()) {
+            releaseGrab();
+            return;
+        }
+        LivingEntity controller = getControllingPassenger();
+        double yaw = Math.toRadians(controller != null ? controller.getYRot() : getYRot());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        AABB box = getBoundingBox().inflate(10.0, 6.0, 10.0).move(fx * 4.0, 0.0, fz * 4.0);
+        Entity best = null;
+        int bestPrio = -1;
+        double bestDist = Double.MAX_VALUE;
+        for (Entity e : level().getEntities(this, box)) {
+            if (!canBeGrabbed(e) || e == controller) continue;
+            double dx = e.getX() - getX(), dz = e.getZ() - getZ();
+            double horiz = Math.sqrt(dx * dx + dz * dz);
+            if (horiz < 0.001 || horiz > 15.0 || (dx * fx + dz * fz) / horiz < 0.5) continue;
+            int prio = grabPriority(e);
+            if (prio < bestPrio || prio == bestPrio && horiz >= bestDist) continue;
+            best = e;
+            bestPrio = prio;
+            bestDist = horiz;
+        }
+        if (best == null || !grab(best)) return;
+        level().playSound(null, best.getX(), best.getY(), best.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 4.0F, 0.6F);
+        level().playSound(null, best.getX(), best.getY(), best.getZ(), SoundEvents.GLASS_PLACE, SoundSource.HOSTILE, 4.0F, 0.5F);
+    }
+
+    /** Kristal pençedekini yer (Shift + sol tık). */
+    @Override
+    protected void eatHeld() {
+        if (!(grabbed() instanceof LivingEntity held) || isTitanAttacking()) return;
+        level().playSound(null, getX(), getY() + 8.0, getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 4.0F, 0.4F);
+        level().playSound(null, held.getX(), held.getY(), held.getZ(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 4.0F, 0.6F);
+        Titans.eat(this, held, 30.0F);
+        if (!held.isAlive()) releaseGrab();
+    }
+
     /** Saf titanın ensesi kutudaysa tek vuruşta ölür (DAoT TitanNapeEntity). */
     private boolean killPureNape(LivingEntity target, AABB box) {
         if (!(target instanceof PureTitan pure)) return false;
@@ -793,7 +867,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (skipTarget(target) || target.distanceTo(this) > 25.0F) continue;
             if (killPureNape(target, box)) continue;
-            float dmg = target instanceof ShifterTitan ? BASE_DAMAGE * 2.0F / 3.0F : BASE_DAMAGE;
+            float dmg = BASE_DAMAGE; // titanlara da 15
             target.hurt(damageSources().mobAttack(this), dmg);
             level().playSound(null, target.getX(), target.getY(), target.getZ(), Titans.sound("shifter.flesh_hit"), SoundSource.HOSTILE,
                     8.0F, 0.8F + random.nextFloat() * 0.1F);
@@ -916,6 +990,12 @@ public class SavasCekiciTitan extends ShifterTitan {
 
     @Override
     public void tick() {
+        if (!level().isClientSide() && isGrabbing() && tickCount % 4 == 0 && level() instanceof ServerLevel sl && grabbed() != null) {
+            // Kristal pençedeki: etrafında kristal parçacıkları
+            Entity g = grabbed();
+            sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, KesifBirligi.HARDENED_CRYSTAL_BLOCK.get().defaultBlockState()),
+                    g.getX(), g.getY() + g.getBbHeight() / 2.0, g.getZ(), 6, g.getBbWidth() * 0.6, g.getBbHeight() * 0.5, g.getBbWidth() * 0.6, 0.02);
+        }
         super.tick();
         int key = isTitanCrouching() ? 1 : 0;
         if (key != dimsKey) {

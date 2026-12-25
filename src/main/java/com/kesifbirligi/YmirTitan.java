@@ -112,7 +112,7 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
 
     @Override
     protected double configHealth() {
-        return 1000.0;
+        return 1500.0;
     }
 
     @Override
@@ -128,7 +128,7 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
 
     @Override
     protected double runSpeed() {
-        return 0.85;
+        return bonus(B_AWAKE) ? 1.0 : 0.85;
     }
 
     @Override
@@ -347,12 +347,12 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
             Vec3 to = target.position().subtract(center);
             if (to.horizontalDistance() > radius) continue;
             if (target instanceof PureTitan pure) {
-                pure.hitByShifter(this, true);
+                pure.napeKill(this);
                 continue;
             }
             Vec3 dir = to.horizontalDistanceSqr() < 1.0E-4 ? forward() : new Vec3(to.x, 0.0, to.z).normalize();
             if (target instanceof ShifterTitan other) {
-                other.hurt(damageSources().mobAttack(this), 200.0F);
+                other.hurt(damageSources().mobAttack(this), 120.0F);
                 other.setPendingKnockback(dir.scale(6.0).add(0.0, 3.0, 0.0));
                 other.applyHitSlow(20);
                 other.triggerHitReaction(this, true, false);
@@ -380,11 +380,11 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
             Vec3 to = target.position().subtract(position());
             if (to.horizontalDistance() >= 70.0 || new Vec3(to.x, 0.0, to.z).normalize().dot(fwd) <= 0.5) continue;
             if (target instanceof PureTitan pure) {
-                pure.hitByShifter(this, true);
+                pure.napeKill(this);
                 continue;
             }
             if (target instanceof ShifterTitan other) {
-                other.hurt(damageSources().mobAttack(this), 250.0F);
+                other.hurt(damageSources().mobAttack(this), 150.0F);
                 other.setPendingKnockback(fwd.scale(8.0).add(0.0, 3.0, 0.0));
                 other.applyHitSlow(20);
                 other.triggerHitReaction(this, true, false);

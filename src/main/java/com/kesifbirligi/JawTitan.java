@@ -196,7 +196,7 @@ public class JawTitan extends ShifterTitan {
 
     @Override
     protected double configHealth() {
-        return 400.0;
+        return 250.0;
     }
 
     @Override
@@ -241,6 +241,11 @@ public class JawTitan extends ShifterTitan {
     @Override
     protected float damageMultiplier() {
         return 2.0F;
+    }
+
+    @Override
+    protected float titanMultiplier() {
+        return 0.75F;
     }
 
     @Override
@@ -539,10 +544,11 @@ public class JawTitan extends ShifterTitan {
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, area)) {
             if (target == this || isOwn(target)) continue;
             if (target instanceof PureTitan pure) {
-                if (killed.add(pure)) pure.hitByShifter(this, true);
+                if (killed.add(pure)) pure.napeKill(this);
                 continue;
             }
-            target.hurt(damageSources().mobAttack(this), damage);
+            // Titanlara 40, oyunculara en çok 8, diğer canlılara tam hasar
+            target.hurt(damageSources().mobAttack(this), target instanceof ShifterTitan ? 40.0F : target instanceof Player ? Math.min(8.0F, damage) : damage);
             Vec3 away = target.position().subtract(position());
             double len = away.length();
             double kx = len > 0.01 ? away.x / len : fx, kz = len > 0.01 ? away.z / len : fz;
@@ -553,7 +559,7 @@ public class JawTitan extends ShifterTitan {
         for (PureTitan pure : level().getEntitiesOfClass(PureTitan.class, area.inflate(16.0))) {
             if (!killed.contains(pure) && pure.isAlive() && pure.napeWithin(area)) {
                 killed.add(pure);
-                pure.hitByShifter(this, true);
+                pure.napeKill(this);
             }
         }
         carveCrater(3.0, 4, 2);
@@ -591,7 +597,7 @@ public class JawTitan extends ShifterTitan {
                 pure.kickedByShifter(this, knock);
                 continue;
             }
-            target.hurt(damageSources().mobAttack(this), damage);
+            target.hurt(damageSources().mobAttack(this), target instanceof ShifterTitan ? 25.0F : target instanceof Player ? Math.min(8.0F, damage) : damage);
             target.setDeltaMovement(knock);
             target.hurtMarked = true;
         }
@@ -665,7 +671,7 @@ public class JawTitan extends ShifterTitan {
     private void toggleNapeHardening(ServerPlayer rider) {
         if (busy() || !isShifter(rider)) return;
         boolean on = !napeHardened();
-        if (on && !rider.getTags().contains(HARDENING_TAG)) {
+        if (on && !Titans.hasHardening(rider)) {
             rider.sendSystemMessage(Component.literal("§cBu yetenek için önce Zırh İksiri içmelisin."));
             return;
         }
@@ -709,12 +715,24 @@ public class JawTitan extends ShifterTitan {
         }
         if (best == null) return;
         if (best instanceof ShifterTitan) {
-            best.hurt(damageSources().mobAttack(this), 15.0F);
+            best.hurt(damageSources().mobAttack(this), 25.0F);
         } else if (best instanceof PureTitan pure) {
             pure.hitByShifter(this, false);
         } else {
             grab(best);
         }
+    }
+
+    /** Ağzındakini yer (Shift + sol tık); 5 ile yemeden bırakır. */
+    @Override
+    protected void eatHeld() {
+        if (busy() || isChomping() || !(grabbed() instanceof LivingEntity held)) return;
+        entityData.set(CHOMPING, true);
+        chompAnimTicks = CHOMP_TICKS;
+        chompBitten = true; // ısırma anındaki yeni hedef aramasını atlar
+        level().playSound(null, getX(), getY() + 3.0, getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 4.0F, 0.4F);
+        Titans.eat(this, held, 30.0F);
+        if (!held.isAlive()) releaseGrab();
     }
 
     /** Kendi binicisi, ağzındaki ya da kendi vuruş kutuları. */

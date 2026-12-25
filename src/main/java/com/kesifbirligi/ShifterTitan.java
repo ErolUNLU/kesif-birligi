@@ -1234,6 +1234,15 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     @Override
     public void travel(Vec3 travel) {
+        // Köylü titanı (içinde kimse yokken): yapay zekânın hızıyla ileri yürür
+        if (!level().isClientSide() && isVillagerTitan() && getControllingPassenger() == null) {
+            if (aiActive() && aiSpeed > 0.0) {
+                setSpeed((float) aiSpeed);
+                travel = new Vec3(0.0, travel.y, 1.0);
+            } else {
+                travel = new Vec3(0.0, travel.y, 0.0);
+            }
+        }
         if (holdInPlace()) {
             // Duvara tutunmuş: yerinde kalır, binicinin baktığı yöne döner (DAoT travel, latched)
             if (getControllingPassenger() instanceof Player rider) {
@@ -1379,7 +1388,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     /** DAoT checkArmedBlock: hedef silahlı duruşta ve yüzü saldırana dönükse vuruş yarıya iner. */
     protected boolean armedBlock(LivingEntity target) {
-        if (!(target instanceof ShifterTitan t) || !t.isBlocking() || t.guardBroken > 0) return false;
+        if (!(target instanceof ShifterTitan t) || !t.isGuarding() || t.guardBroken > 0) return false;
         double yaw = Math.toRadians(t.getYRot());
         Vec3 facing = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
         Vec3 toAttacker = new Vec3(getX() - t.getX(), 0.0, getZ() - t.getZ()).normalize();
@@ -1393,7 +1402,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     public static final int GUARD_WINDOW = 60, GUARD_BREAK_HITS = 3, GUARD_BROKEN_TICKS = 60;
 
     /** Önden gelen vuruşu yarıya indiren duruş: silahlı duruş (sağ tık) ya da korunma. */
-    public boolean isBlocking() {
+    public boolean isGuarding() {
         return isArmed();
     }
 
@@ -2495,17 +2504,6 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     private boolean aiActive() {
         return isVillagerTitan() && getControllingPassenger() == null && !isDefeated() && !isTransforming() && !isIncapacitated()
                 && !isDismounting() && !isKnocked() && !isImpaled();
-    }
-
-    @Override
-    protected void serverAiStep() {
-        super.serverAiStep();
-        if (aiActive() && aiSpeed > 0.0) {
-            setSpeed((float) aiSpeed);
-            setZza(1.0F);
-        } else if (isVillagerTitan() && getControllingPassenger() == null) {
-            setZza(0.0F);
-        }
     }
 
     private void tickVillager(ServerLevel sl) {

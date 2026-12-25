@@ -347,7 +347,7 @@ public class SaldiriTitan extends ShifterTitan {
     }
 
     @Override
-    public boolean isBlocking() {
+    public boolean isGuarding() {
         return isArmed() || isProtecting();
     }
 

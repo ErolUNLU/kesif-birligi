@@ -256,22 +256,22 @@ public final class AdminPanel {
             }
             case NAPE -> {
                 // Oyuncu ya da köylü sahibi: seçim kişinin etiketinde saklanır
-                Entity target = holder != null ? holder : h != null && h.villager() ? find(server, h.id()) : null;
-                if (pw != TitanPowers.Power.SAVAS_CEKICI || target == null) {
+                Entity napeOwner = holder != null ? holder : h != null && h.villager() ? find(server, h.id()) : null;
+                if (pw != TitanPowers.Power.SAVAS_CEKICI || napeOwner == null) {
                     boolean shifted = h != null && h.villager() && KoyluTitan.titanOf(server, h.id()) != null;
                     p.displayClientMessage(Component.literal(shifted ? "§7Köylü titan halinde. Titandan inince değiştirebilirsin."
                             : "§c✖ Savaş Çekici'nin sahibi çevrimiçi olmalı (köylüyse yüklü olmalı)."), true);
                     return;
                 }
-                if (target instanceof ServerPlayer sp && SavasCekiciTitan.awakenedFounder(sp)) {
+                if (napeOwner instanceof ServerPlayer sp && SavasCekiciTitan.awakenedFounder(sp)) {
                     p.displayClientMessage(Component.literal("§7Uyanmış Kurucu'da ense her zaman bedende."), true);
                     return;
                 }
-                boolean inBody = target.getTags().contains(SavasCekiciTitan.NAPE_TAG);
-                target.removeTag(SavasCekiciTitan.COCOON_TAG);
-                if (inBody) target.removeTag(SavasCekiciTitan.NAPE_TAG);
-                else target.addTag(SavasCekiciTitan.NAPE_TAG);
-                if (target instanceof ServerPlayer sp) {
+                boolean inBody = napeOwner.getTags().contains(SavasCekiciTitan.NAPE_TAG);
+                napeOwner.removeTag(SavasCekiciTitan.COCOON_TAG);
+                if (inBody) napeOwner.removeTag(SavasCekiciTitan.NAPE_TAG);
+                else napeOwner.addTag(SavasCekiciTitan.NAPE_TAG);
+                if (napeOwner instanceof ServerPlayer sp) {
                     sp.displayClientMessage(Component.literal("§7Savaş Çekici bedeninde artık " + (inBody ? "koza çıkacak." : "ense bedende olacak.")), false);
                 }
             }

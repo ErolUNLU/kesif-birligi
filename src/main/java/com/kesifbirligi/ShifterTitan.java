@@ -2385,6 +2385,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         lastAttacker = null;
         if (bossBar != null) bossBar.removeAllPlayers();
         bossBar = new ServerBossEvent(Component.literal(titanName()), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
+        Titans.markEnteringTitan(v.getUUID()); // dünyadan kalkması kaybolma sayılmasın, gücü kalsın
         v.discard();
     }
 

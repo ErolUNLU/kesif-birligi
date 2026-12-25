@@ -353,6 +353,34 @@ public class Titans {
 
     // ---------- Dönüşüm ----------
 
+    /**
+     * Köylünün ölümcül hasarı, köylü ölmeden (hasar anında) yakalanır: MCA ölümü hiç görmez (mezar, hediyeler, evlilik, soy ağacı
+     * bozulmaz). Sıvı enjekte edilmişse saf titana, titan gücü varsa (izin ve dayanıklılık yetiyorsa) kendi titanına dönüşür.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void lethalDamage(net.minecraftforge.event.entity.living.LivingDamageEvent event) {
+        LivingEntity e = event.getEntity();
+        if (e.level().isClientSide() || e.getServer() == null || !isVillagerLike(e)) return;
+        if (event.getAmount() < e.getHealth()) return;
+        net.minecraft.world.damagesource.DamageSource source = event.getSource();
+        // /kill ve dünyanın dışına düşme gerçekten öldürür
+        if (source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)
+                || source.is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD)) return;
+        if (isInjected(e)) {
+            event.setCanceled(true);
+            e.setHealth(1.0F);
+            beginTransform(e, tagUuid(e, OWNER), 40);
+            return;
+        }
+        boolean eaten = source.getEntity() instanceof PureTitan || source.getDirectEntity() instanceof PureTitan
+                || e.getVehicle() instanceof PureTitan || EATER.containsKey(e.getUUID()) || EATER_VILLAGER.containsKey(e.getUUID());
+        if (eaten || powersOf(e.getServer(), e.getUUID()).isEmpty() || e.hasEffect(MobEffects.WEAKNESS)) return;
+        if (KoyluTitan.tryAutoShift(e)) {
+            event.setCanceled(true);
+            e.setHealth(Math.max(1.0F, e.getHealth()));
+        }
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void death(LivingDeathEvent event) {
         LivingEntity e = event.getEntity();
@@ -1482,6 +1510,8 @@ public class Titans {
         if (event.getLevel().isClientSide() || e instanceof Player || e.getServer() == null) return;
         Entity.RemovalReason reason = e.getRemovalReason();
         if (reason == null || !reason.shouldDestroy()) return;
+        // Titanına girdi (ensede saklanıyor): kaybolmadı, gücü kalır
+        if (ENTERING_TITAN.remove(e.getUUID())) return;
         TitanPowers powers = TitanPowers.get(e.getServer());
         if (!powers.holds(e.getUUID())) return;
         if (reason == Entity.RemovalReason.KILLED || !(e.level() instanceof ServerLevel level)) {
@@ -1490,6 +1520,13 @@ public class Titans {
         }
         // Ölmeden silindi (MCA köylüyü kendi köylüsüyle değiştirirken böyle yapar): güç, yerine gelen köylüye geçer
         MOVES.add(new PowerMove(e.getUUID(), level, e.position(), e.getServer().getTickCount() + 10));
+    }
+
+    /** Titanına girerken dünyadan kalkan güç sahibi köylüler (gücü silinmesin). */
+    private static final Set<UUID> ENTERING_TITAN = new HashSet<>();
+
+    public static void markEnteringTitan(UUID id) {
+        ENTERING_TITAN.add(id);
     }
 
     private record PowerMove(UUID from, ServerLevel level, net.minecraft.world.phys.Vec3 pos, int until) {}

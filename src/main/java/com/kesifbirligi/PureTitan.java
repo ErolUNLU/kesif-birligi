@@ -99,6 +99,17 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     @Nullable private Vec3 lastTargetPos, prevTargetPos;
     /** Başka titanlardan yediği yumruk sayısı. */
     private int titanHits;
+    /** Saf titana dönüşen köylünün bütün kaydı (kimliği dahil): güç yiyince aynı köylü geri gelir. */
+    @Nullable private CompoundTag origin;
+
+    @Nullable
+    public CompoundTag origin() {
+        return origin;
+    }
+
+    public void setOrigin(@Nullable CompoundTag tag) {
+        origin = tag;
+    }
     /** Sahibinin saldırı emri sürüyor mu (Dur modunda bile saldırır ve yer). */
     @Nullable private UUID orderTarget;
     /** Dondurulduğu anda baktığı yön (kör, uyku, Dur). NaN: donmuş değil. */
@@ -390,6 +401,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("Kind", entityData.get(KIND));
+        if (origin != null) tag.put("Origin", origin);
         tag.putInt("Variant", variant());
         // Kurucu emri de kaydedilir (bölge boşalıp yeniden yüklenince emir kaybolmasın);
         // Kurucu yoksa ya da artık emretmiyorsa yüklenince eski haline döner
@@ -410,6 +422,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (tag.contains("Kind")) setKind(TitanKind.byId(tag.getInt("Kind")));
+        origin = tag.contains("Origin") ? tag.getCompound("Origin") : null;
         setVariant(tag.getInt("Variant"));
         mode = tag.getInt("Mode");
         owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
@@ -436,6 +449,13 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         setKind(k);
         setVariant(random.nextInt(k.textures.length));
         return super.finalizeSpawn(level, difficulty, reason, data, tag);
+    }
+
+    /** Dokunulmaz kişiye hiçbir şekilde (emirle bile) kilitlenmez. */
+    @Override
+    public void setTarget(@Nullable LivingEntity target) {
+        if (target != null && Dokunulmaz.blocks(target, this)) target = null;
+        super.setTarget(target);
     }
 
     // ---------- Ense ve göz ----------
@@ -598,6 +618,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         if ((owner != null && mode != FREE) || e instanceof PureTitan || isSleeping() || carryFor != null) return false;
         // Saf titanlar Kurucu'ya asla saldırmaz
         if (KurucuEmir.isFounder(e)) return false;
+        if (Dokunulmaz.blocks(e, this)) return false;
         Long until = ignored.get(e.getUUID());
         if (until != null) {
             if (level().getGameTime() < until) return false;
@@ -1182,6 +1203,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
 
     private void grab(LivingEntity target) {
         if (target instanceof Player p && (p.isCreative() || p.isSpectator())) return;
+        if (Dokunulmaz.blocks(target, this)) return;
         if (Cuffs.isCuffed(target)) Cuffs.uncuff(target, null);
         target.stopRiding();
         if (!target.startRiding(this, true)) return;

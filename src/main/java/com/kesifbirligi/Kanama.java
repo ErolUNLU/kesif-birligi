@@ -97,6 +97,35 @@ public final class Kanama extends MobEffect {
         });
     }
 
+    /** Titan bedenindeyken (titan kullanıcısı ya da saf titan oyuncu) kanama olmaz: dönüşünce silinir, yenisi bulaşmaz. */
+    private static boolean inTitan(net.minecraft.world.entity.LivingEntity e) {
+        return e instanceof ServerPlayer p && (p.getVehicle() instanceof ShifterTitan t && t.isShifter(p) || Titans.inTitanForm(p));
+    }
+
+    @SubscribeEvent
+    public static void playerTick(net.minecraftforge.event.TickEvent.PlayerTickEvent event) {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END || event.player.level().isClientSide()) return;
+        if (bleeding(event.player) && inTitan(event.player)) event.player.removeEffect(KesifBirligi.KANAMA.get());
+    }
+
+    /** Sunucu tarafı önlem: titandayken atılan eşya yere düşmez, envantere geri döner (silinmez). */
+    @SubscribeEvent
+    public static void toss(net.minecraftforge.event.entity.item.ItemTossEvent event) {
+        if (!(event.getPlayer() instanceof ServerPlayer p) || !inTitan(p)) return;
+        net.minecraft.world.item.ItemStack stack = event.getEntity().getItem().copy();
+        p.getInventory().add(stack);
+        if (stack.isEmpty()) event.setCanceled(true);
+        else event.getEntity().setItem(stack); // sığmayan kısım yere düşer, kaybolmaz
+        p.inventoryMenu.broadcastChanges();
+    }
+
+    @SubscribeEvent
+    public static void applicable(net.minecraftforge.event.entity.living.MobEffectEvent.Applicable event) {
+        if (event.getEffectInstance().getEffect() == KesifBirligi.KANAMA.get() && inTitan(event.getEntity())) {
+            event.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
+        }
+    }
+
     private static void open(ServerPlayer p, boolean first) {
             ServerLevel sl = p.serverLevel();
             sl.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_HURT_SWEET_BERRY_BUSH, SoundSource.PLAYERS, 1.0F, 0.8F);

@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "kesif_birligi:hardened_crystal_block",
+    "kesif_birligi:deep_hardened_crystal_block",
+    "kesif_birligi:hardened_block"
+  ]
+}

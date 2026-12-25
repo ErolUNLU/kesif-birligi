@@ -119,7 +119,23 @@ public final class AbilityLoadout {
             break;
         }
         placeCrystal(out);
+        if (fortressAllowed(p)) place(out, AbilityCatalog.FORTRESS);
         return out;
+    }
+
+    /** Kristal Kale: kraliyet kanlı (uyanmış) Kurucu, Eren bedeni. */
+    public static boolean fortressAllowed(ServerPlayer p) {
+        return KurucuEmir.holdsFounding(p) && KurucuEmir.isRoyal(p) && kurucuForm(p) == AbilityCatalog.FORM_EREN;
+    }
+
+    private static void place(int[] out, int ref) {
+        for (int v : out) if (v == ref) return;
+        for (int i = 0; i < out.length; i++) {
+            if (out[i] == 0) {
+                out[i] = ref;
+                return;
+            }
+        }
     }
 
     /** Kristal Uyku yerleşimde yoksa ilk boş yuvaya (1. sayfa, sonra 2. sayfa) konur. */
@@ -147,6 +163,10 @@ public final class AbilityLoadout {
                 List<TitanPowers.Power> held = available(p);
                 for (int i = 0; i < SLOTS; i++) {
                     if (slots[i] == AbilityCatalog.CRYSTAL) continue;
+                    if (slots[i] == AbilityCatalog.FORTRESS) {
+                        if (!fortressAllowed(p)) slots[i] = 0;
+                        continue;
+                    }
                     TitanPowers.Power pw = AbilityCatalog.power(slots[i]);
                     if (pw == null || !held.contains(pw)) slots[i] = 0;
                 }
@@ -198,7 +218,7 @@ public final class AbilityLoadout {
         int form = kurucuForm(p);
         int[] clean = new int[SLOTS];
         for (int i = 0; i < SLOTS; i++) {
-            if (slots[i] == AbilityCatalog.CRYSTAL) {
+            if (slots[i] == AbilityCatalog.CRYSTAL || slots[i] == AbilityCatalog.FORTRESS && fortressAllowed(p)) {
                 clean[i] = slots[i];
                 continue;
             }
@@ -290,6 +310,11 @@ public final class AbilityLoadout {
         int ref = slots[index];
         if (ref == AbilityCatalog.CRYSTAL) {
             KristalUyku.seal(p, titan);
+            return;
+        }
+        if (ref == AbilityCatalog.FORTRESS) {
+            if (titan instanceof KurucuDevTitan dev) dev.startCrystalFortress(p);
+            else p.displayClientMessage(Component.literal("§c✖ Kristal kale sadece Kurucu Titan'ın (Eren) bedeninde kurulabilir."), true);
             return;
         }
         TitanPowers.Power pw = AbilityCatalog.power(ref);

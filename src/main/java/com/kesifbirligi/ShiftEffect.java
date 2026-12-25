@@ -90,7 +90,9 @@ public class ShiftEffect {
         if (p == null || !p.isAlive() || PENDING.containsKey(p.getUUID())) return;
         // Titan halindeyken X: enseden çıkış duruşu / geri girme (DAoT)
         if (p.getVehicle() instanceof ShifterTitan titan) {
-            if (titan.isShifter(p)) titan.toggleDismount(p);
+            // Köylü titanını oynayan admin: X ile çıkar, köylü içeride kalır
+            if (titan.isPuppet(p)) titan.endPuppet();
+            else if (titan.isShifter(p)) titan.toggleDismount(p);
             return;
         }
         if (p.isPassenger()) return;
@@ -271,7 +273,7 @@ public class ShiftEffect {
                 titan.setTransformTicks(80);
                 // Kurucu gücü olan (nasıl alınmış olursa olsun): koza yok, ensede durur
                 // Uyanmış Kurucu (ya da panelden "Ense" seçilen Kurucu sahibi): koza yok, ense bedende
-                boolean founder = founding && !p.getTags().contains(SavasCekiciTitan.COCOON_TAG) || SavasCekiciTitan.napeInBody(p);
+                boolean founder = founding || SavasCekiciTitan.napeInBody(p);
                 if (founder) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
                 titan.setVariant(SavasCekiciTitan.bodyVariant(p));
                 level.addFreshEntity(titan);

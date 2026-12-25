@@ -13,7 +13,10 @@ import java.util.UUID;
 
 /** /kb titan panel: güçler, sahipleri, sıraları, varyantları, Kurucu uyanışı ve kristal uyku; tıklayarak ver, al, değiştir. */
 public final class AdminPanel {
-    public static final int GIVE = 0, TAKE = 1, VARIANT = 2, AWAKEN = 3, NAPE = 4, BREAK_CRYSTAL = 5, HARDENING = 6;
+    public static final int GIVE = 0, TAKE = 1, VARIANT = 2, AWAKEN = 3, NAPE = 4, BREAK_CRYSTAL = 5, HARDENING = 6,
+            STAMINA_FILL = 7, STAMINA_EMPTY = 8, CRYSTAL_TIME = 9, INJECT = 10, CLEAN = 11, UNPROTECT = 12,
+            /** Köylü titanı: power alanında KoyluTitan.A_* * 100 + parametre gider. */
+            VILLAGER = 13;
 
     private AdminPanel() {
     }
@@ -37,8 +40,8 @@ public final class AdminPanel {
                 variant = variantName(pw, holderEntity);
                 if (pw == TitanPowers.Power.KURUCU) {
                     awake = IdentityData.get(server).of(h.id()).blood() == Bloodline.ROYAL ? 2 : powers.awakened(h.id()) ? 1 : 0;
-                    if (!villager && holderEntity != null) nape = SavasCekiciTitan.napeState(holderEntity);
                 }
+                if (pw == TitanPowers.Power.SAVAS_CEKICI && !villager && holderEntity != null) nape = SavasCekiciTitan.napeState(holderEntity);
                 KristalUyku c = crystalOf(server, h.id());
                 if (c != null) crystal = Math.max(0, (c.remaining() + 19) / 20);
             }
@@ -48,9 +51,37 @@ public final class AdminPanel {
         for (ServerPlayer other : server.getPlayerList().getPlayers()) {
             int[] held = Titans.powersOf(server, other.getUUID()).stream().mapToInt(Enum::ordinal).toArray();
             int hardening = Titans.innateHardening(other) ? 2 : other.getTags().contains(JawTitan.HARDENING_TAG) ? 1 : 0;
-            players.add(new Net.PanelPlayer(other.getUUID(), Titans.rpName(server, other.getUUID()), held, KristalUyku.sealed(other), hardening));
+            int stamina = ShifterStamina.isShifter(other)
+                    ? Math.round(100.0F * ShifterStamina.get(other) / Math.max(1.0F, ShifterStamina.maxStamina(other))) : -1;
+            players.add(new Net.PanelPlayer(other.getUUID(), Titans.rpName(server, other.getUUID()), held, KristalUyku.sealed(other), hardening,
+                    stamina, other.getTags().contains(Titans.INJECTED)));
         }
-        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.PanelData(rows, players));
+        // Kontrol: gücü olan köylüler ve enjekte edilmişler
+        List<Net.PanelVillager> villagers = new ArrayList<>();
+        java.util.Set<UUID> listed = new java.util.HashSet<>();
+        for (TitanPowers.Power pw : Titans.COMMAND_POWERS) {
+            TitanPowers.Holder h = powers.map.get(pw);
+            if (h == null || !h.villager() || !listed.add(h.id())) continue;
+            ShifterTitan titan = KoyluTitan.titanOf(server, h.id());
+            Entity v = titan != null ? titan : find(server, h.id());
+            KoyluTitan.Settings cfg = KoyluTitan.settings(server, h.id());
+            TitanPowers.Power body = KoyluTitan.body(server, h.id());
+            float max = KoyluTitan.maxStamina(body);
+            float stamina = titan != null ? titan.villagerStamina() : KoyluTitan.stamina(server, h.id());
+            String name = titan != null ? titan.villagerName() : v != null ? v.getName().getString() : "Köylü";
+            String status = titan == null ? "insan" : titan.puppet() != null ? "kontrol ediliyor"
+                    : titan.founderCommand() != 0 ? "Kurucu emrinde" : KoyluTitan.orderName(titan.villagerOrder());
+            villagers.add(new Net.PanelVillager(h.id(), pw.ordinal(), v == null ? "yüklü değil"
+                    : v.getBlockX() + " " + v.getBlockY() + " " + v.getBlockZ(), name, cfg.mode, cfg.side, cfg.autoRevert,
+                    Math.round(100.0F * stamina / max), titan != null, status));
+        }
+        List<Net.PanelProtected> protectedList = new ArrayList<>();
+        for (Dokunulmaz.Entry en : Dokunulmaz.list(server)) protectedList.add(new Net.PanelProtected(en.id(), en.name(), en.by()));
+        List<Net.PanelInjected> injected = new ArrayList<>();
+        for (Titans.Injected in : Titans.injectedList(server)) {
+            injected.add(new Net.PanelInjected(in.id(), in.name(), in.source(), in.owner(), in.transforming()));
+        }
+        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.PanelData(rows, players, powers.crystalSeconds(), villagers, injected, protectedList));
     }
 
     private static String variantName(TitanPowers.Power pw, Entity holder) {
@@ -82,8 +113,50 @@ public final class AdminPanel {
         return null;
     }
 
-    public static void action(ServerPlayer p, int action, int powerIndex, UUID target) {
+    public static void action(ServerPlayer p, int action, int powerIndex, UUID target, UUID extra) {
         if (!p.hasPermissions(2)) return;
+        if (action == STAMINA_FILL || action == STAMINA_EMPTY) {
+            ServerPlayer t = p.server.getPlayerList().getPlayer(target);
+            if (t != null && ShifterStamina.isShifter(t)) {
+                ShifterStamina.set(t, action == STAMINA_FILL ? ShifterStamina.maxStamina(t) : 0.0F);
+                p.displayClientMessage(Component.literal(action == STAMINA_FILL ? "§a✔ Dayanıklılık dolduruldu." : "§a✔ Dayanıklılık boşaltıldı."), true);
+            }
+            open(p);
+            return;
+        }
+        if (action == CRYSTAL_TIME) {
+            int sec = Math.max(10, Math.min(3600, powerIndex));
+            TitanPowers.get(p.server).setCrystalSeconds(sec);
+            open(p);
+            return;
+        }
+        if (action == INJECT) {
+            ServerPlayer t = p.server.getPlayerList().getPlayer(target);
+            ServerPlayer src = extra.getMostSignificantBits() == 0L && extra.getLeastSignificantBits() == 0L ? null
+                    : p.server.getPlayerList().getPlayer(extra);
+            if (t != null) {
+                String error = Titans.panelInject(t, src);
+                p.displayClientMessage(Component.literal(error != null ? "§c✖ " + error : "§a✔ Enjekte edildi."), true);
+            }
+            open(p);
+            return;
+        }
+        if (action == UNPROTECT) {
+            p.displayClientMessage(Component.literal(Dokunulmaz.remove(p.server, target) ? "§a✔ Dokunulmazlık kaldırıldı." : "§7Bulunamadı."), true);
+            open(p);
+            return;
+        }
+        if (action == VILLAGER) {
+            KoyluTitan.panel(p, target, powerIndex / 100, powerIndex % 100);
+            // Kontrol Et: panel kapanır (istemci kapatır), yeniden açılmaz
+            if (powerIndex / 100 != KoyluTitan.A_PUPPET) open(p);
+            return;
+        }
+        if (action == CLEAN) {
+            p.displayClientMessage(Component.literal(Titans.panelClean(p.server, target) ? "§a✔ Sıvı temizlendi." : "§7Bulunamadı."), true);
+            open(p);
+            return;
+        }
         if (action == BREAK_CRYSTAL || action == HARDENING) {
             ServerPlayer t = p.server.getPlayerList().getPlayer(target);
             if (action == BREAK_CRYSTAL) {
@@ -156,15 +229,18 @@ public final class AdminPanel {
                 }
             }
             case NAPE -> {
-                if (pw != TitanPowers.Power.KURUCU || holder == null) {
-                    p.displayClientMessage(Component.literal("§c✖ Kurucu'nun sahibi çevrimiçi bir oyuncu olmalı."), true);
+                if (pw != TitanPowers.Power.SAVAS_CEKICI || holder == null) {
+                    p.displayClientMessage(Component.literal("§c✖ Savaş Çekici'nin sahibi çevrimiçi bir oyuncu olmalı."), true);
                     return;
                 }
-                // Görünen durumun tersi seçilir: koza ise ense, ense ise koza
-                boolean inBody = SavasCekiciTitan.napeInBody(holder);
-                holder.removeTag(SavasCekiciTitan.NAPE_TAG);
+                if (SavasCekiciTitan.awakenedFounder(holder)) {
+                    p.displayClientMessage(Component.literal("§7Uyanmış Kurucu'da ense her zaman bedende."), true);
+                    return;
+                }
+                boolean inBody = holder.getTags().contains(SavasCekiciTitan.NAPE_TAG);
                 holder.removeTag(SavasCekiciTitan.COCOON_TAG);
-                holder.addTag(inBody ? SavasCekiciTitan.COCOON_TAG : SavasCekiciTitan.NAPE_TAG);
+                if (inBody) holder.removeTag(SavasCekiciTitan.NAPE_TAG);
+                else holder.addTag(SavasCekiciTitan.NAPE_TAG);
                 holder.displayClientMessage(Component.literal("§7Savaş Çekici bedeninde artık " + (inBody ? "koza çıkacak." : "ense bedende olacak.")), false);
             }
             case AWAKEN -> {

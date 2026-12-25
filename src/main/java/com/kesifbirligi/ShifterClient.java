@@ -86,6 +86,7 @@ public class ShifterClient {
         } else {
             jumpWasDown = false;
             dodgeWasDown = false;
+            hardenKey = -1;
             for (net.minecraft.client.KeyMapping key : ClientSetup.ABILITY_KEYS) {
                 while (key.consumeClick()) {
                 }
@@ -108,11 +109,39 @@ public class ShifterClient {
     }
 
     /** DAoT yetenek tuşları (1-9): sunucuya gider; Çene'nin atılması fizik için burada da başlar. */
+    /** Saldırı'nın Sertleşme tuşu: kısa basış kol sertleşmesi, 1 saniye basılı tutma kristal siper. */
+    private static int hardenKey = -1, hardenHeld;
+    private static boolean hardenSent;
+    private static final int SIPER_HOLD_TICKS = 20;
+
     private static void abilityKeys(Minecraft mc, ShifterTitan t) {
+        boolean saldiri = AbilityCatalog.bodyOf(t) == TitanPowers.Power.SALDIRI;
+        if (hardenKey >= 0) {
+            if (ClientSetup.ABILITY_KEYS[hardenKey].isDown()) {
+                if (++hardenHeld == SIPER_HOLD_TICKS && !hardenSent) {
+                    hardenSent = true;
+                    Net.CHANNEL.sendToServer(new Net.ShifterAbility(hardenKey + 1, SaldiriTitan.SIPER_HOLD, AbilityLoadoutClient.page()));
+                }
+            } else {
+                if (!hardenSent && !t.isDismounting()) {
+                    Net.CHANNEL.sendToServer(new Net.ShifterAbility(hardenKey + 1, -1, AbilityLoadoutClient.page()));
+                }
+                hardenKey = -1;
+            }
+        }
         for (int i = 0; i < ClientSetup.ABILITY_KEYS.length; i++) {
             boolean pressed = false;
             while (ClientSetup.ABILITY_KEYS[i].consumeClick()) pressed = true;
             if (!pressed || t.isDismounting()) continue;
+            if (saldiri && AbilityLoadoutClient.isBodySlot(t, i, 6)) {
+                // Bırakınca ya da 1 saniye dolunca gönderilir
+                if (hardenKey < 0) {
+                    hardenKey = i;
+                    hardenHeld = 0;
+                    hardenSent = false;
+                }
+                continue;
+            }
             // Yetenek ekranındaki yerleşime göre bu tuşta Çene'nin atılması varsa kilit hedefi ve sıçrama burada da
             boolean pounce = t instanceof JawTitan && !KurucuClient.open() && AbilityLoadoutClient.isBodySlot(t, i, 1);
             int target = pounce ? JawLockOn.targetId() : -1;

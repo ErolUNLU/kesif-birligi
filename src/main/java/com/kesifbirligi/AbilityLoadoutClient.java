@@ -148,6 +148,11 @@ public final class AbilityLoadoutClient {
                 oi[i] = icon(AbilityCatalog.CRYSTAL_INFO.icon());
                 continue;
             }
+            if (ref == AbilityCatalog.FORTRESS) {
+                oi[i] = icon(AbilityCatalog.FORTRESS_INFO.icon());
+                ok[i] = !(t instanceof KurucuDevTitan);
+                continue;
+            }
             TitanPowers.Power pw = AbilityCatalog.power(ref);
             if (pw == null || AbilityCatalog.get(pw, AbilityCatalog.slot(ref), form) == null) continue;
             int s = AbilityCatalog.slot(ref) - 1;
@@ -261,8 +266,16 @@ public final class AbilityLoadoutClient {
             return null;
         }
 
+        /** Kristal Kale: Kurucu gücü, kraliyet kanı, Eren bedeni. */
+        private boolean fortressAvailable() {
+            boolean kurucu = false;
+            for (int i : powers) if (i == TitanPowers.Power.KURUCU.ordinal()) kurucu = true;
+            return kurucu && KurucuClient.royal() && form == AbilityCatalog.FORM_EREN;
+        }
+
         private boolean usable(int ref) {
             if (ref == AbilityCatalog.CRYSTAL) return true;
+            if (ref == AbilityCatalog.FORTRESS) return fortressAvailable();
             TitanPowers.Power pw = AbilityCatalog.power(ref);
             if (pw == null) return false;
             AbilityCatalog.Info info = AbilityCatalog.get(pw, AbilityCatalog.slot(ref), form);
@@ -339,6 +352,13 @@ public final class AbilityLoadoutClient {
             // Genel: bütün titanlarda çalışan yetenekler
             g.drawString(font, "§6Genel §7(bütün titanlarda)", bx - 50, y, 0xFFFFFF);
             y += 11;
+            if (fortressAvailable()) {
+                int ref = AbilityCatalog.FORTRESS, x = bx + STEP;
+                if (y + SLOT > top && y < bottom) entries.add(new int[]{ref, x, y});
+                boolean over = inList && mouseX >= x && mouseX < x + SLOT && mouseY >= y && mouseY < y + SLOT;
+                drawAbility(g, ref, x, y, held == ref);
+                if (over) hover = tooltip(ref);
+            }
             {
                 int ref = AbilityCatalog.CRYSTAL, x = bx;
                 if (y + SLOT > top && y < bottom) entries.add(new int[]{ref, x, y});
@@ -358,7 +378,8 @@ public final class AbilityLoadoutClient {
 
         @Nullable
         private String tooltip(int ref) {
-            if (ref == AbilityCatalog.CRYSTAL) return "Genel: Kristal Uyku §7(Zırh İksiri gerekir)";
+            if (ref == AbilityCatalog.CRYSTAL) return "Genel: Kristal Uyku §7(Zırh İksiri gerekir; Savaş Çekici ve uyanmış Kurucu hariç)";
+            if (ref == AbilityCatalog.FORTRESS) return "Kurucu Titanı: Kristal Kale §7(Eren bedeninde, etrafına dev kristal kale)";
             TitanPowers.Power pw = AbilityCatalog.power(ref);
             if (pw == null) return null;
             AbilityCatalog.Info info = AbilityCatalog.get(pw, AbilityCatalog.slot(ref), form);

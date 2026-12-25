@@ -17,11 +17,12 @@ import java.util.List;
 public class WheelScreen extends Screen {
     private static final int INNER = 46, OUTER = 114, ICON = 80;
     private static final String[] ICONS = {"§a💚", "§6⚔", "§e👑", "§6👑", "§c🔫", "§c⚡", "§4🔥", "§2🧥", "§4✋", "§4👣", "§4⚔", "§4☠",
-            "§4☰", "§8👁", "§6✦", "§e☀", "§e➹", "§6☀", "§c🩸", "§6🩸"};
+            "§4☰", "§8👁", "§6✦", "§e☀", "§e➹", "§6☀", "§c🩸", "§6🩸", "§4👑"};
     private static final String[][] LABELS = {{"Sasageyo!"}, {"Hücum!"}, {"Erwin'in", "Sözü"}, {"Kraliyet", "Çığlığı"},
             {"Fişek", "Rengi"}, {"Savaş", "İçgüdüsü"}, {"Adrenalin"}, {"Kapüşon"},
             {"Dur"}, {"Takip"}, {"Saldır"}, {"Serbest"}, {"Titanlarım"}, {"Gizlilik"}, {"Kurucu", "Emirleri"},
-            {"Ymir'in", "Konağı"}, {"Konağa", "Götür"}, {"Herkesi", "Götür"}, {"Kan Yemini", "İste"}, {"Yemini", "Kabul Et"}};
+            {"Ymir'in", "Konağı"}, {"Konağa", "Götür"}, {"Herkesi", "Götür"}, {"Kan Yemini", "İste"}, {"Yemini", "Kabul Et"},
+            {"Kraliyet", "Emirleri"}};
 
     private final Net.Wheel data;
     private final List<Integer> ids = new ArrayList<>();
@@ -32,6 +33,8 @@ public class WheelScreen extends Screen {
         super(Component.literal("Emir Çarkı"));
         this.data = data;
         for (int i = 0; i < ICONS.length; i++) {
+            // Titan emirleri (8-12) çarkta değil, Kraliyet Emirleri listesinde (kısayol tuşları çalışır)
+            if (i >= 8 && i <= 12) continue;
             if ((data.mask() & (1 << i)) != 0) ids.add(i);
         }
     }
@@ -104,6 +107,7 @@ public class WheelScreen extends Screen {
             if (id == 12 && (data.titanState() & 4) != 0) second = "§a(seçili var)";
             if (id == 13) second = (data.titanState() & 8) != 0 ? "§aAçık" : "§7Kapalı";
             if (id == 14 && (data.titanState() & 16) != 0) second = "§aAçık";
+            if (id == 20 && KraliyetClient.open()) second = "§aAçık";
             if (cooldown(id) > 0) {
                 int s = cooldown(id);
                 second = "§cCD " + (s >= 60 ? s / 60 + ":" + String.format("%02d", s % 60) : s + "s");

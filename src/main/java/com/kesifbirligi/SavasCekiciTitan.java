@@ -137,17 +137,16 @@ public class SavasCekiciTitan extends ShifterTitan {
     public static final String NAPE_TAG = "kb_wh_ense", COCOON_TAG = "kb_wh_koza";
 
     /** Savaş Çekici bedeninde ense bedende mi (koza yok)? */
+    /** Savaş Çekici bedeninde ense bedende mi: uyanmış Kurucu'da her zaman, diğerlerinde panelden seçilirse (varsayılan koza). */
     public static boolean napeInBody(ServerPlayer p) {
-        if (p.getTags().contains(NAPE_TAG)) return true;
-        if (p.getTags().contains(COCOON_TAG)) return false;
-        return awakenedFounder(p);
+        if (awakenedFounder(p)) return true;
+        return p.getTags().contains(NAPE_TAG);
     }
 
-    /** Panel için: 0 koza (otomatik), 1 ense (otomatik), 2 koza (seçili), 3 ense (seçili). */
+    /** Panel için: 0 koza (varsayılan), 1 ense (uyanmış Kurucu, kilitli), 3 ense (seçili). */
     public static int napeState(Entity e) {
-        if (e.getTags().contains(NAPE_TAG)) return 3;
-        if (e.getTags().contains(COCOON_TAG)) return 2;
-        return e instanceof ServerPlayer sp && awakenedFounder(sp) ? 1 : 0;
+        if (e instanceof ServerPlayer sp && awakenedFounder(sp)) return 1;
+        return e.getTags().contains(NAPE_TAG) ? 3 : 0;
     }
     private static final EntityDataAccessor<Integer> THORNS_CD = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FIELD_CD = SynchedEntityData.defineId(SavasCekiciTitan.class, EntityDataSerializers.INT);

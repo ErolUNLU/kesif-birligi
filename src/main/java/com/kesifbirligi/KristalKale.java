@@ -104,6 +104,64 @@ public final class KristalKale {
     }
 
     /** Kalenin merkezden en dış ucu (payandalar dahil). */
+    /**
+     * Saldırı Titanı'nın kristal siperi: titanın önünde, ona dik bir düzlemde yelpaze gibi açılan sivri, dallı duvar.
+     * Ortadaki dal en yüksek, kenarlara doğru eğilip kısalır; dalların üst yarısından küçük sürgünler çıkar; altta alçak bir set.
+     * Bloklar aşağıdan yukarı sıralanır (büyüyerek çıkar).
+     */
+    public static List<Cell> planSiper(Level level, Vec3 origin, float yaw, double scale, RandomSource random) {
+        Set<BlockPos> used = new HashSet<>();
+        List<Cell> out = new ArrayList<>();
+        double rad = Math.toRadians(yaw);
+        double fx = -Math.sin(rad), fz = Math.cos(rad); // ileri
+        double rx = -fz, rz = fx;                       // sağ
+        BlockPos base = ground(level, (int) Math.floor(origin.x), (int) Math.floor(origin.y) + 3, (int) Math.floor(origin.z));
+        int baseY = base != null ? base.getY() : (int) Math.floor(origin.y);
+        // Plan düzleminde (u yana, v yukarı, d derinlik) nokta ekler
+        java.util.function.BiConsumer<double[], Boolean> add = (c, deep) -> {
+            for (int d = 0; d < 2; d++) {
+                BlockPos pos = BlockPos.containing(origin.x + rx * c[0] + fx * d, baseY + c[1], origin.z + rz * c[0] + fz * d);
+                if (used.add(pos)) out.add(new Cell(pos, deep));
+            }
+        };
+        // Alçak set: iki yana doğru alçalan taban
+        int half = (int) Math.round(9 * scale);
+        for (int u = -half; u <= half; u++) {
+            int h = (int) Math.round((3.0 - 2.0 * Math.abs(u) / half) * scale) + random.nextInt(2);
+            for (int v = 0; v < Math.max(1, h); v++) add.accept(new double[]{u, v}, v == 0);
+        }
+        // Dallar: -66° ile +66° arası yelpaze (0 dikey)
+        int spikes = 9;
+        for (int i = 0; i < spikes; i++) {
+            double t = i / (double) (spikes - 1) * 2.0 - 1.0;       // -1..1
+            double ang = Math.toRadians(t * 66.0 + (random.nextDouble() - 0.5) * 8.0);
+            double length = (20.0 * (1.0 - 0.45 * Math.abs(t)) + random.nextInt(4)) * scale;
+            double su = t * 2.0 * scale;                               // dalın dibi, ortaya yakın
+            double du = Math.sin(ang), dv = Math.cos(ang);
+            for (double l = 0; l <= length; l += 0.5) {
+                double k = l / length;
+                double width = Math.max(0.5, (2.2 - 1.8 * k) * scale);  // dibi kalın, ucu sivri
+                double cu = su + du * l, cv = 1.0 + dv * l;
+                for (double w = -width; w <= width; w += 0.5) {
+                    add.accept(new double[]{cu + dv * w, cv - du * w}, k < 0.35 && Math.abs(w) < 0.6);
+                }
+                // Üst yarıdan küçük sürgünler, dışa doğru
+                if (k > 0.45 && k < 0.85 && random.nextInt(14) == 0) {
+                    double side = t == 0 ? (random.nextBoolean() ? 1 : -1) : Math.signum(t);
+                    double bang = ang + side * Math.toRadians(28 + random.nextInt(20));
+                    double blen = (3 + random.nextInt(4)) * scale;
+                    for (double bl = 0; bl <= blen; bl += 0.5) {
+                        add.accept(new double[]{cu + Math.sin(bang) * bl, cv + Math.cos(bang) * bl}, false);
+                    }
+                }
+            }
+        }
+        out.removeIf(c -> !replaceable(level, c.pos()));
+        out.sort(java.util.Comparator.comparingInt((Cell c) -> c.pos().getY()).thenComparingDouble(c ->
+                Math.abs((c.pos().getX() + 0.5 - origin.x) * rx + (c.pos().getZ() + 0.5 - origin.z) * rz)));
+        return out;
+    }
+
     public static double outerReach(int innerRadius, int height, int thickness) {
         return innerRadius + thickness + Math.max(2, height / 6) + 1.0;
     }

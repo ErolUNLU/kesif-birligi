@@ -94,6 +94,14 @@ public class Net {
     /** Yetenek yerleşimi (sunucu -> istemci): 18 yuva, güçler (alındığı sırayla), Kurucu bedeni. */
     public record LoadoutSync(int[] slots, int[] powers, int kurucuForm, int body, boolean bodySelect, boolean involuntary) {}
 
+    /** Kraliyet Emirleri listesi açık/kapalı (istemci) ve emir (sunucu). */
+    public record RoyalHud(boolean open) {}
+
+    public record RoyalCmd(int slot) {}
+
+    /** Güç devralma sahnesi (istemci): kararma ve Yollar anı. */
+    public record InheritVision(String names) {}
+
     /** K ekranı: istemsiz dönüşümü aç/kapa. */
     public record InvoluntaryToggle() {}
 
@@ -102,11 +110,22 @@ public class Net {
     public record PanelRow(int power, String holder, boolean villager, boolean online, int order, String variant, int awake, int crystal, int nape) {}
 
     /** hardening: 0 kapalı, 1 açık (iksir), 2 doğuştan. */
-    public record PanelPlayer(java.util.UUID id, String name, int[] powers, boolean sealed, int hardening) {}
+    public record PanelPlayer(java.util.UUID id, String name, int[] powers, boolean sealed, int hardening, int stamina, boolean injected) {}
 
-    public record PanelData(List<PanelRow> rows, List<PanelPlayer> players) {}
+    /** Kontrol: gücü olan köylü (yer: koordinat ya da yüklü değil). */
+    public record PanelVillager(java.util.UUID id, int power, String where, String name, int mode, int side, boolean autoRevert,
+                                int stamina, boolean shifted, String status) {}
 
-    public record PanelAction(int action, int power, java.util.UUID target) {}
+    /** Kontrol: dokunulmaz biri. */
+    public record PanelProtected(java.util.UUID id, String name, String by) {}
+
+    /** Kontrol: omurilik sıvısı enjekte edilmiş biri. */
+    public record PanelInjected(java.util.UUID id, String name, String source, boolean owner, boolean transforming) {}
+
+    public record PanelData(List<PanelRow> rows, List<PanelPlayer> players, int crystalSeconds, List<PanelVillager> villagers,
+                            List<PanelInjected> injected, List<PanelProtected> protectedList) {}
+
+    public record PanelAction(int action, int power, java.util.UUID target, java.util.UUID extra) {}
 
     /** Başka gücün yeteneklerinin ekran bilgisi: dörtlüler halinde ref, kalan, toplam, açık. */
     public record CrossHud(int[] data) {}
@@ -341,7 +360,12 @@ public class Net {
             ctx.get().enqueueWork(() -> {
                 if (p != null && p.getVehicle() instanceof ShifterTitan titan && titan.isShifter(p) && titan.getControllingPassenger() == p
                         && m.slot() >= 1 && m.slot() <= 9 && !titan.founderLocked()) {
-                    AbilityLoadout.use(p, titan, m.page(), m.slot(), m.target());
+                    // Köylü titanını oynayan admin: bedenin kendi yetenekleri (yerleşimi yok)
+                    if (titan.isPuppet(p)) {
+                        if (m.page() == 0) titan.ability(p, m.slot(), m.target());
+                    } else {
+                        AbilityLoadout.use(p, titan, m.page(), m.slot(), m.target());
+                    }
                 }
             });
             ctx.get().setPacketHandled(true);
@@ -393,6 +417,21 @@ public class Net {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> AbilityLoadoutClient.sync(m)));
             ctx.get().setPacketHandled(true);
         });
+        CHANNEL.registerMessage(54, RoyalHud.class, (m, buf) -> buf.writeBoolean(m.open()), buf -> new RoyalHud(buf.readBoolean()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KraliyetClient.hud(m.open())));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(55, RoyalCmd.class, (m, buf) -> buf.writeVarInt(m.slot()), buf -> new RoyalCmd(buf.readVarInt()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> {
+                if (p != null && m.slot() >= 1 && m.slot() <= 9) KraliyetEmir.command(p, m.slot());
+            });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(53, InheritVision.class, (m, buf) -> buf.writeUtf(m.names()), buf -> new InheritVision(buf.readUtf()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> InheritClient.start(m.names())));
+            ctx.get().setPacketHandled(true);
+        });
         CHANNEL.registerMessage(52, InvoluntaryToggle.class, (m, buf) -> {
         }, buf -> new InvoluntaryToggle(), (m, ctx) -> {
             ServerPlayer p = ctx.get().getSender();
@@ -427,11 +466,44 @@ public class Net {
                 b.writeVarIntArray(pl.powers());
                 b.writeBoolean(pl.sealed());
                 b.writeVarInt(pl.hardening());
+                b.writeVarInt(pl.stamina() + 1);
+                b.writeBoolean(pl.injected());
+            });
+            buf.writeVarInt(m.crystalSeconds());
+            buf.writeCollection(m.villagers(), (b, v) -> {
+                b.writeUUID(v.id());
+                b.writeVarInt(v.power());
+                b.writeUtf(v.where());
+                b.writeUtf(v.name());
+                b.writeVarInt(v.mode());
+                b.writeVarInt(v.side());
+                b.writeBoolean(v.autoRevert());
+                b.writeVarInt(v.stamina());
+                b.writeBoolean(v.shifted());
+                b.writeUtf(v.status());
+            });
+            buf.writeCollection(m.injected(), (b, in) -> {
+                b.writeUUID(in.id());
+                b.writeUtf(in.name());
+                b.writeUtf(in.source());
+                b.writeBoolean(in.owner());
+                b.writeBoolean(in.transforming());
+            });
+            buf.writeCollection(m.protectedList(), (b, pr) -> {
+                b.writeUUID(pr.id());
+                b.writeUtf(pr.name());
+                b.writeUtf(pr.by());
             });
         }, buf -> new PanelData(
                 buf.readList(b -> new PanelRow(b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readVarInt(), b.readUtf(),
                         b.readVarInt() - 1, b.readVarInt() - 1, b.readVarInt() - 1)),
-                buf.readList(b -> new PanelPlayer(b.readUUID(), b.readUtf(), b.readVarIntArray(32), b.readBoolean(), b.readVarInt()))), (m, ctx) -> {
+                buf.readList(b -> new PanelPlayer(b.readUUID(), b.readUtf(), b.readVarIntArray(32), b.readBoolean(), b.readVarInt(),
+                        b.readVarInt() - 1, b.readBoolean())),
+                buf.readVarInt(),
+                buf.readList(b -> new PanelVillager(b.readUUID(), b.readVarInt(), b.readUtf(), b.readUtf(), b.readVarInt(), b.readVarInt(),
+                        b.readBoolean(), b.readVarInt(), b.readBoolean(), b.readUtf())),
+                buf.readList(b -> new PanelInjected(b.readUUID(), b.readUtf(), b.readUtf(), b.readBoolean(), b.readBoolean())),
+                buf.readList(b -> new PanelProtected(b.readUUID(), b.readUtf(), b.readUtf()))), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> AdminPanelClient.open(m)));
             ctx.get().setPacketHandled(true);
         });
@@ -439,10 +511,11 @@ public class Net {
             buf.writeVarInt(m.action());
             buf.writeVarInt(m.power());
             buf.writeUUID(m.target());
-        }, buf -> new PanelAction(buf.readVarInt(), buf.readVarInt(), buf.readUUID()), (m, ctx) -> {
+            buf.writeUUID(m.extra());
+        }, buf -> new PanelAction(buf.readVarInt(), buf.readVarInt(), buf.readUUID(), buf.readUUID()), (m, ctx) -> {
             ServerPlayer p = ctx.get().getSender();
             ctx.get().enqueueWork(() -> {
-                if (p != null) AdminPanel.action(p, m.action(), m.power(), m.target());
+                if (p != null) AdminPanel.action(p, m.action(), m.power(), m.target(), m.extra());
             });
             ctx.get().setPacketHandled(true);
         });

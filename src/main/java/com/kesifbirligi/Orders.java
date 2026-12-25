@@ -29,7 +29,7 @@ public class Orders {
             "Fişek Rengi", "Savaş İçgüdüsü", "Adrenalin Patlaması", "Kapüşon",
             "Titan: Dur", "Titan: Takip", "Titan: Saldır", "Titan: Serbest", "Titanlarım", "Titan Gizliliği", "Kurucu Emirleri",
             "Ymir'in Konağı", "Konağa Götür", "Herkesi Götür",
-            "Kan Yemini İste", "Kan Yeminini Kabul Et"};
+            "Kan Yemini İste", "Kan Yeminini Kabul Et", "Kraliyet Emirleri"};
     // Erwin'in konuşması sırasında zamanlı bildirimler (tick cinsinden)
     private static final int[] LINE_TICKS = {0, 80, 160, 240, 320, 380, 440, 560};
     private static final String[] LINES = {
@@ -41,7 +41,7 @@ public class Orders {
             "Askerlerim, haykırın!",
             "Askerlerim, İleri!!",
             "§lİleriiiiiiiiiiiiii!!!"};
-    private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     private static final int MAX_POWER = 600; // 30 saniyelik güç
 
     private static final Map<String, Long> COOLDOWN = new HashMap<>();
@@ -78,7 +78,8 @@ public class Orders {
         if (p.getMainHandItem().getItem() instanceof FlareGunItem) mask |= 0b10000;
         if (p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof CloakItem) mask |= 1 << 7;
         // Kurucu'da bu beşi Kurucu emirlerinin içinde; başka bir Kurucu emir verirken de titanlar dinlemez
-        if (!Titans.owned(p).isEmpty() && !KurucuEmir.canCommand(p) && !KurucuEmir.otherCommanding(p)) mask |= 0b11111 << 8;
+        // Titanların emirleri (8-12) kısayol tuşları için açık kalır; çarkta tek "Kraliyet Emirleri" (20) görünür
+        if (!Titans.owned(p).isEmpty() && !KurucuEmir.canCommand(p) && !KurucuEmir.otherCommanding(p)) mask |= 0b11111 << 8 | 1 << 20;
         if (ShifterStamina.isShifter(p)) mask |= 1 << 13;
         if (KurucuEmir.canCommand(p)) mask |= 0b11 << 14; // Kurucu emirleri + Konak (16 ve 17 artık Konak ekranında)
         // Kan yemini: sadece kraliyet kanlı birine (ya da teklif eden Kurucu'ya) bakarken çıkar
@@ -145,6 +146,10 @@ public class Orders {
         }
         if (id == 18) {
             BloodOath.request(p);
+            return;
+        }
+        if (id == 20) {
+            KraliyetEmir.toggle(p);
             return;
         }
         if (id == 19) {

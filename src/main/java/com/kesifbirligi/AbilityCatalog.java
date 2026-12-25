@@ -18,11 +18,15 @@ public final class AbilityCatalog {
     /** Genel yetenek (bütün titanlarda): Kristal Uyku. Bir güce bağlı değil. */
     public static final int CRYSTAL = 990;
     public static final Info CRYSTAL_INFO = new Info("Kristal Uyku", "ability_titan_crystal_cocoon", null, true, false);
+    /** Kurucu (Eren bedeni): titanın etrafında dev kristal kale. Eskiden Kurucu emirlerindeydi. */
+    public static final int FORTRESS = 991;
+    public static final Info FORTRESS_INFO = new Info("Kristal Kale", "ability_titan_hardened_block", null, true, true);
 
     /** Herhangi bir yuva değerinin bilgisi (genel yetenekler dahil). */
     @Nullable
     public static Info info(int ref, int form) {
         if (ref == CRYSTAL) return CRYSTAL_INFO;
+        if (ref == FORTRESS) return FORTRESS_INFO;
         TitanPowers.Power pw = power(ref);
         return pw == null ? null : get(pw, slot(ref), form);
     }

@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -58,6 +59,8 @@ import java.util.UUID;
  */
 public abstract class ShifterTitan extends Monster implements GeoEntity {
     private static final EntityDataAccessor<Optional<UUID>> SHIFTER = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.OPTIONAL_UUID);
+    /** Köylü titanını oynayan admin (kukla): titan kullanıcısı gibi sayılır ama güç ona geçmez. */
+    private static final EntityDataAccessor<Optional<UUID>> PUPPET = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Integer> TRANSFORM = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FLAGS = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ATTACK_NUM = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
@@ -154,7 +157,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             IMPALED = 8192, KNOCKED = 16384;
     /** DAoT varsayılanları (ModConfig): saldırı 15 hasar, 14 blok menzil; oyuncuya en fazla 8. */
     private static final float ATTACK_DAMAGE = 15.0F, PLAYER_DAMAGE_CAP = 8.0F, TITAN_LIGHT = 8.0F, TITAN_HEAVY = 15.0F;
-    private static final double ATTACK_RANGE = 14.0;
+    /** Yumruğun erişimi: titanın gövdesinin kenarından hedefin vücuduna (bedenin boyuyla ölçeklenir). */
+    private static final double ATTACK_RANGE = 8.0;
     /** Boş kalan beden 60 saniyede buharlaşır. */
     private static final long DESPAWN_TICKS = 1200L;
     public static final String FALL_IMMUNE_TAG = "kb_shifter_dismount";
@@ -359,6 +363,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (e instanceof PureTitan || e instanceof ShifterTitan || e instanceof TitanDummy) return false;
         if (e instanceof Player p && p.isSpectator()) return false;
         if (KristalUyku.sealed(e)) return false; // kristale gömülü tutulamaz
+        if (Dokunulmaz.global(e)) return false; // Kurucu'nun dokunulmazı
         return !(e.getVehicle() instanceof ShifterTitan) && !(e.getVehicle() instanceof PureTitan);
     }
 
@@ -692,6 +697,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(SHIFTER, Optional.empty());
+        entityData.define(PUPPET, Optional.empty());
         entityData.define(TRANSFORM, 0);
         entityData.define(FLAGS, 0);
         entityData.define(ATTACK_NUM, 0);
@@ -727,7 +733,12 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     }
 
     public boolean isShifter(Entity e) {
-        return e != null && e.getUUID().equals(getShifter());
+        return e != null && (e.getUUID().equals(getShifter()) || isPuppet(e));
+    }
+
+    public boolean isPuppet(@Nullable Entity e) {
+        UUID id = entityData.get(PUPPET).orElse(null);
+        return id != null && e != null && id.equals(e.getUUID());
     }
 
     public int transformTicks() {
@@ -836,7 +847,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         UUID id = getShifter();
         if (id == null) return null;
         for (Entity p : getPassengers()) {
-            if (p instanceof Player player && player.getUUID().equals(id)) return player;
+            if (p instanceof Player player && (player.getUUID().equals(id) || isPuppet(player))) return player;
         }
         return null;
     }
@@ -1039,7 +1050,16 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             if (passenger instanceof net.minecraft.world.entity.Mob mob && !grabbedHadNoAi) mob.setNoAi(false);
             return;
         }
+        if (passenger instanceof ServerPlayer pp && isPuppet(pp)) {
+            // Kukla çıktı: köylü içeride kalır, yapay zekâ devralır
+            entityData.set(PUPPET, Optional.empty());
+            pp.setInvisible(false);
+            pp.fallDistance = 0.0F;
+            pp.addTag(FALL_IMMUNE_TAG);
+            return;
+        }
         if (!(passenger instanceof ServerPlayer p) || !isShifter(p)) return;
+        if (isVillagerTitan()) return;
         releaseGrab();
         // Tamamen indi: beden boş kalır, 60 saniyede buharlaşır
         ShifterMarks.fullyDismounted(p, this);
@@ -1359,11 +1379,55 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     /** DAoT checkArmedBlock: hedef silahlı duruşta ve yüzü saldırana dönükse vuruş yarıya iner. */
     protected boolean armedBlock(LivingEntity target) {
-        if (!(target instanceof ShifterTitan t) || !t.isArmed()) return false;
+        if (!(target instanceof ShifterTitan t) || !t.isBlocking() || t.guardBroken > 0) return false;
         double yaw = Math.toRadians(t.getYRot());
         Vec3 facing = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
         Vec3 toAttacker = new Vec3(getX() - t.getX(), 0.0, getZ() - t.getZ()).normalize();
-        return toAttacker.dot(facing) > 0.0;
+        if (toAttacker.dot(facing) <= 0.0) return false;
+        // Gard kırma: 3 saniye içinde 3. engellenen vuruş gardı kırar ve tam hasar verir
+        return !t.guardHit(this);
+    }
+
+    /** Gard kırma: engellenen vuruş sayısı, sayım penceresi ve kırık gardın kalan süresi (tik). */
+    private int guardHits, guardWindow, guardBroken;
+    public static final int GUARD_WINDOW = 60, GUARD_BREAK_HITS = 3, GUARD_BROKEN_TICKS = 60;
+
+    /** Önden gelen vuruşu yarıya indiren duruş: silahlı duruş (sağ tık) ya da korunma. */
+    public boolean isBlocking() {
+        return isArmed();
+    }
+
+    public boolean isGuardBroken() {
+        return guardBroken > 0;
+    }
+
+    /** Engellenen bir vuruş sayar; gard kırıldıysa true. */
+    private boolean guardHit(ShifterTitan attacker) {
+        if (guardWindow <= 0) guardHits = 0;
+        guardWindow = GUARD_WINDOW;
+        if (++guardHits < GUARD_BREAK_HITS) return false;
+        guardHits = 0;
+        guardWindow = 0;
+        guardBroken = GUARD_BROKEN_TICKS;
+        onGuardBroken();
+        triggerHitReaction(attacker, true, false);
+        applyHitSlow(40);
+        if (level() instanceof ServerLevel sl) {
+            double y = getY() + getBbHeight() * 0.6;
+            sl.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK,
+                    KesifBirligi.HARDENED_CRYSTAL_BLOCK.get().defaultBlockState()), getX(), y, getZ(), 40, getBbWidth() * 0.4, getBbHeight() * 0.2,
+                    getBbWidth() * 0.4, 0.2);
+            sl.playSound(null, getX(), y, getZ(), SoundEvents.SHIELD_BREAK, SoundSource.HOSTILE, 4.0F, 0.6F);
+            sl.playSound(null, getX(), y, getZ(), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 4.0F, 0.6F);
+        }
+        if (getControllingPassenger() instanceof ServerPlayer rider && isShifter(rider)) {
+            rider.displayClientMessage(Component.literal("§c§l✖ Gardın kırıldı! §73 saniye blok yapamazsın."), true);
+        }
+        return true;
+    }
+
+    /** Gard kırılınca korunma duruşu düşer (silahlı duruşu olan bedenler kapatır). */
+    protected void onGuardBroken() {
     }
 
     /** DAoT setPendingKnockback: 8 tick boyunca sönen kayma, bu sırada yön kilitli. */
@@ -1436,7 +1500,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         double yaw = Math.toRadians(getYRot());
         Vec3 forward = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
         double range = ATTACK_RANGE * reachScale();
-        AABB box = getBoundingBox().inflate(range, 10.0 * reachScale(), range);
+        AABB box = getBoundingBox().inflate(range, 2.0 * reachScale(), range);
         UUID shifter = getShifter();
         int num = attackNumber();
         boolean jab = num == 10 || num == 11;
@@ -1447,7 +1511,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             // DAoT: direkler sadece boyu belden yukarı uzananlara (eğilmişken yerdekilere de) değer
             if (jab && target.getY() + target.getBbHeight() < getY() + (isTitanCrouching() ? 0.0 : 4.0)) continue;
             Vec3 to = target.position().subtract(position());
-            if (to.normalize().dot(forward) <= 0.2 || to.horizontalDistance() >= range) continue;
+            if (!inReach(target, forward, range, 0.5)) continue;
             alreadyHit.add(target.getUUID());
             if (target instanceof PureTitan pure) {
                 pure.hitByShifter(this, pure.napeWithin(box) && napeInFront(pure, forward, range));
@@ -1476,6 +1540,19 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         }
     }
 
+    /**
+     * Hedef erişimde mi: titanın gövde kenarından hedefin vücudunun en yakın noktasına yatay uzaklık en fazla reach,
+     * ve hedef önünde (minDot: 0.5 yaklaşık 120° açı). Büyük hedeflerde merkez değil en yakın nokta sayılır.
+     */
+    protected boolean inReach(Entity target, Vec3 forward, double reach, double minDot) {
+        AABB b = target.getBoundingBox();
+        double nx = Mth.clamp(getX(), b.minX, b.maxX) - getX(), nz = Mth.clamp(getZ(), b.minZ, b.maxZ) - getZ();
+        double dist = Math.sqrt(nx * nx + nz * nz);
+        if (dist - getBbWidth() / 2.0 > reach) return false;
+        if (dist < 0.5) return true; // iç içe: her yönden değer
+        return (nx * forward.x + nz * forward.z) / dist > minDot;
+    }
+
     private boolean num3() {
         return heavyHit(attackNumber());
     }
@@ -1487,7 +1564,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     private boolean napeInFront(PureTitan pure, Vec3 forward, double range) {
         Vec3 n = pure.napePos().subtract(position());
-        return n.horizontalDistance() < range + 2.0 && n.normalize().dot(forward) > 0.0;
+        return n.horizontalDistance() < range + getBbWidth() / 2.0 + 2.0 && n.normalize().dot(forward) > 0.0;
     }
 
     protected boolean griefing() {
@@ -1613,6 +1690,9 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
         Entity attacker = source.getEntity();
         if (attacker != null && (isShifter(attacker) || attacker.getVehicle() == this)) return false;
+        // Dokunulmaz: içindeki kişi korunuyorsa titanlar bu bedene de hasar veremez
+        if (Dokunulmaz.blocks(this, attacker)) return false;
+        if (isVillagerTitan() && attacker instanceof LivingEntity la && la != this) villagerAttacked(la);
         if (damageImmune() || crossFlag(CROSS_SHIELD)) return false;
         if (source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypeTags.IS_EXPLOSION)) return false;
         if (attacker instanceof LivingEntity && ShifterDodge.inIFrames(this)) return false;
@@ -1659,6 +1739,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** DAoT: titan yenik düşer, çöker; içindeki çok yorgun kalır ve Shift ile iner. */
     public void defeat() {
         if (level().isClientSide() || isDefeated()) return;
+        if (isVillagerTitan()) endPuppet(); // kukla yenilgiden etkilenmez
         releaseGrab();
         setFlag(DEFEATED, true);
         setFlag(INCAPACITATED, false);
@@ -1690,6 +1771,10 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** Gücünü tüketen titan (ör. sertleşmiş duvar): yenik düşmüş gibi çöker, içindeki düşer; halsizlik yok, taşınamaz. */
     public void collapseSpent() {
         if (level().isClientSide() || isDefeated()) return;
+        if (isVillagerTitan()) {
+            releaseVillager(false);
+            return;
+        }
         ServerPlayer rider = getControllingPassenger() instanceof ServerPlayer p && isShifter(p) ? p : null;
         releaseGrab();
         setFlag(DEFEATED, true);
@@ -1888,7 +1973,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
                         BlockPos pos = new BlockPos(Mth.floor(getX()) + dx, groundY + dy, Mth.floor(getZ()) + dz);
                         BlockState st = sl.getBlockState(pos);
                         float hardness = st.getDestroySpeed(sl, pos);
-                        if (st.isAir() || st.is(BlockTags.FEATURES_CANNOT_REPLACE) || !(hardness >= 0.0F) || !(hardness <= 50.0F)) continue;
+                        if (st.isAir() || st.is(BlockTags.FEATURES_CANNOT_REPLACE) || st.is(BlockTags.WITHER_IMMUNE) || !(hardness >= 0.0F) || !(hardness <= 50.0F)) continue;
                         sl.removeBlock(pos, false);
                         if (!(random.nextFloat() < 0.25F + strength * 0.05F)) continue;
                         double dirX = dist > 0.001 ? dx / dist : random.nextDouble() - 0.5;
@@ -1980,6 +2065,10 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             setHealth((float) hp);
         }
         if (!level().isClientSide() && crossAnimTicks > 0 && --crossAnimTicks == 0) entityData.set(CROSS_ANIM, 0);
+        if (!level().isClientSide()) {
+            if (guardWindow > 0) guardWindow--;
+            if (guardBroken > 0) guardBroken--;
+        }
         super.tick();
         boolean fresh = syncedNape != null && level().getGameTime() - lastSync < 10;
         if (!level().isClientSide()) {
@@ -1997,6 +2086,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             return;
         }
         serverTick();
+        if (isVillagerTitan() && level() instanceof ServerLevel vsl) tickVillager(vsl);
     }
 
     private void tickJump() {
@@ -2235,6 +2325,382 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         return isTitanAttacking() && (n == 3 || n == 4 || n == 5);
     }
 
+    // ---------- Köylü titanı (titan gücü taşıyan köylü) ----------
+
+    /** İçindeki köylünün bütün kaydı (null: köylü titanı değil). */
+    @Nullable private CompoundTag villagerTag;
+    private String villagerName = "";
+    private float villagerStamina;
+    private int aiOrder, idleTicks, aiAbilityTimer = 100, villagerDefeatTicks = -1;
+    @Nullable private Vec3 aiPos;
+    @Nullable private UUID aiFollow, aiTarget, lastAttacker;
+    private long revertAt = -1L;
+    private double aiSpeed;
+
+    public boolean isVillagerTitan() {
+        return villagerTag != null;
+    }
+
+    public java.util.Set<String> villagerTags() {
+        return villagerTag == null ? java.util.Set.of() : Dokunulmaz.readTags(villagerTag);
+    }
+
+    public String villagerName() {
+        return villagerName;
+    }
+
+    public float villagerStamina() {
+        return villagerStamina;
+    }
+
+    public void setVillagerStamina(float value) {
+        villagerStamina = Math.max(0.0F, Math.min(KoyluTitan.maxStamina(bodyPowerOf()), value));
+    }
+
+    public int villagerOrder() {
+        return aiOrder;
+    }
+
+    /** Köylü bedene girer (dönüşüm): kaydı saklanır, köylü dünyadan kalkar. Etrafa hiçbir zarar yok. */
+    public void enterVillager(LivingEntity v, float stamina) {
+        CompoundTag tag = new CompoundTag();
+        if (!v.save(tag)) return;
+        villagerTag = tag;
+        villagerName = v.getName().getString();
+        villagerStamina = stamina;
+        setShifter(v.getUUID());
+        despawnAt = -1L;
+        aiOrder = KoyluTitan.O_FREE;
+        idleTicks = 0;
+        revertAt = -1L;
+        lastAttacker = null;
+        if (bossBar != null) bossBar.removeAllPlayers();
+        bossBar = new ServerBossEvent(Component.literal(titanName()), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
+        v.discard();
+    }
+
+    /** Köylü titandan çıkar (aynı köylü, aynı kimlik). exhausted: yenik düştü, bir süre yorgun. */
+    public void releaseVillager(boolean exhausted) {
+        if (villagerTag == null || !(level() instanceof ServerLevel sl)) return;
+        endPuppet();
+        CompoundTag tag = villagerTag;
+        villagerTag = null;
+        UUID id = getShifter();
+        double yaw = Math.toRadians(getYRot());
+        double ox = getX() - Math.sin(yaw) * (getBbWidth() / 2.0 + 1.5), oz = getZ() + Math.cos(yaw) * (getBbWidth() / 2.0 + 1.5);
+        Entity back = net.minecraft.world.entity.EntityType.loadEntityRecursive(tag.copy(), sl, e -> {
+            e.moveTo(ox, getY(), oz, getYRot(), 0.0F);
+            return e;
+        });
+        if (back instanceof LivingEntity l) {
+            l.setDeltaMovement(Vec3.ZERO);
+            l.fallDistance = 0.0F;
+            l.clearFire();
+            if (l.getHealth() < l.getMaxHealth() * 0.5F) l.setHealth(l.getMaxHealth() * 0.5F);
+            if (exhausted) {
+                l.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 900, 4));
+                l.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 900, 2));
+            }
+            sl.addFreshEntity(l);
+            sl.sendParticles(ParticleTypes.CLOUD, l.getX(), l.getY() + 1.0, l.getZ(), 30, 0.4, 0.6, 0.4, 0.03);
+        }
+        if (id != null && getServer() != null) KoyluTitan.released(getServer(), id, villagerStamina, exhausted);
+        villagerName = "";
+        revertAt = -1L;
+        aiOrder = 0;
+        setShifter(null);
+        setFlag(DISMOUNTING, isDefeated());
+        setFlag(INCAPACITATED, false);
+        setFlag(MOVING, false);
+        setFlag(RUNNING, false);
+        setFlag(ATTACKING, false);
+        despawnAt = level().getGameTime() + DESPAWN_TICKS;
+        if (bossBar != null) {
+            bossBar.removeAllPlayers();
+            bossBar = null;
+        }
+        playSound(Titans.sound("shifter.steam_poof"), 2.0F, 1.0F);
+    }
+
+    public void scheduleRevert(int ticks) {
+        revertAt = level().getGameTime() + Math.max(1, ticks);
+    }
+
+    /** Panel emri. */
+    public void setVillagerOrder(int order, @Nullable Vec3 pos, @Nullable UUID entity) {
+        aiOrder = order;
+        aiPos = pos;
+        aiFollow = order == KoyluTitan.O_FOLLOW ? entity : null;
+        aiTarget = order == KoyluTitan.O_ATTACK ? entity : null;
+        idleTicks = 0;
+    }
+
+    void villagerAttacked(LivingEntity attacker) {
+        if (attacker == this || isShifter(attacker)) return;
+        lastAttacker = attacker.getUUID();
+        idleTicks = 0;
+    }
+
+    /** Panelden yetenek: bedenin kendi yeteneği (içinde oyuncu yokmuş gibi). */
+    public void villagerAbility(int slot) {
+        if (isDefeated() || isTransforming() || isDismounting()) return;
+        try {
+            ability(getControllingPassenger() instanceof ServerPlayer sp ? sp : null, slot, -1);
+        } catch (RuntimeException ignored) {
+            // Oyuncu isteyen yetenek: köylüde çalışmaz
+        }
+    }
+
+    // ---- Kukla: admin titanın içine girip oynar ----
+
+    @Nullable
+    public UUID puppet() {
+        return entityData.get(PUPPET).orElse(null);
+    }
+
+    public void startPuppet(ServerPlayer admin) {
+        if (!(level() instanceof ServerLevel sl) || isDefeated()) return;
+        UUID current = puppet();
+        if (current != null && getServer() != null && getServer().getPlayerList().getPlayer(current) != null) {
+            admin.displayClientMessage(Component.literal("§c✖ Bu titanı şu an başka biri kontrol ediyor."), true);
+            return;
+        }
+        if (admin.getVehicle() != null) admin.stopRiding();
+        if (admin.level() != sl) admin.teleportTo(sl, getX(), getY() + 2.0, getZ(), admin.getYRot(), admin.getXRot());
+        entityData.set(PUPPET, Optional.of(admin.getUUID()));
+        if (!admin.startRiding(this, true)) {
+            entityData.set(PUPPET, Optional.empty());
+            return;
+        }
+        admin.setInvisible(true);
+        idleTicks = 0;
+        admin.displayClientMessage(Component.literal("§6✦ " + villagerName + " titanını kontrol ediyorsun. §7Çıkmak için X."), true);
+    }
+
+    public void endPuppet() {
+        UUID id = puppet();
+        if (id == null) return;
+        ServerPlayer p = getServer() != null ? getServer().getPlayerList().getPlayer(id) : null;
+        if (p != null && p.getVehicle() == this) {
+            p.stopRiding(); // removePassenger kuklayı temizler
+            double yaw = Math.toRadians(getYRot());
+            p.teleportTo(getX() - Math.sin(yaw) * (getBbWidth() / 2.0 + 2.0), getY(), getZ() + Math.cos(yaw) * (getBbWidth() / 2.0 + 2.0));
+        }
+        entityData.set(PUPPET, Optional.empty());
+        if (p != null) p.setInvisible(false);
+    }
+
+    // ---- Yapay zekâ ----
+
+    private boolean aiActive() {
+        return isVillagerTitan() && getControllingPassenger() == null && !isDefeated() && !isTransforming() && !isIncapacitated()
+                && !isDismounting() && !isKnocked() && !isImpaled();
+    }
+
+    @Override
+    protected void serverAiStep() {
+        super.serverAiStep();
+        if (aiActive() && aiSpeed > 0.0) {
+            setSpeed((float) aiSpeed);
+            setZza(1.0F);
+        } else if (isVillagerTitan() && getControllingPassenger() == null) {
+            setZza(0.0F);
+        }
+    }
+
+    private void tickVillager(ServerLevel sl) {
+        MinecraftServer server = sl.getServer();
+        UUID id = getShifter();
+        if (id == null) return;
+        KoyluTitan.Settings cfg = KoyluTitan.settings(server, id);
+        if (bossBar == null && !isDefeated()) {
+            // Dünya yüklendiğinde can barı yeniden kurulur
+            bossBar = new ServerBossEvent(Component.literal(titanName()), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
+        }
+        // Dayanıklılık: kendiliğinden dönme kapalıysa erimez
+        if (cfg.autoRevert && !isTransforming() && !isDefeated()) villagerStamina -= STAMINA_DRAIN;
+        if (villagerStamina <= 0.0F && !isDefeated() && !isTransforming()) {
+            villagerStamina = 0.0F;
+            defeat();
+        }
+        if (revertAt >= 0L && sl.getGameTime() >= revertAt) {
+            releaseVillager(false);
+            return;
+        }
+        if (isDefeated()) {
+            // Yenik düştü: biraz sonra köylü yorgun halde düşer
+            if (villagerDefeatTicks < 0) villagerDefeatTicks = 0;
+            if (++villagerDefeatTicks >= 60) releaseVillager(true);
+            aiSpeed = 0.0;
+            return;
+        }
+        villagerDefeatTicks = -1;
+        if (!aiActive()) {
+            aiSpeed = 0.0;
+            if (getControllingPassenger() == null) {
+                setFlag(MOVING, false);
+                setFlag(RUNNING, false);
+            }
+            idleTicks = 0;
+            return;
+        }
+        LivingEntity target = null;
+        Vec3 goal = null;
+        double stop = 3.0;
+        int cmd = founderCommand();
+        if (cmd == 1) {
+            target = nearbyAttacker(sl, ATTACK_RANGE * reachScale() + getBbWidth());
+        } else if (cmd == 2) {
+            goal = founderPos();
+            stop = 12.0 + getBbWidth();
+        } else if (cmd == 3) {
+            goal = founderPos();
+            target = nearestAround(sl, founderPos(), 12.0);
+            stop = 4.0;
+        } else {
+            switch (aiOrder) {
+                case KoyluTitan.O_FOLLOW -> {
+                    ServerPlayer f = aiFollow != null ? server.getPlayerList().getPlayer(aiFollow) : null;
+                    if (f != null && f.level() == sl) {
+                        goal = f.position();
+                        stop = 10.0 + getBbWidth() / 2.0;
+                    }
+                    target = sideTarget(sl, cfg.side, 24.0);
+                }
+                case KoyluTitan.O_STAY -> target = nearbyAttacker(sl, ATTACK_RANGE * reachScale() + getBbWidth());
+                case KoyluTitan.O_GOTO -> {
+                    if (aiPos != null) {
+                        goal = aiPos;
+                        if (new Vec3(aiPos.x - getX(), 0.0, aiPos.z - getZ()).length() < 3.0 + getBbWidth() / 2.0) aiOrder = KoyluTitan.O_STAY;
+                    }
+                }
+                case KoyluTitan.O_ATTACK -> {
+                    Entity e = aiTarget != null ? sl.getEntity(aiTarget) : null;
+                    if (e instanceof TitanPart part) e = part.getParent();
+                    if (e instanceof LivingEntity l && l.isAlive() && !(l instanceof ShifterTitan st && st.isDefeated()) && !Dokunulmaz.blocks(l, this)) {
+                        target = l;
+                    } else {
+                        aiOrder = KoyluTitan.O_FREE;
+                        aiTarget = null;
+                    }
+                }
+                default -> target = sideTarget(sl, cfg.side, 24.0);
+            }
+        }
+        double yaw = Math.toRadians(getYRot());
+        Vec3 forward = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
+        double reach = ATTACK_RANGE * reachScale();
+        boolean inReach = target != null && inReach(target, forward, reach, 0.5);
+        if (target != null && !inReach) {
+            goal = target.position();
+            stop = Math.max(1.0, reach * 0.6);
+        }
+        boolean moving = false, running = false;
+        Vec3 face = target != null ? target.position() : goal;
+        if (goal != null) {
+            double dist = new Vec3(goal.x - getX(), 0.0, goal.z - getZ()).length() - getBbWidth() / 2.0;
+            if (dist > stop) {
+                moving = true;
+                running = dist > 20.0 && runSpeed() > walkSpeed();
+            }
+        }
+        if (face != null) {
+            float want = (float) (Math.atan2(-(face.x - getX()), face.z - getZ()) * Mth.RAD_TO_DEG);
+            float turned = getYRot() + Mth.clamp(Mth.wrapDegrees(want - getYRot()), -12.0F, 12.0F);
+            setYRot(turned);
+            yBodyRot = turned;
+            yHeadRot = turned;
+        }
+        setFlag(MOVING, moving);
+        setFlag(RUNNING, running);
+        aiSpeed = moving ? (running ? runSpeed() : walkSpeed()) : 0.0;
+        if (inReach && !isTitanAttacking() && attackCooldown <= 0) {
+            try {
+                triggerAttack();
+            } catch (RuntimeException ignored) {
+            }
+        }
+        if (target != null && --aiAbilityTimer <= 0) {
+            aiAbilityTimer = 160 + random.nextInt(100);
+            int[] slots = aiAbilitySlots();
+            if (slots.length > 0 && (inReach || bodyPowerOf() == TitanPowers.Power.CENE)) villagerAbility(slots[random.nextInt(slots.length)]);
+        }
+        // Kendiliğinden dönme: saldıran ve emir yoksa 1 dakika sonra iner
+        boolean idle = target == null && cmd == 0 && aiOrder == KoyluTitan.O_FREE && !moving;
+        idleTicks = idle ? idleTicks + 1 : 0;
+        if (cfg.autoRevert && idleTicks >= 1200) releaseVillager(false);
+    }
+
+    /** Köylünün kendi başına kullandığı yetenekler (bedenin temel saldırıları). */
+    private int[] aiAbilitySlots() {
+        return switch (bodyPowerOf()) {
+            case SALDIRI -> new int[]{1, 2, 4};
+            case ZIRHLI -> new int[]{1, 2};
+            case CENE -> new int[]{1, 2};
+            case SAVAS_CEKICI -> new int[]{2, 4, 5};
+            default -> new int[0];
+        };
+    }
+
+    private boolean validAiTarget(@Nullable Entity e) {
+        if (!(e instanceof LivingEntity l) || !l.isAlive() || l == this || isShifter(l) || l.getVehicle() == this) return false;
+        if (l instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
+        if (l instanceof ShifterTitan st && (st.isDefeated() || st.isTransforming())) return false;
+        return !Dokunulmaz.blocks(l, this);
+    }
+
+    @Nullable
+    private LivingEntity lastAttackerEntity(ServerLevel sl, double range) {
+        if (lastAttacker == null) return null;
+        Entity e = sl.getEntity(lastAttacker);
+        if (e instanceof TitanPart part) e = part.getParent();
+        if (!validAiTarget(e) || e.distanceTo(this) > range) {
+            lastAttacker = null;
+            return null;
+        }
+        return (LivingEntity) e;
+    }
+
+    @Nullable
+    private LivingEntity nearbyAttacker(ServerLevel sl, double range) {
+        return lastAttackerEntity(sl, range);
+    }
+
+    /** Taraf: tarafsız sadece saldırana; dost saf titanlara da; düşman oyunculara ve köylülere de. */
+    @Nullable
+    private LivingEntity sideTarget(ServerLevel sl, int side, double range) {
+        LivingEntity attacker = lastAttackerEntity(sl, 64.0);
+        if (attacker != null) return attacker;
+        if (side == KoyluTitan.NEUTRAL) return null;
+        LivingEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (LivingEntity l : sl.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(range))) {
+            boolean wanted = l instanceof PureTitan || side == KoyluTitan.HOSTILE && (l instanceof Player || Titans.isVillagerLike(l));
+            if (!wanted || !validAiTarget(l)) continue;
+            double d = l.distanceToSqr(this);
+            if (d < bestDist) {
+                bestDist = d;
+                best = l;
+            }
+        }
+        return best;
+    }
+
+    @Nullable
+    private LivingEntity nearestAround(ServerLevel sl, Vec3 at, double range) {
+        LivingEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (LivingEntity l : sl.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(range))) {
+            if (!validAiTarget(l) || KurucuEmir.isFounder(l)) continue;
+            double d = l.position().distanceToSqr(at);
+            if (d < bestDist) {
+                bestDist = d;
+                best = l;
+            }
+        }
+        return best;
+    }
+
     // ---------- Diğer ----------
 
     @Override
@@ -2283,16 +2749,44 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         if (foundingBody()) tag.putBoolean("FoundingBody", true);
+        if (villagerTag != null) {
+            tag.put("Villager", villagerTag);
+            tag.putString("VillagerName", villagerName);
+            tag.putFloat("VillagerStamina", villagerStamina);
+            tag.putInt("AiOrder", aiOrder);
+            if (aiPos != null) {
+                tag.putDouble("AiX", aiPos.x);
+                tag.putDouble("AiY", aiPos.y);
+                tag.putDouble("AiZ", aiPos.z);
+            }
+            if (aiFollow != null) tag.putUUID("AiFollow", aiFollow);
+            if (aiTarget != null) tag.putUUID("AiTarget", aiTarget);
+            tag.putLong("RevertAt", revertAt);
+            if (getShifter() != null) tag.putUUID("VillagerId", getShifter());
+        }
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (tag.getBoolean("FoundingBody")) setCrossFlag(FOUNDING_BODY, true);
+        if (tag.contains("Villager")) {
+            villagerTag = tag.getCompound("Villager");
+            villagerName = tag.getString("VillagerName");
+            villagerStamina = tag.getFloat("VillagerStamina");
+            aiOrder = tag.getInt("AiOrder");
+            aiPos = tag.contains("AiX") ? new Vec3(tag.getDouble("AiX"), tag.getDouble("AiY"), tag.getDouble("AiZ")) : null;
+            aiFollow = tag.hasUUID("AiFollow") ? tag.getUUID("AiFollow") : null;
+            aiTarget = tag.hasUUID("AiTarget") ? tag.getUUID("AiTarget") : null;
+            revertAt = tag.getLong("RevertAt");
+            if (tag.hasUUID("VillagerId")) setShifter(tag.getUUID("VillagerId"));
+        }
     }
 
     @Override
     public void remove(RemovalReason reason) {
+        // Köylü titanı yok edilirse (öldürme, /kill) içindeki köylü kaybolmaz, dışarı çıkar
+        if (!level().isClientSide() && villagerTag != null && reason.shouldDestroy()) releaseVillager(false);
         if (!level().isClientSide()) {
             releaseGrab();
             ShifterSteam.cleanup(getId());
@@ -2344,6 +2838,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             Entity attacker = source.getEntity();
             if (attacker != null && (attacker == getParent() || getParent().isShifter(attacker) || attacker.getVehicle() == getParent())) return false;
             KurucuEmir.founderPartHit(getParent(), source);
+            if (getParent().isVillagerTitan() && attacker instanceof LivingEntity la) getParent().villagerAttacked(la);
             return isNape ? getParent().hitNape(this, source) : getParent().hitEye(this, source, amount);
         }
 

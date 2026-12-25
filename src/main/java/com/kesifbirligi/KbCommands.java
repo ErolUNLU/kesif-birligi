@@ -63,6 +63,7 @@ public class KbCommands {
             case "kan" -> "Kan komutları";
             case "meslek" -> "Meslek komutları";
             case "titan" -> "Titan komutları";
+            case "saftitan" -> "Saf titan komutları";
             default -> "Komutlar §8(üstüne gel: açıklama, tıkla: sohbete yaz)";
         });
         switch (topic) {
@@ -81,19 +82,17 @@ public class KbCommands {
                 }
             }
             case "titan" -> {
-                line(text, "/kb titan ver <oyuncu> <güç>", "Titan gücü verir.");
-                line(text, "/kb titan ver köylü <güç>", "Baktığın köylüye titan gücü verir.");
-                line(text, "/kb titan al <oyuncu|güç>", "Oyuncunun gücünü ya da bir gücü kaldırır.");
-                line(text, "/kb titan değiştir <oyuncu> <güç>", "Oyuncunun gücünü alıp yerine yenisini verir (herkeste tek güç).");
-                line(text, "/kb titan al köylü", "Baktığın köylünün gücünü kaldırır.");
-                line(text, "/kb titan kontrol", "Güçlerin kimde olduğunu ve enjekte edilmişleri gösterir.");
-                line(text, "/kb titan geridönüştür <oyuncu>", "Titan bedenindeki oyuncuyu insana döndürür.");
-                line(text, "/kb titan çağır <tür>", "İstediğin türde saf titan çağırır.");
-                line(text, "/kb titan enjekte <hedef> [kaynak]", "Kaynağın omurilik sıvısını hedefe enjekte eder. köylü: baktığın köylü.");
-                line(text, "/kb titan temizle <hedef>", "Omurilik sıvısını siler. köylü: baktığın köylü.");
-                line(text, "/kb titan dayanıklılık ver <oyuncu>", "Titan kullanıcısının dayanıklılığını fuller.");
-                line(text, "/kb titan dayanıklılık al <oyuncu>", "Titan kullanıcısının dayanıklılığını sıfırlar, dönüşemez.");
-                line(text, "/kb titan varyant [seçim]", "Kendi titanının görünümünü gösterir ya da değiştirir (sonraki dönüşümde geçerli).");
+                line(text, "/kb titan panel", "Admin paneli: güç ver/al, varyant, uyanış, dayanıklılık, Kristal Uyku, sıvılar.");
+                line(text, "/kb titan değiştir <oyuncu> <güç>", "Oyuncunun gücünü alıp yerine yenisini verir.");
+                line(text, "/kb titan köylü ver <güç>", "Baktığın köylüye titan gücü verir.");
+                line(text, "/kb titan köylü al", "Baktığın köylünün gücünü kaldırır.");
+                line(text, "/kb titan saftitan", "Saf titan ve omurilik sıvısı komutları.");
+            }
+            case "saftitan" -> {
+                line(text, "/kb titan saftitan çağır <tür>", "Baktığın yere istediğin türde saf titan çağırır.");
+                line(text, "/kb titan saftitan enjekte <hedef> [kaynak]", "Omurilik sıvısı enjekte eder (kaynak yoksa saf titan sıvısı). köylü: baktığın köylü.");
+                line(text, "/kb titan saftitan temizle <hedef>", "Omurilik sıvısını siler. köylü: baktığın köylü.");
+                line(text, "/kb titan saftitan geridönüştür <oyuncu>", "Saf titan halindeki oyuncuyu insana döndürür.");
             }
             default -> {
                 line(text, "/kb kimlik", "Kimlik dosyanı açar.");

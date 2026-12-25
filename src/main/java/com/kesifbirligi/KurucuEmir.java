@@ -49,7 +49,7 @@ public final class KurucuEmir {
 
     /** Kraliyet kanlı Kurucu'nun seçtiği form: varsa Ymir, yoksa Eren (Kurucu II). */
     public static final String YMIR_TAG = "kb_kurucu_ymir";
-    public static final int STOP = 1, FREE = 2, COME = 3, ATTACK = 4, MENU = 5, SUMMON = 6, GUARDS = 7, FORTRESS = 8;
+    public static final int STOP = 1, FREE = 2, COME = 3, ATTACK = 4, MENU = 5, SUMMON = 6, GUARDS = 7, PROTECT = 8;
     private static final int SUMMON_COOLDOWN = 1200;
     private static final String[] WORDS = {"", "Dur", "Gel", "Saldır"};
 
@@ -190,10 +190,8 @@ public final class KurucuEmir {
             case MENU -> sendList(p);
             case SUMMON -> summon(p);
             case GUARDS -> toggleGuards(p);
-            case FORTRESS -> {
-                if (p.getVehicle() instanceof KurucuDevTitan dev && dev.isShifter(p)) dev.startCrystalFortress(p);
-                else p.displayClientMessage(Component.literal("§c✖ Kristal kale sadece Kurucu Titan'ın dev bedeninde kurulabilir."), true);
-            }
+            // Dokunulmaz: baktığı kişiye hiçbir titan dokunamaz (kristal kale artık yetenek listesinde)
+            case PROTECT -> Dokunulmaz.give(p, true);
             default -> {
             }
         }
@@ -782,10 +780,11 @@ public final class KurucuEmir {
             } else {
                 ShifterTitan sh = (ShifterTitan) e;
                 flags |= 1;
-                name = sh.getShifter() != null ? Titans.rpName(p.server, sh.getShifter()) : "";
+                name = sh.isVillagerTitan() ? sh.villagerName() : sh.getShifter() != null ? Titans.rpName(p.server, sh.getShifter()) : "";
                 kind = sh.titanName();
                 int cmd = sh.founderCommand();
-                st = sh.getShifter() == null ? "§8Boş beden" : cmd != 0 && cmd < WORDS.length ? "§6Kurucu: " + WORDS[cmd] : "§aTitan kullanıcısı";
+                st = sh.getShifter() == null ? "§8Boş beden" : cmd != 0 && cmd < WORDS.length ? "§6Kurucu: " + WORDS[cmd]
+                        : sh.isVillagerTitan() ? "§eKöylü titanı" : "§aTitan kullanıcısı";
             }
             boolean here = e.level() == p.level();
             entries.add(new Net.TitanEntry(e.getId(), name, kind, st, e.getBlockX(), e.getBlockY(), e.getBlockZ(),

@@ -340,6 +340,17 @@ public class SaldiriTitan extends ShifterTitan {
         return 1.0;
     }
 
+    @Override
+    protected void onGuardBroken() {
+        entityData.set(ARMED, false);
+        cancelProtect();
+    }
+
+    @Override
+    public boolean isBlocking() {
+        return isArmed() || isProtecting();
+    }
+
     // ---------- Durumlar ----------
 
     @Override
@@ -444,6 +455,7 @@ public class SaldiriTitan extends ShifterTitan {
 
     /** DAoT setArmed: sağ tık; bir şey tutarken fırlatmaya hazırlanır / vazgeçer. */
     private void setArmed(boolean armed) {
+        if (armed && isGuardBroken()) armed = false; // gardı kırıkken korunamaz
         entityData.set(ARMED, armed);
         if (isGrabbing()) {
             int phase = grabPhase();
@@ -499,7 +511,9 @@ public class SaldiriTitan extends ShifterTitan {
         }
         if (isTransforming() || isDismounting()) return;
         if (slot == 6) {
-            toggleHardening(player);
+            // Basılı tutunca (istemci target -2 gönderir) kristal siper; kısa basınca kol sertleşmesi
+            if (target == SIPER_HOLD) startSiper(player);
+            else toggleHardening(player);
             return;
         }
         if (isTitanClimbing()) return;
@@ -531,6 +545,7 @@ public class SaldiriTitan extends ShifterTitan {
             // Ağır yumruk: DAoT'ta simgesi var ama işlevsizdi; modeldeki "punch" animasyonuyla tek, sert yumruk
             case 4 -> beginAttack(PUNCH_NUM, 20);
             case 3 -> {
+                if (isGuardBroken()) return; // gardı kırıkken korunamaz
                 entityData.set(PROTECTING, true);
                 beginAttack(PROTECT_NUM, Integer.MAX_VALUE);
             }
@@ -564,16 +579,16 @@ public class SaldiriTitan extends ShifterTitan {
         if (num == PUNCH_NUM) impactShake(0.6F);
     }
 
-    /** DAoT performKick: önündeki 10 bloktakileri savurur; ensesi menzildeki saf titan ölür. */
+    /** Tekme: önündeki 6 bloktakileri (gövdenin kenarından) savurur. */
     private void performKick() {
         double yaw = Math.toRadians(getYRot());
         Vec3 forward = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
-        AABB box = getBoundingBox().inflate(10.0, 8.0, 10.0);
+        AABB box = getBoundingBox().inflate(6.0, 2.0, 6.0);
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (target == this || target.getVehicle() == this || isShifter(target)) continue;
             if (target instanceof Player p && p.getVehicle() instanceof ShifterTitan) continue;
             Vec3 to = target.position().subtract(position());
-            if (to.normalize().dot(forward) <= 0.5 || to.horizontalDistance() >= 10.0) continue;
+            if (!inReach(target, forward, 6.0, 0.5)) continue;
             if (target instanceof PureTitan pure) {
                 pure.hitByShifter(this, pure.napeWithin(box) && pure.napePos().subtract(position()).normalize().dot(forward) > 0.5);
                 continue;
@@ -811,6 +826,47 @@ public class SaldiriTitan extends ShifterTitan {
     private double wallOuter;
 
     /** Saldırı Titanı: 12 blok yüksek, 2 kalın, iç yarıçap 5; bütün gücünü verir, sonunda çöker. */
+    /** Sertleşme tuşu basılı tutuldu: kristal siper. */
+    public static final int SIPER_HOLD = -2;
+    private static final int SIPER_TICKS = 40, SIPER_COOLDOWN = 400;
+    private static final float SIPER_STAMINA = 300.0F;
+    private boolean wallSiper;
+    private int siperCooldown;
+
+    /** Diz çöküp yumruğunu yere vurur; önünde yelpaze gibi açılan dallı kristal siper büyür. */
+    private void startSiper(ServerPlayer player) {
+        if (isGrabbing() || isThrowing() || isEating() || isWalling() || attackOnCooldown() || !onGround()) return;
+        if (siperCooldown > 0) {
+            player.displayClientMessage(Component.literal("§cKristal siper hazır değil: §f" + (siperCooldown + 19) / 20 + " sn"), true);
+            return;
+        }
+        if (isProtecting()) cancelProtect();
+        double yaw = Math.toRadians(getYRot());
+        Vec3 forward = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
+        Vec3 origin = position().add(forward.scale(getBbWidth() / 2.0 + 3.0));
+        java.util.List<KristalKale.Cell> cells = KristalKale.planSiper(level(), origin, getYRot(), 1.0, random);
+        AABB body = getBoundingBox();
+        cells.removeIf(c -> new AABB(c.pos()).intersects(body));
+        if (cells.isEmpty()) {
+            player.displayClientMessage(Component.literal("§cBurada siper örecek yer yok."), true);
+            return;
+        }
+        wallCells.clear();
+        wallCells.addAll(cells);
+        wallTick = 0;
+        wallPlaced = 0;
+        wallTicks = SIPER_TICKS;
+        wallCollapse = false;
+        wallSiper = true;
+        entityData.set(WALLING, true);
+        entityData.set(WAS_MOVING, false);
+        siperCooldown = SIPER_COOLDOWN;
+        drainStamina(SIPER_STAMINA);
+        level().playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 3.0F, 0.6F);
+        level().playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 6.0F, 0.5F);
+        impactShake(0.8F);
+    }
+
     private void startWall(ServerPlayer player) {
         // Kurucu gücü olan (Saldırı bedeninde) çökmez, kalenin dışına çıkıp devam eder
         boolean founder = Titans.powersOf(player.server, player.getUUID()).contains(TitanPowers.Power.KURUCU);
@@ -832,6 +888,7 @@ public class SaldiriTitan extends ShifterTitan {
         wallPlaced = 0;
         wallTicks = ticks;
         wallCollapse = collapse;
+        wallSiper = false;
         wallOuter = KristalKale.outerReach(innerRadius, height, thickness);
         entityData.set(WALLING, true);
         entityData.set(WAS_MOVING, false);
@@ -850,6 +907,14 @@ public class SaldiriTitan extends ShifterTitan {
             return;
         }
         wallTick++;
+        if (wallSiper && wallTick % 3 == 0) {
+            // Siper örülürken titanın üstünde kristal parçacıkları ve parlama
+            sl.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK,
+                    KesifBirligi.HARDENED_CRYSTAL_BLOCK.get().defaultBlockState()), getX(), getY() + getBbHeight() * 0.5, getZ(), 12,
+                    getBbWidth() * 0.5, getBbHeight() * 0.4, getBbWidth() * 0.5, 0.05);
+            sl.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, getX(), getY() + getBbHeight() * 0.5, getZ(), 4,
+                    getBbWidth() * 0.5, getBbHeight() * 0.4, getBbWidth() * 0.5, 0.02);
+        }
         int target = Math.min(wallCells.size(), (int) Math.ceil(wallCells.size() * (wallTick / (double) wallTicks)));
         BlockPos last = KristalKale.place(sl, wallCells, wallPlaced, target, random);
         wallPlaced = target;
@@ -865,8 +930,8 @@ public class SaldiriTitan extends ShifterTitan {
             BlockPos end = wallCells.get(wallCells.size() - 1).pos();
             wallCells.clear();
             sl.playSound(null, end, SoundEvents.GLASS_PLACE, SoundSource.BLOCKS, 4.0F, 0.5F);
-            // Kale bitti: titan kalenin dışına çıkar (içinde mahsur kalmaz)
-            KristalKale.moveOutside(this, wallOuter);
+            // Kale bitti: titan kalenin dışına çıkar (içinde mahsur kalmaz); siper önünde olduğu için gerekmez
+            if (!wallSiper) KristalKale.moveOutside(this, wallOuter);
             // Saldırı: bütün gücünü kaleye verdi, titan dışarıda çöker, içindeki düşer
             if (wallCollapse) collapseSpent();
         }
@@ -883,6 +948,7 @@ public class SaldiriTitan extends ShifterTitan {
             refreshDimensions();
         }
         if (!level().isClientSide()) {
+            if (siperCooldown > 0) siperCooldown--;
             serverTickAttack();
         } else {
             boolean crouch = isTitanCrouching();

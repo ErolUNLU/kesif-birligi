@@ -49,12 +49,12 @@ public final class ShifterHud {
             rl("textures/gui/shifter/ability_titan_armor_shatter.png"), rl("textures/gui/shifter/ability_titan_toss.png"),
             rl("textures/gui/shifter/ability_titan_titan_hardened_grab.png"), rl("textures/gui/shifter/ability_titan_hardened_fists_tier_1.png"),
             rl("textures/gui/shifter/ability_titan_consciousness_transfer.png")};
-    /** DAoT Savaş Çekici Titanı (6 ve 7 DAoT'ta da boş, simgeleri var). */
+    /** Savaş Çekici Titanı (7: Kristal Pençe). */
     private static final ResourceLocation[] WARHAMMER_ICONS = {
             rl("textures/gui/shifter/ability_titan_hammer_attack.png"), rl("textures/gui/shifter/ability_titan_ground_stomp_warhammer.png"),
             rl("textures/gui/shifter/ability_titan_ground_smash_warhammer.png"), rl("textures/gui/shifter/ability_titan_piercing_thorns.png"),
             rl("textures/gui/shifter/ability_titan_spike_field.png"), rl("textures/gui/shifter/ability_titan_hardened_block.png"),
-            rl("textures/gui/shifter/ability_titan_control_center.png"), rl("textures/gui/shifter/abilities_titan_giant_spike.png"),
+            rl("textures/gui/shifter/ability_titan_grab_female.png"), rl("textures/gui/shifter/abilities_titan_giant_spike.png"),
             rl("textures/gui/shifter/abilities_titan_summon_hammer.png")};
     /** Kurucu Titan (15 blok): 1 yere vurma, 2 tekme, 3 korunma, 7 tutma. */
     private static final ResourceLocation[] FOUNDING_ICONS = {
@@ -76,8 +76,10 @@ public final class ShifterHud {
     private static final ResourceLocation[] COMMAND_ICONS = {
             rl("textures/gui/shifter/ability_titan_stop.png"), rl("textures/gui/shifter/ability_titan_continue.png"),
             rl("textures/gui/shifter/ability_titan_regroup.png"), rl("textures/gui/shifter/ability_titan_target.png"), null, null, null, null, null};
-    private static final String[] COMMAND_LABELS = {null, null, null, null, "Liste", "Çağır", "Muhafız", null, "Kapat"};
-    private static final String[] COMMAND_LABELS_DEV = {null, null, null, null, "Liste", "Çağır", "Muhafız", "Kale", "Kapat"};
+    private static final String[] COMMAND_LABELS = {null, null, null, null, "Liste", "Çağır", "Muhafız", "Dokun.", "Kapat"};
+    private static final String[] COMMAND_LABELS_DEV = COMMAND_LABELS;
+    /** Kraliyet Emirleri: çarktaki simgeler. */
+    private static final String[] ROYAL_LABELS = {"§4✋", "§4☠", "§4👣", "§4⚔", "§4☰", "§6✦", null, null, "Kapat"};
     /** Simgesi olmayan yuvaların yazısı: 2 tekme (T), 3 korunma (K), 6 sertleşme. */
     private static final String[] ATTACK_LABELS = {null, "T", "K", null, null, "Sertleş", null, null, null};
     private static final int SLOT_SIZE = 22, SLOT_STEP = 24, BAR_WIDTH = 214;
@@ -146,6 +148,12 @@ public final class ShifterHud {
         gui.setupOverlayRenderState(true, false);
         StaminaHud.draw(g, mc, width, height);
         ShifterTitan t = ShifterView.piloted();
+        if (t == null && KraliyetClient.open() && !KurucuClient.open()) {
+            // Kraliyet Emirleri: Kurucu emirleri gibi hotbar'ın üstünde (simgeler çarktakiyle aynı)
+            renderBarAt(g, mc, width, height - 72, -1, new ResourceLocation[9], ROYAL_LABELS, null, new int[9], new int[9]);
+            g.drawCenteredString(mc.font, "§4👑 Kraliyet emirleri §8» §7kendi titanların", width / 2, height - 92, 0xFFFFFF);
+            return;
+        }
         if (t == null && KurucuClient.open()) {
             // İnsan halindeki Kurucu: emir barı hotbar'ın üstünde
             renderCommands(g, mc, width, height - 72, false);

@@ -350,6 +350,11 @@ public class ZirhliTitan extends ShifterTitan {
         return isTitanCrouching() || isDismounting() ? CROUCHING_DIMS : STANDING;
     }
 
+    @Override
+    protected void onGuardBroken() {
+        entityData.set(ARMED, false);
+    }
+
     // ---------- Durumlar ----------
 
     @Override
@@ -544,6 +549,7 @@ public class ZirhliTitan extends ShifterTitan {
 
     /** DAoT setArmed: sağ tık; tutarken fırlatmaya hazırlanır / vazgeçer. */
     private void setArmed(boolean armed) {
+        if (armed && isGuardBroken()) armed = false; // gardı kırıkken korunamaz
         entityData.set(ARMED, armed);
         if (isGrabbing() && !isTossing()) {
             int phase = grabPhase();
@@ -696,16 +702,16 @@ public class ZirhliTitan extends ShifterTitan {
         super.attackImpact(num);
     }
 
-    /** DAoT performKick: önündeki 10 bloktakileri savurur; ensesi menzildeki saf titan ölür. */
+    /** Tekme: önündeki 6 bloktakileri (gövdenin kenarından) savurur. */
     private void performKick() {
         double yaw = Math.toRadians(getYRot());
         Vec3 forward = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
-        AABB box = getBoundingBox().inflate(10.0, 8.0, 10.0);
+        AABB box = getBoundingBox().inflate(6.0, 2.0, 6.0);
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (target == this || target.getVehicle() == this || isShifter(target)) continue;
             if (target instanceof Player p && p.getVehicle() instanceof ShifterTitan) continue;
             Vec3 to = target.position().subtract(position());
-            if (to.normalize().dot(forward) <= 0.5 || to.horizontalDistance() >= 10.0) continue;
+            if (!inReach(target, forward, 6.0, 0.5)) continue;
             if (target instanceof PureTitan pure) {
                 pure.hitByShifter(this, pure.napeWithin(box) && pure.napePos().subtract(position()).normalize().dot(forward) > 0.5);
                 continue;

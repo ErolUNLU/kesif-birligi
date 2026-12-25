@@ -470,6 +470,12 @@ public class Titans {
             String names = String.join(", ", taken.stream().map(pw -> pw.label).toList());
             server.getPlayerList().broadcastSystemMessage(Component.literal("§6§l⚡ Bir köylünün titanı " + who
                     + "'i yiyip gücünü aldı! §e(" + names + ")"), false);
+            // Köylü titanını kontrol eden admin varsa yeni gücün yetenekleri hemen gelir
+            ShifterTitan vt = KoyluTitan.titanOf(server, villagerEater);
+            if (vt != null && vt.puppet() != null) {
+                ServerPlayer pp = server.getPlayerList().getPlayer(vt.puppet());
+                if (pp != null) AbilityLoadout.sync(pp);
+            }
             return;
         }
         UUID eaterId = EATER.get(victim.getUUID());
@@ -519,7 +525,8 @@ public class Titans {
             any.add(p);
             if (powersOf(server, p.getUUID()).isEmpty()) free.add(p);
         }
-        List<ServerPlayer> pool = free.isEmpty() ? any : free;
+        // Gücü olana ikinci güç gitmez: uygun kimse yoksa güç boşta kalır (panelden verilir)
+        List<ServerPlayer> pool = free;
         TitanPowers powers = TitanPowers.get(server);
         String names = String.join(", ", taken.stream().map(pw -> pw.label).toList());
         String who = victim instanceof ServerPlayer ? rpName(server, victim.getUUID()) : victim.getName().getString();

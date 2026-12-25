@@ -41,7 +41,14 @@ public final class AdminPanel {
                 if (pw == TitanPowers.Power.KURUCU) {
                     awake = IdentityData.get(server).of(h.id()).blood() == Bloodline.ROYAL ? 2 : powers.awakened(h.id()) ? 1 : 0;
                 }
-                if (pw == TitanPowers.Power.SAVAS_CEKICI && !villager && holderEntity != null) nape = SavasCekiciTitan.napeState(holderEntity);
+                if (pw == TitanPowers.Power.SAVAS_CEKICI) {
+                    if (holderEntity != null) nape = SavasCekiciTitan.napeState(holderEntity);
+                    else if (villager) {
+                        // Titan halindeki köylü: seçimi titanda saklanan kaydında
+                        ShifterTitan vt = KoyluTitan.titanOf(server, h.id());
+                        if (vt != null) nape = vt.villagerTags().contains(SavasCekiciTitan.NAPE_TAG) ? 3 : 0;
+                    }
+                }
                 KristalUyku c = crystalOf(server, h.id());
                 if (c != null) crystal = Math.max(0, (c.remaining() + 19) / 20);
             }
@@ -73,7 +80,20 @@ public final class AdminPanel {
                     : titan.founderCommand() != 0 ? "Kurucu emrinde" : KoyluTitan.orderName(titan.villagerOrder());
             villagers.add(new Net.PanelVillager(h.id(), pw.ordinal(), v == null ? "yüklü değil"
                     : v.getBlockX() + " " + v.getBlockY() + " " + v.getBlockZ(), name, cfg.mode, cfg.side, cfg.autoRevert,
-                    Math.round(100.0F * stamina / max), titan != null, status));
+                    Math.round(100.0F * stamina / max), titan != null, status, cfg.difficulty));
+        }
+        // Gücü alınmış ama hâlâ titan halinde olan köylüler: titandan inene kadar listede kalır
+        for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
+            for (Entity e : level.getAllEntities()) {
+                if (!(e instanceof ShifterTitan st) || !st.isVillagerTitan() || st.getShifter() == null || !listed.add(st.getShifter())) continue;
+                float max = KoyluTitan.maxStamina(st.bodyPowerOf());
+                KoyluTitan.Settings cfg = KoyluTitan.settings(server, st.getShifter());
+                String status = (st.puppet() != null ? "kontrol ediliyor" : st.founderCommand() != 0 ? "Kurucu emrinde"
+                        : KoyluTitan.orderName(st.villagerOrder())) + ", güçsüz";
+                villagers.add(new Net.PanelVillager(st.getShifter(), st.bodyPowerOf().ordinal(),
+                        st.getBlockX() + " " + st.getBlockY() + " " + st.getBlockZ(), st.villagerName() + " §7(güçsüz)", cfg.mode, cfg.side,
+                        cfg.autoRevert, Math.round(100.0F * st.villagerStamina() / max), true, status, cfg.difficulty));
+            }
         }
         List<Net.PanelProtected> protectedList = new ArrayList<>();
         for (Dokunulmaz.Entry en : Dokunulmaz.list(server)) protectedList.add(new Net.PanelProtected(en.id(), en.name(), en.by()));
@@ -210,7 +230,13 @@ public final class AdminPanel {
             case VARIANT -> {
                 Entity e = holder != null ? holder : h == null ? null : find(server, h.id());
                 if (e == null) {
-                    p.displayClientMessage(Component.literal("§c✖ Sahibi çevrimiçi değil."), true);
+                    boolean shifted = h != null && h.villager() && KoyluTitan.titanOf(server, h.id()) != null;
+                    p.displayClientMessage(Component.literal(shifted ? "§7Köylü titan halinde. Titandan inince değiştirebilirsin."
+                            : "§c✖ Sahibi çevrimiçi değil."), true);
+                    return;
+                }
+                if (pw == TitanPowers.Power.KURUCU && h != null && h.villager()) {
+                    p.displayClientMessage(Component.literal("§7Köylü hep 15 bloğluk Kurucu Titan'a dönüşür, varyantı yok."), true);
                     return;
                 }
                 if (pw == TitanPowers.Power.CENE) {
@@ -229,19 +255,25 @@ public final class AdminPanel {
                 }
             }
             case NAPE -> {
-                if (pw != TitanPowers.Power.SAVAS_CEKICI || holder == null) {
-                    p.displayClientMessage(Component.literal("§c✖ Savaş Çekici'nin sahibi çevrimiçi bir oyuncu olmalı."), true);
+                // Oyuncu ya da köylü sahibi: seçim kişinin etiketinde saklanır
+                Entity target = holder != null ? holder : h != null && h.villager() ? find(server, h.id()) : null;
+                if (pw != TitanPowers.Power.SAVAS_CEKICI || target == null) {
+                    boolean shifted = h != null && h.villager() && KoyluTitan.titanOf(server, h.id()) != null;
+                    p.displayClientMessage(Component.literal(shifted ? "§7Köylü titan halinde. Titandan inince değiştirebilirsin."
+                            : "§c✖ Savaş Çekici'nin sahibi çevrimiçi olmalı (köylüyse yüklü olmalı)."), true);
                     return;
                 }
-                if (SavasCekiciTitan.awakenedFounder(holder)) {
+                if (target instanceof ServerPlayer sp && SavasCekiciTitan.awakenedFounder(sp)) {
                     p.displayClientMessage(Component.literal("§7Uyanmış Kurucu'da ense her zaman bedende."), true);
                     return;
                 }
-                boolean inBody = holder.getTags().contains(SavasCekiciTitan.NAPE_TAG);
-                holder.removeTag(SavasCekiciTitan.COCOON_TAG);
-                if (inBody) holder.removeTag(SavasCekiciTitan.NAPE_TAG);
-                else holder.addTag(SavasCekiciTitan.NAPE_TAG);
-                holder.displayClientMessage(Component.literal("§7Savaş Çekici bedeninde artık " + (inBody ? "koza çıkacak." : "ense bedende olacak.")), false);
+                boolean inBody = target.getTags().contains(SavasCekiciTitan.NAPE_TAG);
+                target.removeTag(SavasCekiciTitan.COCOON_TAG);
+                if (inBody) target.removeTag(SavasCekiciTitan.NAPE_TAG);
+                else target.addTag(SavasCekiciTitan.NAPE_TAG);
+                if (target instanceof ServerPlayer sp) {
+                    sp.displayClientMessage(Component.literal("§7Savaş Çekici bedeninde artık " + (inBody ? "koza çıkacak." : "ense bedende olacak.")), false);
+                }
             }
             case AWAKEN -> {
                 if (pw != TitanPowers.Power.KURUCU || h == null || h.villager()) return;

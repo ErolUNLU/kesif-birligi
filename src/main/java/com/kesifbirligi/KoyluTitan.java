@@ -39,6 +39,10 @@ public final class KoyluTitan extends SavedData {
         public boolean autoRevert = true;
         float stamina = -1.0F;
         long staminaAt, exhaustedUntil;
+        /** Kontrol ederken kullanılan yetenek yerleşimi (K menüsünden değiştirilir; boş: varsayılan). */
+        public int[] slots = new int[0];
+        /** Dövüş zorluğu: 0 kolay, 1 normal, 2 zor. */
+        public int difficulty = 1;
     }
 
     private final Map<UUID, Settings> map = new HashMap<>();
@@ -63,6 +67,8 @@ public final class KoyluTitan extends SavedData {
             s.stamina = e.contains("Stamina") ? e.getFloat("Stamina") : -1.0F;
             s.staminaAt = e.getLong("StaminaAt");
             s.exhaustedUntil = e.getLong("Exhausted");
+            s.slots = e.getIntArray("Slots");
+            s.difficulty = e.contains("Difficulty") ? e.getInt("Difficulty") : 1;
             data.map.put(e.getUUID("Id"), s);
         }
         return data;
@@ -81,6 +87,8 @@ public final class KoyluTitan extends SavedData {
             e.putFloat("Stamina", s.stamina);
             e.putLong("StaminaAt", s.staminaAt);
             e.putLong("Exhausted", s.exhaustedUntil);
+            e.putIntArray("Slots", s.slots);
+            e.putInt("Difficulty", s.difficulty);
             list.add(e);
         }
         tag.put("Villagers", list);
@@ -175,15 +183,19 @@ public final class KoyluTitan extends SavedData {
         titan.setYHeadRot(yaw);
         titan.setTransformTicks(80);
         if (titan instanceof JawTitan jaw) jaw.setVariant(JawTitan.variantOf(v));
+        boolean cocoon = false;
         if (titan instanceof SavasCekiciTitan wh) {
-            // Köylü ensede durur, koza yok
-            wh.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
+            // Panelden ense seçildiyse köylü ensede durur; varsayılan koza (oyuncudaki gibi)
+            boolean nape = v.getTags().contains(SavasCekiciTitan.NAPE_TAG);
+            wh.setCrossFlag(ShifterTitan.FOUNDING_BODY, nape);
             wh.setVariant(SavasCekiciTitan.variantOf(v));
+            cocoon = !nape;
         }
         // Zararsız dönüşüm: sadece görüntü olan şimşek, buhar ve ses
         ShiftBoltClient.strike(level, v.getX(), v.getY(), v.getZ());
         level.playSound(null, v.getX(), v.getY(), v.getZ(), Titans.sound("titan.shift"), net.minecraft.sounds.SoundSource.HOSTILE, 8.0F, 1.0F);
         level.addFreshEntity(titan);
+        if (cocoon && titan instanceof SavasCekiciTitan wh) wh.spawnCrystal(level, v.position(), v.getUUID());
         titan.enterVillager(v, stamina);
         if (by != null) by.displayClientMessage(Component.literal("§a✔ " + titan.villagerName() + " titana dönüştü."), true);
         return true;
@@ -201,7 +213,7 @@ public final class KoyluTitan extends SavedData {
     // ---------- Panel ----------
 
     public static final int A_SHIFT = 0, A_REVERT = 1, A_REVERT_IN = 2, A_MODE = 3, A_SIDE = 4, A_AUTOREVERT = 5, A_FILL = 6, A_EMPTY = 7,
-            A_ORDER = 8, A_ABILITY = 9, A_PUPPET = 10;
+            A_ORDER = 8, A_ABILITY = 9, A_PUPPET = 10, A_DIFFICULTY = 11;
 
     public static void panel(ServerPlayer admin, UUID id, int action, int param) {
         MinecraftServer server = admin.server;
@@ -232,6 +244,7 @@ public final class KoyluTitan extends SavedData {
             case A_MODE -> s.mode = (s.mode + 1) % 3;
             case A_SIDE -> s.side = (s.side + 1) % 3;
             case A_AUTOREVERT -> s.autoRevert = !s.autoRevert;
+            case A_DIFFICULTY -> s.difficulty = (s.difficulty + 1) % 3;
             case A_FILL, A_EMPTY -> {
                 float value = action == A_FILL ? maxStamina(body(server, id)) : 0.0F;
                 if (titan != null) titan.setVillagerStamina(value);

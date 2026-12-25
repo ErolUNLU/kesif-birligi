@@ -351,6 +351,11 @@ public class ZirhliTitan extends ShifterTitan {
     }
 
     @Override
+    protected void aiGuard(boolean on) {
+        setArmed(on);
+    }
+
+    @Override
     protected void onGuardBroken() {
         entityData.set(ARMED, false);
     }

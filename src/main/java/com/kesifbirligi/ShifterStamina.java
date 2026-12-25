@@ -129,19 +129,14 @@ public class ShifterStamina {
         }
     }
 
-    /** Dayanıklılığı bitip henüz %10'a dolmamış olanlar: iyileşemez. */
-    private static final java.util.Set<java.util.UUID> HEAL_LOCKED = new java.util.HashSet<>();
-
     private static void regenerate(ServerPlayer p, boolean shifter, int now) {
         if (p.getVehicle() instanceof ShifterTitan) {
             removeOurRegen(p);
             return;
         }
         if (shifter && p.isAlive() && p.getHealth() < p.getMaxHealth()) {
-            // Dayanıklılık bitince iyileşme durur ve %10'a dolana kadar yeniden başlamaz (yoksa dolan azıcık dayanıklılıkla sürerdi)
-            if (get(p) <= 0.0F) HEAL_LOCKED.add(p.getUUID());
-            else if (get(p) >= maxStamina(p) * 0.1F) HEAL_LOCKED.remove(p.getUUID());
-            if (stealth(p) || HEAL_LOCKED.contains(p.getUUID())) {
+            // Dayanıklılık %10'un altındayken hiç iyileşme yok
+            if (stealth(p) || !infinite(p) && get(p) < maxStamina(p) * 0.1F) {
                 removeOurRegen(p);
                 return;
             }
@@ -172,6 +167,5 @@ public class ShifterStamina {
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         STAMINA.remove(event.getEntity().getUUID());
-        HEAL_LOCKED.remove(event.getEntity().getUUID());
     }
 }

@@ -242,7 +242,8 @@ public final class AdminPanelClient {
                         || r.power() == TitanPowers.Power.SAVAS_CEKICI.ordinal();
                 Button variant = Button.builder(Component.literal("Varyant"), b -> send(AdminPanel.VARIANT, r.power(), null, null))
                         .bounds(x + 2 * (bw + 2), by, bw, 18).build();
-                variant.active = has && hasVariants && r.online();
+                // Köylü sahibinde de çalışır (Kurucu köylünün varyantı yok)
+                variant.active = has && hasVariants && (r.online() || r.villager() && r.power() != TitanPowers.Power.KURUCU.ordinal());
                 addRenderableWidget(variant);
                 if (r.power() == TitanPowers.Power.KURUCU.ordinal()) {
                     Button awaken = Button.builder(Component.literal(r.awake() == 1 ? "Uyut" : "Uyandır"),
@@ -255,7 +256,7 @@ public final class AdminPanelClient {
                     boolean inBody = r.nape() == 1 || r.nape() == 3;
                     Button nape = Button.builder(Component.literal(inBody ? "Ense" : "Koza"), b -> send(AdminPanel.NAPE, r.power(), null, null))
                             .bounds(x + 3 * (bw + 2), by, bw, 18).build();
-                    nape.active = has && r.online() && (r.nape() == 0 || r.nape() == 3);
+                    nape.active = has && (r.online() || r.villager()) && (r.nape() == 0 || r.nape() == 3);
                     nape.setTooltip(Tooltip.create(Component.literal(r.nape() == 1
                             ? "Uyanmış Kurucu'da ense her zaman bedende."
                             : "Savaş Çekici'ne dönüşünce koza mı çıksın, ense mi bedende olsun. Tıklayınca değişir.")));
@@ -369,18 +370,22 @@ public final class AdminPanelClient {
             y += 30;
             String[] modes = {"§aKendi kendine", "§eSadece emirle", "§cHiç dönüşmez"};
             String[] sides = {"§7Tarafsız", "§aDost", "§cDüşman"};
-            int cw = (w() - 4 * 4) / 5;
+            int cw = (w() - 5 * 4) / 6;
             addRenderableWidget(Button.builder(Component.literal(modes[Math.max(0, Math.min(2, v.mode()))]), b -> villager(KoyluTitan.A_MODE, 0))
                     .bounds(l, y, cw, 18).tooltip(Tooltip.create(Component.literal(
                             "Dönüşme izni: kendi kendine (ölümcül hasarda), sadece emirle (panelden), hiç."))).build());
             addRenderableWidget(Button.builder(Component.literal(sides[Math.max(0, Math.min(2, v.side()))]), b -> villager(KoyluTitan.A_SIDE, 0))
                     .bounds(l + (cw + 4), y, cw, 18).tooltip(Tooltip.create(Component.literal(
                             "Tarafsız: sadece saldırana. Dost: saf titanlara da. Düşman: oyunculara ve köylülere de."))).build());
-            addRenderableWidget(Button.builder(Component.literal(v.autoRevert() ? "§aKendiliğinden döner" : "§cKendiliğinden dönmez"),
+            addRenderableWidget(Button.builder(Component.literal(v.autoRevert() ? "§aKendi iner" : "§cKendi inmez"),
                     b -> villager(KoyluTitan.A_AUTOREVERT, 0)).bounds(l + 2 * (cw + 4), y, cw, 18).tooltip(Tooltip.create(Component.literal(
                     "Açık: saldıran yoksa 1 dakika sonra iner, dayanıklılık erir. Kapalı: sen indirene kadar titan kalır, dayanıklılık erimez."))).build());
-            addRenderableWidget(Button.builder(Component.literal("Doldur"), b -> villager(KoyluTitan.A_FILL, 0)).bounds(l + 3 * (cw + 4), y, cw, 18).build());
-            addRenderableWidget(Button.builder(Component.literal("Boşalt"), b -> villager(KoyluTitan.A_EMPTY, 0)).bounds(l + 4 * (cw + 4), y, cw, 18).build());
+            String[] diffs = {"§aKolay", "§eNormal", "§cZor"};
+            addRenderableWidget(Button.builder(Component.literal(diffs[Math.max(0, Math.min(2, v.difficulty()))]), b -> villager(KoyluTitan.A_DIFFICULTY, 0))
+                    .bounds(l + 3 * (cw + 4), y, cw, 18).tooltip(Tooltip.create(Component.literal(
+                            "Dövüş zorluğu: vuruşlar arası ara, seri uzunluğu, korunma ve yetenek sıklığı."))).build());
+            addRenderableWidget(Button.builder(Component.literal("Doldur"), b -> villager(KoyluTitan.A_FILL, 0)).bounds(l + 4 * (cw + 4), y, cw, 18).build());
+            addRenderableWidget(Button.builder(Component.literal("Boşalt"), b -> villager(KoyluTitan.A_EMPTY, 0)).bounds(l + 5 * (cw + 4), y, cw, 18).build());
         }
 
         private void initControl() {

@@ -256,6 +256,15 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     protected abstract float damageMultiplier();
 
+    /** Dayanıklılık %10'un altında: titan bedeni de kendini yenilemez. */
+    private boolean staminaTooLow() {
+        if (isVillagerTitan()) return villagerStamina < KoyluTitan.maxStamina(bodyPowerOf()) * 0.1F;
+        if (getControllingPassenger() instanceof ServerPlayer sp && !isPuppet(sp) && ShifterStamina.isShifter(sp) && !ShifterStamina.infinite(sp)) {
+            return ShifterStamina.get(sp) < ShifterStamina.maxStamina(sp) * 0.1F;
+        }
+        return false;
+    }
+
     /** Başka titanlara vuruşların çarpanı (Saldırı 1.5, Zırhlı 1.25, Çene 0.75). */
     protected float titanMultiplier() {
         return damageMultiplier();
@@ -2194,7 +2203,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
         if (bossBar != null) {
             float regen = crossFlag(CROSS_SHIELD) ? 0.15F : regenPerTick() * (1.0F + 0.15F * extraPowers);
-            if (!isDefeated() && getHealth() < getMaxHealth()) setHealth(Math.min(getMaxHealth(), getHealth() + regen));
+            if (!isDefeated() && getHealth() < getMaxHealth() && !staminaTooLow()) setHealth(Math.min(getMaxHealth(), getHealth() + regen));
             bossBar.setProgress(Mth.clamp(getHealth() / getMaxHealth(), 0.0F, 1.0F));
             for (ServerPlayer sp : sl.players()) {
                 if (sp.distanceToSqr(this) < 128.0 * 128.0) bossBar.addPlayer(sp);
@@ -2345,6 +2354,10 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     @Nullable private UUID aiFollow, aiTarget, lastAttacker;
     private long revertAt = -1L;
     private double aiSpeed;
+    /** Kuklanın kontrolden önceki yeri (çıkınca oraya döner). */
+    @Nullable private Vec3 puppetReturn;
+    @Nullable private net.minecraft.resources.ResourceKey<Level> puppetReturnLevel;
+    private float puppetReturnYaw, puppetReturnPitch;
 
     public boolean isVillagerTitan() {
         return villagerTag != null;
@@ -2445,10 +2458,32 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         idleTicks = 0;
     }
 
+    /** Zorluk: {tepki, en kısa ara, en uzun ara, seri, en kısa mola, en uzun mola, korunma %, yetenek arası, yetenek rastgele}. */
+    private static final int[][] AI_TEMPO = {
+            {20, 45, 75, 2, 60, 90, 15, 260, 140},
+            {10, 30, 60, 3, 40, 60, 30, 160, 100},
+            {5, 18, 35, 4, 25, 40, 50, 100, 60}};
+    private int aiReact, aiGap, aiCombo = 3, aiPause, aiGuardTicks;
+
+    /** Köylü titanı vurulunca bazen kollarıyla korunur (silahlı duruşu olan bedenler). */
+    protected void aiGuard(boolean on) {
+    }
+
     void villagerAttacked(LivingEntity attacker) {
+        // Titanın içindeki oyuncu vurduysa onun titanına kilitlenir
+        if (attacker instanceof Player pl && pl.getVehicle() instanceof ShifterTitan st && st.isShifter(pl)) attacker = st;
+        else if (attacker instanceof Player pl && pl.getVehicle() instanceof PureTitan pt && pt.isHuman(pl)) attacker = pt;
         if (attacker == this || isShifter(attacker)) return;
         lastAttacker = attacker.getUUID();
         idleTicks = 0;
+        if (getServer() != null && getShifter() != null && getControllingPassenger() == null && aiGuardTicks <= 0 && !isGuardBroken()
+                && !isTitanAttacking()) {
+            int chance = AI_TEMPO[Math.max(0, Math.min(2, KoyluTitan.settings(getServer(), getShifter()).difficulty))][6];
+            if (random.nextInt(100) < chance) {
+                aiGuardTicks = 20 + random.nextInt(21);
+                aiGuard(true);
+            }
+        }
     }
 
     /** Panelden yetenek: bedenin kendi yeteneği (içinde oyuncu yokmuş gibi). */
@@ -2476,6 +2511,11 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             return;
         }
         if (admin.getVehicle() != null) admin.stopRiding();
+        // Çıkınca dönülecek yer
+        puppetReturn = admin.position();
+        puppetReturnLevel = admin.level().dimension();
+        puppetReturnYaw = admin.getYRot();
+        puppetReturnPitch = admin.getXRot();
         if (admin.level() != sl) admin.teleportTo(sl, getX(), getY() + 2.0, getZ(), admin.getYRot(), admin.getXRot());
         entityData.set(PUPPET, Optional.of(admin.getUUID()));
         if (!admin.startRiding(this, true)) {
@@ -2484,6 +2524,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         }
         admin.setInvisible(true);
         idleTicks = 0;
+        AbilityLoadout.sync(admin); // yetenekler köylünün
         admin.displayClientMessage(Component.literal("§6✦ " + villagerName + " titanını kontrol ediyorsun. §7Çıkmak için X."), true);
     }
 
@@ -2491,13 +2532,23 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         UUID id = puppet();
         if (id == null) return;
         ServerPlayer p = getServer() != null ? getServer().getPlayerList().getPlayer(id) : null;
-        if (p != null && p.getVehicle() == this) {
-            p.stopRiding(); // removePassenger kuklayı temizler
-            double yaw = Math.toRadians(getYRot());
-            p.teleportTo(getX() - Math.sin(yaw) * (getBbWidth() / 2.0 + 2.0), getY(), getZ() + Math.cos(yaw) * (getBbWidth() / 2.0 + 2.0));
-        }
+        if (p != null && p.getVehicle() == this) p.stopRiding(); // removePassenger kuklayı temizler
         entityData.set(PUPPET, Optional.empty());
-        if (p != null) p.setInvisible(false);
+        if (p != null) {
+            p.setInvisible(false);
+            // Kontrol etmeye başladığı yere döner
+            ServerLevel back = puppetReturnLevel != null && getServer() != null ? getServer().getLevel(puppetReturnLevel) : null;
+            if (puppetReturn != null && back != null) {
+                p.teleportTo(back, puppetReturn.x, puppetReturn.y, puppetReturn.z, puppetReturnYaw, puppetReturnPitch);
+            } else {
+                double yaw = Math.toRadians(getYRot());
+                p.teleportTo(getX() - Math.sin(yaw) * (getBbWidth() / 2.0 + 2.0), getY(), getZ() + Math.cos(yaw) * (getBbWidth() / 2.0 + 2.0));
+            }
+            p.fallDistance = 0.0F;
+            AbilityLoadout.sync(p); // kendi yerleşimi geri gelir
+        }
+        puppetReturn = null;
+        puppetReturnLevel = null;
     }
 
     // ---- Yapay zekâ ----
@@ -2534,6 +2585,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             return;
         }
         villagerDefeatTicks = -1;
+        // Yere serildi: içinde tuşa basan olmadığı için 3 saniye sonra kendiliğinden kalkar
+        if (isKnocked() && isKnockedHeld() && getControllingPassenger() == null) releaseKnocked();
         if (!aiActive()) {
             aiSpeed = 0.0;
             if (getControllingPassenger() == null) {
@@ -2613,14 +2666,30 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         setFlag(MOVING, moving);
         setFlag(RUNNING, running);
         aiSpeed = moving ? (running ? runSpeed() : walkSpeed()) : 0.0;
-        if (inReach && !isTitanAttacking() && attackCooldown <= 0) {
-            try {
-                triggerAttack();
-            } catch (RuntimeException ignored) {
+        // Dövüş temposu (zorluğa göre): tepki süresi, vuruşlar arası ara, seri sınırı, seriden sonra mola, savunma
+        int[] tempo = AI_TEMPO[Math.max(0, Math.min(2, cfg.difficulty))];
+        if (aiGap > 0) aiGap--;
+        if (aiGuardTicks > 0 && --aiGuardTicks == 0) aiGuard(false);
+        if (!inReach) aiReact = tempo[0];
+        if (aiPause > 0) {
+            aiPause--;
+        } else if (inReach && aiGuardTicks <= 0 && !isTitanAttacking() && attackCooldown <= 0) {
+            if (aiReact > 0) {
+                aiReact--;
+            } else if (aiGap <= 0) {
+                try {
+                    triggerAttack();
+                } catch (RuntimeException ignored) {
+                }
+                aiGap = tempo[1] + random.nextInt(tempo[2] - tempo[1] + 1);
+                if (--aiCombo <= 0) {
+                    aiCombo = tempo[3];
+                    aiPause = tempo[4] + random.nextInt(tempo[5] - tempo[4] + 1);
+                }
             }
         }
-        if (target != null && --aiAbilityTimer <= 0) {
-            aiAbilityTimer = 160 + random.nextInt(100);
+        if (target != null && aiGuardTicks <= 0 && --aiAbilityTimer <= 0) {
+            aiAbilityTimer = tempo[7] + random.nextInt(tempo[8]);
             int[] slots = aiAbilitySlots();
             if (slots.length > 0 && (inReach || bodyPowerOf() == TitanPowers.Power.CENE)) villagerAbility(slots[random.nextInt(slots.length)]);
         }

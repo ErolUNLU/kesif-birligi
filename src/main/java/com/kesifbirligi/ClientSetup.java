@@ -18,29 +18,29 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientSetup {
-    public static final KeyMapping WHEEL = new KeyMapping("Emir Çarkı", GLFW.GLFW_KEY_B, "key.categories.kesif_birligi");
-    public static final KeyMapping RELOAD = new KeyMapping("Bıçak Tak / Çıkar", GLFW.GLFW_KEY_R, "key.categories.kesif_birligi");
-    public static final KeyMapping LEFT_HOOK = new KeyMapping("Manevra: Sol Kanca", GLFW.GLFW_KEY_G, "key.categories.kesif_birligi");
-    public static final KeyMapping RIGHT_HOOK = new KeyMapping("Manevra: Sağ Kanca", GLFW.GLFW_KEY_H, "key.categories.kesif_birligi");
-    public static final KeyMapping SHIFT = new KeyMapping("Titan Dönüşümü", GLFW.GLFW_KEY_X, "key.categories.kesif_birligi");
-    public static final KeyMapping DODGE = new KeyMapping("Titan Kaçınma", GLFW.GLFW_KEY_LEFT_ALT, "key.categories.kesif_birligi");
+    public static final KeyMapping WHEEL = new KeyMapping("key.kesif_birligi.wheel", GLFW.GLFW_KEY_B, "key.categories.kesif_birligi");
+    public static final KeyMapping RELOAD = new KeyMapping("key.kesif_birligi.reload", GLFW.GLFW_KEY_R, "key.categories.kesif_birligi");
+    public static final KeyMapping LEFT_HOOK = new KeyMapping("key.kesif_birligi.left_hook", GLFW.GLFW_KEY_G, "key.categories.kesif_birligi");
+    public static final KeyMapping RIGHT_HOOK = new KeyMapping("key.kesif_birligi.right_hook", GLFW.GLFW_KEY_H, "key.categories.kesif_birligi");
+    public static final KeyMapping SHIFT = new KeyMapping("key.kesif_birligi.shift", GLFW.GLFW_KEY_X, "key.categories.kesif_birligi");
+    public static final KeyMapping DODGE = new KeyMapping("key.kesif_birligi.dodge", GLFW.GLFW_KEY_LEFT_ALT, "key.categories.kesif_birligi");
     /** Kurucu'nun Yollar görüşü (titanlar duvar arkasından parlar). */
-    public static final KeyMapping PATHS = new KeyMapping("Kurucu: Konak Görüşü", GLFW.GLFW_KEY_N, "key.categories.kesif_birligi");
+    public static final KeyMapping PATHS = new KeyMapping("key.kesif_birligi.paths", GLFW.GLFW_KEY_N, "key.categories.kesif_birligi");
     /** Yetenek sayfası (1/2) ve yetenek ekranı. */
-    public static final KeyMapping ABILITY_PAGE = new KeyMapping("Titan Yeteneği: Sayfa", GLFW.GLFW_KEY_0, "key.categories.kesif_birligi");
-    public static final KeyMapping ABILITY_SCREEN = new KeyMapping("Yetenek Ekranı", GLFW.GLFW_KEY_K, "key.categories.kesif_birligi");
+    public static final KeyMapping ABILITY_PAGE = new KeyMapping("key.kesif_birligi.ability_page", GLFW.GLFW_KEY_0, "key.categories.kesif_birligi");
+    public static final KeyMapping ABILITY_SCREEN = new KeyMapping("key.kesif_birligi.ability_screen", GLFW.GLFW_KEY_K, "key.categories.kesif_birligi");
     /** Emir çarkındaki emirlerin kısayolları (atanmamış gelir, Kontroller'den verilir). Değer: çarktaki emir numarası. */
     public static final int[] ORDER_KEY_IDS = {3, 5, 6, 7, 8, 9, 10, 11, 12, 13};
     public static final KeyMapping[] ORDER_KEYS = {
-            orderKey("Emir: Kraliyet Çığlığı"), orderKey("Emir: Savaş İçgüdüsü"), orderKey("Emir: Adrenalin"),
-            orderKey("Emir: Kapüşon"), orderKey("Titan: Dur"), orderKey("Titan: Takip"), orderKey("Titan: Saldır"),
-            orderKey("Titan: Serbest"), orderKey("Titanlarım"), orderKey("Titan Gizliliği")};
+            orderKey("key.kesif_birligi.order.royal_cry"), orderKey("key.kesif_birligi.order.instinct"), orderKey("key.kesif_birligi.order.adrenaline"),
+            orderKey("key.kesif_birligi.order.hood"), orderKey("key.kesif_birligi.order.stop"), orderKey("key.kesif_birligi.order.follow"), orderKey("key.kesif_birligi.order.attack"),
+            orderKey("key.kesif_birligi.order.free"), orderKey("key.kesif_birligi.order.titans"), orderKey("key.kesif_birligi.order.stealth")};
 
     /** DAoT şifter yetenek tuşları: varsayılan 1-9 (hotbar tuşlarıyla aynı; titanın içindeyken hotbar gizli). */
     public static final KeyMapping[] ABILITY_KEYS = new KeyMapping[9];
 
     static {
-        for (int i = 0; i < 9; i++) ABILITY_KEYS[i] = new KeyMapping("Titan Yeteneği " + (i + 1), GLFW.GLFW_KEY_1 + i, "key.categories.kesif_birligi");
+        for (int i = 0; i < 9; i++) ABILITY_KEYS[i] = new KeyMapping("key.kesif_birligi.ability_" + (i + 1), GLFW.GLFW_KEY_1 + i, "key.categories.kesif_birligi");
     }
 
     private static KeyMapping orderKey(String name) {

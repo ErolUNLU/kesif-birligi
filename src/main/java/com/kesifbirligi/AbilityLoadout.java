@@ -207,6 +207,11 @@ public final class AbilityLoadout {
 
     /** Yetenek ekranından gelen yerleşim (boş dizi: varsayılana dön). */
     public static void set(ServerPlayer p, int[] slots) {
+        ShifterTitan puppet = puppetTitan(p);
+        if (puppet != null) {
+            setPuppet(p, puppet, slots);
+            return;
+        }
         if (slots.length == 0) {
             store(p, defaults(p), signature(p), false);
             p.displayClientMessage(Component.literal("§6⚡ Yetenekler varsayılan yerlerine döndü."), true);
@@ -231,7 +236,93 @@ public final class AbilityLoadout {
         sync(p);
     }
 
+    // ---------- Köylü titanını kontrol eden admin (kukla): yerleşim köylünün ----------
+
+    /** Kontrol edilen köylü titanı (yoksa null). */
+    @javax.annotation.Nullable
+    public static ShifterTitan puppetTitan(ServerPlayer p) {
+        return p.getVehicle() instanceof ShifterTitan t && t.isPuppet(p) && t.isVillagerTitan() ? t : null;
+    }
+
+    private static int[] villagerSignature(ShifterTitan t) {
+        if (t.getServer() == null || t.getShifter() == null) return new int[0];
+        return Titans.powersOf(t.getServer(), t.getShifter()).stream().mapToInt(Enum::ordinal).toArray();
+    }
+
+    /** Köylünün varsayılanı: 1. sayfa bedenin yetenekleri, 2. sayfa diğer gücün bu bedende de çalışan yetenekleri. */
+    private static int[] villagerDefaults(ShifterTitan t) {
+        int[] out = new int[SLOTS];
+        TitanPowers.Power body = AbilityCatalog.bodyOf(t);
+        int form = AbilityCatalog.FORM_ELDIAN;
+        if (body != null) for (int s = 1; s <= 9; s++) {
+            if (AbilityCatalog.get(body, s, form) != null) out[s - 1] = AbilityCatalog.ref(body, s);
+        }
+        if (t.getServer() == null || t.getShifter() == null) return out;
+        for (TitanPowers.Power second : Titans.powersOf(t.getServer(), t.getShifter())) {
+            if (second == body) continue;
+            for (int s = 1; s <= 9; s++) {
+                AbilityCatalog.Info info = AbilityCatalog.get(second, s, form);
+                if (info != null && info.cross() && !info.royal()) out[9 + s - 1] = AbilityCatalog.ref(second, s);
+            }
+            break;
+        }
+        return out;
+    }
+
+    /** Köylünün yerleşimi (köylünün güçleriyle temizlenmiş). */
+    private static int[] villagerSlots(ShifterTitan t) {
+        if (t.getServer() == null || t.getShifter() == null) return villagerDefaults(t);
+        KoyluTitan.Settings cfg = KoyluTitan.settings(t.getServer(), t.getShifter());
+        if (cfg.slots.length != SLOTS) return villagerDefaults(t);
+        List<TitanPowers.Power> held = Titans.powersOf(t.getServer(), t.getShifter());
+        int[] out = cfg.slots.clone();
+        for (int i = 0; i < SLOTS; i++) {
+            TitanPowers.Power pw = AbilityCatalog.power(out[i]);
+            if (pw == null || !held.contains(pw)) out[i] = 0;
+        }
+        // Yeni gelen gücün yetenekleri boş 2. sayfaya eklenir
+        boolean page2Empty = true;
+        for (int i = 9; i < SLOTS; i++) if (out[i] != 0) page2Empty = false;
+        if (page2Empty) {
+            int[] def = villagerDefaults(t);
+            System.arraycopy(def, 9, out, 9, 9);
+        }
+        return out;
+    }
+
+    private static void syncPuppet(ServerPlayer p, ShifterTitan t) {
+        TitanPowers.Power body = AbilityCatalog.bodyOf(t);
+        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.LoadoutSync(villagerSlots(t), villagerSignature(t),
+                AbilityCatalog.FORM_ELDIAN, body == null ? -1 : body.ordinal(), false, involuntary(p)));
+    }
+
+    private static void setPuppet(ServerPlayer p, ShifterTitan t, int[] slots) {
+        if (t.getServer() == null || t.getShifter() == null) return;
+        KoyluTitan.Settings cfg = KoyluTitan.settings(t.getServer(), t.getShifter());
+        if (slots.length == 0) {
+            cfg.slots = new int[0];
+            p.displayClientMessage(Component.literal("§6⚡ Köylünün yetenekleri varsayılan yerlerine döndü."), true);
+        } else if (slots.length == SLOTS) {
+            List<TitanPowers.Power> held = Titans.powersOf(t.getServer(), t.getShifter());
+            int[] clean = new int[SLOTS];
+            for (int i = 0; i < SLOTS; i++) {
+                TitanPowers.Power pw = AbilityCatalog.power(slots[i]);
+                int s = AbilityCatalog.slot(slots[i]);
+                if (pw != null && held.contains(pw) && s >= 1 && s <= 9 && AbilityCatalog.get(pw, s, AbilityCatalog.FORM_ELDIAN) != null) clean[i] = slots[i];
+            }
+            cfg.slots = clean;
+            p.displayClientMessage(Component.literal("§6⚡ Köylünün yetenek yerleşimi kaydedildi."), true);
+        }
+        KoyluTitan.get(t.getServer()).setDirty();
+        syncPuppet(p, t);
+    }
+
     public static void sync(ServerPlayer p) {
+        ShifterTitan puppet = puppetTitan(p);
+        if (puppet != null) {
+            syncPuppet(p, puppet);
+            return;
+        }
         TitanPowers.Power linger = lingeringBody(p);
         if (linger != null) {
             // Gücü değişti ama hâlâ eski bedeninde: çubukta o bedenin kendi yetenekleri durur (kaydedilmez)
@@ -296,6 +387,20 @@ public final class AbilityLoadout {
         if (KurucuEmir.hudOpen(p)) {
             if (slot == 9) KurucuEmir.toggleHud(p);
             else KurucuEmir.command(p, slot);
+            return;
+        }
+        ShifterTitan puppet = puppetTitan(p);
+        if (puppet != null) {
+            // Köylü titanını kontrol eden admin: köylünün yerleşimi ve güçleri
+            int[] vs = villagerSlots(puppet);
+            int vi = Math.max(0, Math.min(1, page)) * 9 + slot - 1;
+            if (vi < 0 || vi >= SLOTS) return;
+            TitanPowers.Power vp = AbilityCatalog.power(vs[vi]);
+            if (vp == null) return;
+            int vsl = AbilityCatalog.slot(vs[vi]);
+            boolean handles = !(vp == TitanPowers.Power.SAVAS_CEKICI && vsl == 6);
+            if (vp == AbilityCatalog.bodyOf(titan) && handles) titan.ability(p, vsl, target);
+            else CrossAbilities.use(p, titan, vp, vsl);
             return;
         }
         TitanPowers.Power linger = lingeringBody(p);

@@ -114,7 +114,7 @@ public class Net {
 
     /** Kontrol: gücü olan köylü (yer: koordinat ya da yüklü değil). */
     public record PanelVillager(java.util.UUID id, int power, String where, String name, int mode, int side, boolean autoRevert,
-                                int stamina, boolean shifted, String status) {}
+                                int stamina, boolean shifted, String status, int difficulty) {}
 
     /** Kontrol: dokunulmaz biri. */
     public record PanelProtected(java.util.UUID id, String name, String by) {}
@@ -360,12 +360,7 @@ public class Net {
             ctx.get().enqueueWork(() -> {
                 if (p != null && p.getVehicle() instanceof ShifterTitan titan && titan.isShifter(p) && titan.getControllingPassenger() == p
                         && m.slot() >= 1 && m.slot() <= 9 && !titan.founderLocked()) {
-                    // Köylü titanını oynayan admin: bedenin kendi yetenekleri (yerleşimi yok)
-                    if (titan.isPuppet(p)) {
-                        if (m.page() == 0) titan.ability(p, m.slot(), m.target());
-                    } else {
-                        AbilityLoadout.use(p, titan, m.page(), m.slot(), m.target());
-                    }
+                    AbilityLoadout.use(p, titan, m.page(), m.slot(), m.target());
                 }
             });
             ctx.get().setPacketHandled(true);
@@ -481,6 +476,7 @@ public class Net {
                 b.writeVarInt(v.stamina());
                 b.writeBoolean(v.shifted());
                 b.writeUtf(v.status());
+                b.writeVarInt(v.difficulty());
             });
             buf.writeCollection(m.injected(), (b, in) -> {
                 b.writeUUID(in.id());
@@ -501,7 +497,7 @@ public class Net {
                         b.readVarInt() - 1, b.readBoolean())),
                 buf.readVarInt(),
                 buf.readList(b -> new PanelVillager(b.readUUID(), b.readVarInt(), b.readUtf(), b.readUtf(), b.readVarInt(), b.readVarInt(),
-                        b.readBoolean(), b.readVarInt(), b.readBoolean(), b.readUtf())),
+                        b.readBoolean(), b.readVarInt(), b.readBoolean(), b.readUtf(), b.readVarInt())),
                 buf.readList(b -> new PanelInjected(b.readUUID(), b.readUtf(), b.readUtf(), b.readBoolean(), b.readBoolean())),
                 buf.readList(b -> new PanelProtected(b.readUUID(), b.readUtf(), b.readUtf()))), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> AdminPanelClient.open(m)));

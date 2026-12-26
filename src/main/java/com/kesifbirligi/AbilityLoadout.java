@@ -22,7 +22,7 @@ public final class AbilityLoadout {
     private static final String KEY = "kb_loadout", BODY_KEY = "kb_kurucu_body";
     /** Uyanmış Kurucu'nun seçebildiği bedenler (Kurucu Titan: varyant komutundaki Eren ya da Ymir). */
     public static final List<TitanPowers.Power> BODY_CHOICES = List.of(TitanPowers.Power.KURUCU, TitanPowers.Power.SALDIRI,
-            TitanPowers.Power.ZIRHLI, TitanPowers.Power.CENE, TitanPowers.Power.SAVAS_CEKICI);
+            TitanPowers.Power.ZIRHLI, TitanPowers.Power.DISI, TitanPowers.Power.CENE, TitanPowers.Power.SAVAS_CEKICI);
 
     private AbilityLoadout() {
     }
@@ -106,6 +106,8 @@ public final class AbilityLoadout {
         if (body != null) for (int s = 1; s <= 9; s++) {
             if (AbilityCatalog.get(body, s, bodyForm) != null) out[s - 1] = AbilityCatalog.ref(body, s);
         }
+        // DAoT Dişi Titan: kristal koza 9. yuvada
+        if (body == TitanPowers.Power.DISI) out[8] = AbilityCatalog.CRYSTAL;
         int form = kurucuForm(p);
         boolean royal = KurucuEmir.isRoyal(p);
         // 2. sayfa: ikinci gücün bu bedende de çalışan yetenekleri (sadece o bedene ait olanlar konmaz).

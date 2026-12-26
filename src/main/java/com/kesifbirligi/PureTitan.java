@@ -727,6 +727,11 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             target = null;
         }
         if (mode == GUARD && owner != null) target = tickGuard(target);
+        if (roarCall != null && target != null && !punishing && position().distanceToSqr(roarCall) > 20.0 * 20.0) {
+            // Dişi Titan'ın kükremesine koşarken yoldakilere takılmaz
+            setTarget(null);
+            target = null;
+        }
         tickSleep(target);
         if (isSleeping()) {
             setTarget(null);
@@ -744,6 +749,8 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         } else if (target != null) {
             lockYaw = Float.NaN;
             chase(target);
+        } else if (tickRoarCall(null)) {
+            // Dişi Titan'ın kükremesine koşuyor
         } else if (owner != null && mode == STAY && stayAnchor != null) {
             // Dur: Kurucu'ya saldıranı hallettikten sonra yerine döner, orada yine donar
             lockYaw = Float.NaN;
@@ -1451,6 +1458,61 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
     /** İptal edilen hedefe bir süre kendiliğinden saldırmaz. */
     public void ignore(UUID id, int ticks) {
         ignored.put(id, level().getGameTime() + ticks);
+    }
+
+    // ---- Dişi Titan'ın çağrı kükremesi ----
+
+    /** Kükremenin geldiği yer: titan oraya koşar, varınca oradakilere (Dişi Titan dahil) saldırır. */
+    @Nullable private Vec3 roarCall;
+    private int roarCallTicks;
+
+    /**
+     * Dişi Titan kükredi: sahipsizler ve sahibinin Serbest bıraktıkları gelir. Emir altındakiler (Kurucu emri, Dur, Takip,
+     * Nöbet, saldırı emri), içinde oyuncu olan ve sahibini taşıyan gelmez.
+     */
+    public boolean answerRoar(LivingEntity caller) {
+        if (!isAlive() || founder != null || orderTarget != null || punishTarget != null || getHuman() != null) return false;
+        if (owner != null && mode != FREE) return false;
+        if (carryMode() != 0 || carryFor != null || Titans.isCondemned(this)) return false;
+        wakeUp();
+        if (getHeld() >= 0) releaseHeld(); // DAoT: yemeyi bırakıp gelir
+        roarCall = caller.position();
+        roarCallTicks = 900;
+        setTarget(null);
+        return true;
+    }
+
+    /** Kükremeye koşuyor: hedefi yoksa kükreme yerine gider; yaklaşınca normal avına döner. */
+    private boolean tickRoarCall(@Nullable LivingEntity target) {
+        if (roarCall == null) return false;
+        if (--roarCallTicks <= 0) {
+            roarCall = null;
+            return false;
+        }
+        if (target != null) return false;
+        double dx = roarCall.x - getX(), dz = roarCall.z - getZ();
+        if (dx * dx + dz * dz < 20.0 * 20.0) {
+            // Vardı: etraftakilerden en yakınına saldırır (Dişi Titan da olabilir)
+            roarCall = null;
+            LivingEntity near = null;
+            double best = Double.MAX_VALUE;
+            for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(40.0, 20.0, 40.0), this::canHunt)) {
+                double d = distanceToSqr(e);
+                if (d < best) {
+                    best = d;
+                    near = e;
+                }
+            }
+            if (near != null) setTarget(near);
+            return true;
+        }
+        lockYaw = Float.NaN;
+        if (tickCount % 10 == 0 || getNavigation().isDone()) {
+            if (!getNavigation().moveTo(roarCall.x, roarCall.y, roarCall.z, 1.3)) {
+                getMoveControl().setWantedPosition(roarCall.x, roarCall.y, roarCall.z, 1.3);
+            }
+        }
+        return true;
     }
 
     /** Yaratıcı modda tıklayınca/vurunca titan yumurtası verme. */

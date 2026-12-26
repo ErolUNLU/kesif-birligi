@@ -50,6 +50,7 @@ public final class AbilityCatalog {
     @Nullable
     public static TitanPowers.Power bodyOf(@Nullable ShifterTitan t) {
         if (t instanceof KurucuTitan || t instanceof YmirTitan) return TitanPowers.Power.KURUCU;
+        if (t instanceof DisiTitan) return TitanPowers.Power.DISI;
         if (t instanceof SaldiriTitan) return TitanPowers.Power.SALDIRI;
         if (t instanceof ZirhliTitan) return TitanPowers.Power.ZIRHLI;
         if (t instanceof JawTitan) return TitanPowers.Power.CENE;
@@ -90,6 +91,16 @@ public final class AbilityCatalog {
                 case 8 -> cross("Tırmanma", "ability_titan_hardened_fists_tier_1", null, false);
                 case 9 -> cross("Bilinç Aktarımı", "ability_titan_consciousness_transfer", null, false);
                 default -> null;
+            };
+            case DISI -> switch (slot) {
+                case 1 -> body("Yere Vurma", "female_ability_titan_ground_stomp", null);
+                case 2 -> body("Tekme", "female_ability_titan_head_kick", null);
+                case 3 -> body("Çağrı Kükremesi", "female_ability_titan_summoning_roar", null);
+                case 4 -> body("Tel Koparma", "female_ability_titan_wire_swing", null);
+                case 5 -> body("Korunma", "female_abilitiy_titan_nape_covering", null);
+                case 6 -> body("Sertleşme", "female_abilitiy_titan_nape_hardening", null);
+                case 7 -> body("Tutma", "ability_titan_grab_female", null);
+                default -> null; // 8 DAoT'ta da işlevsiz, 9 Kristal Uyku (genel)
             };
             case CENE -> switch (slot) {
                 case 1 -> body("Atılma", "ability_titan_pounce", null);

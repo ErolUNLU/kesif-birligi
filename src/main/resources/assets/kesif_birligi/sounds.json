@@ -468,5 +468,13 @@
         "name": "kesif_birligi:shifter/ymirscream"
       }
     ]
+  },
+  "shifter.female_roar": {
+    "sounds": [
+      {
+        "name": "kesif_birligi:shifter/femaletitanroar",
+        "stream": true
+      }
+    ]
   }
 }

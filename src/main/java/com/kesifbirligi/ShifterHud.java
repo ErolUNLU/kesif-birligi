@@ -42,6 +42,12 @@ public final class ShifterHud {
             rl("textures/gui/shifter/ability_titan_grab_female.png"),
             rl("textures/gui/shifter/ability_titan_hardened_block.png"),
             null};
+    /** DAoT Dişi Titan: 1 yere vurma, 2 tekme, 3 çağrı kükremesi, 4 tel koparma, 5 korunma, 6 sertleşme, 7 tutma (8 boş, 9 kristal). */
+    private static final ResourceLocation[] FEMALE_ICONS = {
+            rl("textures/gui/shifter/female_ability_titan_ground_stomp.png"), rl("textures/gui/shifter/female_ability_titan_head_kick.png"),
+            rl("textures/gui/shifter/female_ability_titan_summoning_roar.png"), rl("textures/gui/shifter/female_ability_titan_wire_swing.png"),
+            rl("textures/gui/shifter/female_abilitiy_titan_nape_covering.png"), rl("textures/gui/shifter/female_abilitiy_titan_nape_hardening.png"),
+            rl("textures/gui/shifter/ability_titan_grab_female.png"), null, null};
     /** DAoT Zırhlı Titan: 1 yere vurma, 2 tekme, 3 ağır saldırı, 4 hücum, 5 zırh kırma, 6 titan fırlatma, 7 tutma, 8 tırmanma, 9 bilinç aktarımı. */
     private static final ResourceLocation[] ARMORED_ICONS = {
             rl("textures/gui/shifter/ability_titan_hardened_stomp.png"), rl("textures/gui/shifter/ability_armored_kick.png"),
@@ -169,12 +175,13 @@ public final class ShifterHud {
         else if (t instanceof JawTitan jaw) renderJaw(g, mc, jaw, width, height);
         else if (t instanceof KurucuDevTitan dev) renderFoundingDev(g, mc, dev, width, height);
         else if (t instanceof YmirTitan ymir) renderYmir(g, mc, ymir, width, height);
+        else if (t instanceof DisiTitan female) renderFemale(g, mc, female, width, height);
         else if (t instanceof KurucuTitan founding) renderFounding(g, mc, founding, width, height);
         else if (t instanceof SaldiriTitan attack) renderAttack(g, mc, attack, width, height);
         else if (t instanceof ZirhliTitan armored) renderArmored(g, mc, armored, width, height);
         else if (t instanceof SavasCekiciTitan hammer) renderWarhammer(g, mc, hammer, width, height);
         // Kükreme (R) donmasının bekleme süresi: Saldırı ve Kurucu bedenleri (Ymir'de 1. yuvada)
-        if (!KurucuClient.open() && t instanceof SaldiriTitan) renderRoar(g, mc, t, width, height - SLOT_SIZE - 4);
+        if (!KurucuClient.open() && t instanceof SaldiriTitan && !(t instanceof DisiTitan)) renderRoar(g, mc, t, width, height - SLOT_SIZE - 4);
     }
 
     /** Barın sağında, sayfa yuvasının yanında: "R Kükreme" hazır ya da kalan saniye. */
@@ -244,6 +251,24 @@ public final class ShifterHud {
         locked[5] = !t.riderHasHardening();
         locked[7] = !t.riderHasHardening();
         renderBar(g, mc, width, height, active, ATTACK_ICONS, ATTACK_LABELS, locked, new int[9], new int[9]);
+    }
+
+    /** DAoT getFemaleTitanActiveSlot: yere vurma 1, tekme 2, korunma 5; kükreme, tel koparma ve tutma da yanar. */
+    private static void renderFemale(GuiGraphics g, Minecraft mc, DisiTitan t, int width, int height) {
+        int num = t.attackNumber();
+        int active = t.isRoaring() ? 2 : t.isWireYanking() ? 3 : t.isProtecting() ? 4
+                : t.isGrabbing() || t.isThrowing() || t.isEating() ? 6
+                : t.isTitanAttacking() && num == SaldiriTitan.GROUNDSMASH_NUM ? 0
+                : t.isTitanAttacking() && num == SaldiriTitan.KICK_NUM ? 1 : -1;
+        boolean[] locked = new boolean[9];
+        locked[5] = !t.riderHasHardening();
+        int[] remaining = new int[9], total = new int[9];
+        // Kükreme her zaman atılır; geri sayım sadece donma bekleme süresi
+        if (!t.isRoaring()) {
+            remaining[2] = t.roarCooldownLeft();
+            total[2] = ShifterTitan.ROAR_FREEZE_COOLDOWN;
+        }
+        renderBar(g, mc, width, height, active, FEMALE_ICONS, null, locked, remaining, total);
     }
 
     /** DAoT ShifterAbilityHUD (Zırhlı): bekleme süreleri 1-3; bacak zırhı kırıldıysa 5, bilinç aktarımı kullanıldıysa 9 sönük. */

@@ -252,6 +252,23 @@ public class ShiftEffect {
                 return;
             }
         }
+        if (powers.contains(TitanPowers.Power.DISI)) {
+            // Dişi Titan (DAoT spawnFemaleTitan)
+            DisiTitan titan = KesifBirligi.FEMALE_TITAN.get().create(level);
+            if (titan != null) {
+                float yaw = p.getYRot();
+                titan.moveTo(x, y, z, yaw, 0.0F);
+                titan.yBodyRot = yaw;
+                titan.setYHeadRot(yaw);
+                titan.setTransformTicks(80);
+                if (founding) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
+                level.addFreshEntity(titan);
+                p.stopRiding();
+                titan.enter(p);
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
+                return;
+            }
+        }
         if (powers.contains(TitanPowers.Power.ZIRHLI)) {
             // Zırhlı Titan (DAoT spawnArmoredTitan)
             ZirhliTitan titan = KesifBirligi.ARMORED_TITAN.get().create(level);

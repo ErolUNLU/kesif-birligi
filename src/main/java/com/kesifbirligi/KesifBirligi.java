@@ -76,6 +76,10 @@ public class KesifBirligi {
     public static final RegistryObject<EntityType<ZirhliTitan>> ARMORED_TITAN = ENTITIES.register("armored_titan",
             () -> EntityType.Builder.<ZirhliTitan>of(ZirhliTitan::new, MobCategory.MISC)
                     .sized(3.0F, 15.0F).fireImmune().clientTrackingRange(16).build("armored_titan"));
+    /** Dişi Titan (DAoT FemaleTitanEntity): 3 x 14 (eğilince 9,5). */
+    public static final RegistryObject<EntityType<DisiTitan>> FEMALE_TITAN = ENTITIES.register("female_titan",
+            () -> EntityType.Builder.<DisiTitan>of(DisiTitan::new, MobCategory.MISC)
+                    .sized(3.0F, 14.0F).fireImmune().clientTrackingRange(16).build("female_titan"));
     /** Savaş Çekici Titanı (DAoT WarhammerTitanEntity): 3 x 13 (eğilince 7). */
     public static final RegistryObject<EntityType<SavasCekiciTitan>> WARHAMMER_TITAN = ENTITIES.register("warhammer_titan",
             () -> EntityType.Builder.<SavasCekiciTitan>of(SavasCekiciTitan::new, MobCategory.MISC)
@@ -304,7 +308,7 @@ public class KesifBirligi {
                 "shift.handbite", "shift.chargeup", "shift.titanshift", "shift.attackroar", "shift.armoredroar",
                 "shifter.flesh_impact", "shifter.steam_poof", "shifter.impact", "shifter.flesh_hit", "shifter.slash", "shifter.attack_roar",
                 "shifter.armored_stomp_1", "shifter.armored_stomp_2", "shifter.armored_stomp_3", "shifter.armored_shatter", "shifter.flesh_impact_light",
-                "shifter.flesh_impact_4", "shifter.ymir_scream"}) {
+                "shifter.flesh_impact_4", "shifter.ymir_scream", "shifter.female_roar"}) {
             sound(name);
         }
 
@@ -337,6 +341,7 @@ public class KesifBirligi {
         event.put(JAW_TITAN.get(), ShifterTitan.createAttributes().build());
         event.put(ATTACK_TITAN.get(), SaldiriTitan.createAttackAttributes().build());
         event.put(ARMORED_TITAN.get(), ZirhliTitan.createArmoredAttributes().build());
+        event.put(FEMALE_TITAN.get(), DisiTitan.createFemaleAttributes().build());
         event.put(WARHAMMER_TITAN.get(), SavasCekiciTitan.createWarhammerAttributes().build());
         event.put(FOUNDING_TITAN.get(), KurucuTitan.createFoundingAttributes().build());
         event.put(FOUNDING2_TITAN.get(), KurucuTitan.createFoundingAttributes().build());

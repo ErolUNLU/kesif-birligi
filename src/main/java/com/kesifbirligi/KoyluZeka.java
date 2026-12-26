@@ -652,7 +652,7 @@ final class KoyluZeka {
 
     private void tickTimers() {
         if (guardTicks > 0 && --guardTicks == 0 && !stance) t.aiGuard(false);
-        if (protectTicks > 0 && --protectTicks == 0 && t instanceof SaldiriTitan s && s.isProtecting()) t.villagerAbility(3);
+        if (protectTicks > 0 && --protectTicks == 0 && t instanceof SaldiriTitan s && s.isProtecting()) t.villagerAbility(s.protectSlot());
         if (spinTicks > 0 && --spinTicks == 0 && t instanceof SavasCekiciTitan sv && sv.isSpinning()) t.villagerAbility(3);
         if (chargeHold > 0 && --chargeHold == 0) t.useInput(false); // Savaş: güçlü yere vuruş
         if (crouchTicks > 0 && --crouchTicks == 0) t.setFlag(ShifterTitan.CROUCHING, false);
@@ -768,6 +768,10 @@ final class KoyluZeka {
     private boolean heavy(int d) {
         if (d == 0) return false;
         if (t instanceof KurucuTitan) return false;
+        if (t instanceof DisiTitan) {
+            t.villagerAbility(2); // tekme
+            return true;
+        }
         if (t instanceof SaldiriTitan) {
             t.villagerAbility(4);
             return true;
@@ -790,7 +794,7 @@ final class KoyluZeka {
     /** Kolay: eskisi gibi, menzildeyken temel yeteneklerden rastgele biri. */
     private boolean easyAbility(LivingEntity target, boolean inReach, KoyluTitan.Settings cfg) {
         int[] slots;
-        if (t instanceof KurucuTitan) slots = new int[]{1, 2};
+        if (t instanceof KurucuTitan || t instanceof DisiTitan) slots = new int[]{1, 2};
         else if (t instanceof SaldiriTitan) slots = new int[]{1, 2, 4};
         else if (t instanceof ZirhliTitan) slots = new int[]{1, 2};
         else if (t instanceof JawTitan) slots = new int[]{1, 2};
@@ -830,6 +834,23 @@ final class KoyluZeka {
                 protectTicks = 30;
                 return use(3);
             }
+            return false;
+        }
+        if (t instanceof DisiTitan f) {
+            if (small && edge < 8.0 && dot > 0.5 && grabWanted(target)) {
+                t.aiGrab();
+                return true;
+            }
+            // Kanca atmış düşmanlar: telleri koparır (dosta dokunmaz)
+            if (f.wireCooldown() <= 0 && !f.isWireYanking() && hookedEnemy(cfg)) return use(4);
+            if (frontCount(cfg, reach + 2.0) >= 2 && !innocent(cfg, frontPoint(5.0), 9.0)) return use(1);
+            // Tekme: titan kullanıcısını savurur, saf titanın ensesini koparır
+            if ((titan || pure) && edge < 6.0 && dot > 0.5) return use(2);
+            if (hp < 0.4F && target instanceof ShifterTitan st && st.isTitanAttacking() && !f.isProtecting()) {
+                protectTicks = 30;
+                return use(f.protectSlot());
+            }
+            if (inReach && t.getRandom().nextInt(3) == 0) return use(2);
             return false;
         }
         if (t instanceof SaldiriTitan s) {
@@ -935,6 +956,14 @@ final class KoyluZeka {
         return false;
     }
 
+    /** Dişi Titan'a kanca atmış, düşman (saldıran ya da tarafına göre hedef) bir oyuncu var mı. */
+    private boolean hookedEnemy(KoyluTitan.Settings cfg) {
+        for (net.minecraft.server.level.ServerPlayer p : Odm.hookedOn(t)) {
+            if (threats.containsKey(p.getUUID()) || sideWanted(p, cfg)) return true;
+        }
+        return false;
+    }
+
     private boolean use(int slot) {
         t.villagerAbility(slot);
         return true;
@@ -951,7 +980,7 @@ final class KoyluZeka {
                 retreating = false; // bilinç aktarımı yeter
             } else if (t instanceof SavasCekiciTitan sv && sv.fieldCooldown() <= 0 && t.onGround()) {
                 t.villagerAbility(5);
-            } else if (t instanceof SaldiriTitan s && !(t instanceof KurucuTitan) && t.villagerHardening() && s.siperCooldown() <= 0
+            } else if (t instanceof SaldiriTitan s && !(t instanceof KurucuTitan) && !(t instanceof DisiTitan) && t.villagerHardening() && s.siperCooldown() <= 0
                     && t.onGround() && frontDot(target) > 0.5) {
                 t.villagerAbility(6, SaldiriTitan.SIPER_HOLD);
             }

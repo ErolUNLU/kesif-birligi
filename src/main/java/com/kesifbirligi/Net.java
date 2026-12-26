@@ -99,6 +99,9 @@ public class Net {
 
     public record RoyalCmd(int slot) {}
 
+    /** Dişi Titan telleri kopardı: bu kadar tick Manevra kullanılamaz. */
+    public record OdmJam(int ticks) {}
+
     /** Güç devralma sahnesi (istemci): kararma ve Yollar anı. */
     public record InheritVision(String names) {}
 
@@ -421,6 +424,10 @@ public class Net {
             ctx.get().enqueueWork(() -> {
                 if (p != null && m.slot() >= 1 && m.slot() <= 9) KraliyetEmir.command(p, m.slot());
             });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(56, OdmJam.class, (m, buf) -> buf.writeVarInt(m.ticks()), buf -> new OdmJam(buf.readVarInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> OdmClient.jam(m.ticks())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(53, InheritVision.class, (m, buf) -> buf.writeUtf(m.names()), buf -> new InheritVision(buf.readUtf()), (m, ctx) -> {

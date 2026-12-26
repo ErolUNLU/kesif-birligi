@@ -115,6 +115,14 @@ public class OdmClient {
         return new Vec3[]{pos.add(Math.cos(yaw) * o, up, Math.sin(yaw) * o), pos.add(-Math.cos(yaw) * o, up, -Math.sin(yaw) * o)};
     }
 
+    /** Dişi Titan'ın tel koparması: bu zamana kadar Manevra kullanılamaz. */
+    private static long jamUntil;
+
+    public static void jam(int ticks) {
+        jamUntil = System.currentTimeMillis() + ticks * 50L;
+        warningEnd = 0L;
+    }
+
     public static boolean isHooked() {
         return LEFT.latched() || RIGHT.latched();
     }
@@ -148,13 +156,14 @@ public class OdmClient {
             return;
         }
         // Titanı yenik düşüp yorgun kalan Manevra kullanamaz: takılı teller kopar, kanca atılamaz, gaz verilemez
-        if (Odm.exhausted(player) || Odm.frozen(player)) {
+        boolean jammed = System.currentTimeMillis() < jamUntil;
+        if (Odm.exhausted(player) || Odm.frozen(player) || jammed) {
             boolean hadHooks = LEFT.active || RIGHT.active;
             boolean pressing = ClientSetup.LEFT_HOOK.isDown() || ClientSetup.RIGHT_HOOK.isDown();
             if (hadHooks || boosting) stopAllLocal();
             boosting = false;
             clearHooks();
-            if ((hadHooks || pressing) && System.currentTimeMillis() > warningEnd) warn(Odm.frozen(player) ? "Kükremeyle donup kaldın!" : "Çok yorgunsun, Manevra kullanamazsın!", 1500);
+            if ((hadHooks || pressing) && System.currentTimeMillis() > warningEnd) warn(Odm.frozen(player) ? "Kükremeyle donup kaldın!" : jammed ? "Tellerin koparıldı!" : "Çok yorgunsun, Manevra kullanamazsın!", 1500);
             sync(player);
             return;
         }

@@ -462,7 +462,7 @@ public class SaldiriTitan extends ShifterTitan {
     }
 
     /** Kükreme ya da duvar örme: titan yerinde kalır, başka bir şey yapamaz. */
-    private boolean busyPose() {
+    protected boolean busyPose() {
         return isRoaring() || isWalling();
     }
 
@@ -554,8 +554,13 @@ public class SaldiriTitan extends ShifterTitan {
             beginAttack(jab, JAB_TICKS);
             return;
         }
-        int next = nextComboAttack();
+        int next = nextUnarmedAttack();
         beginAttack(next, attackTicks(next));
+    }
+
+    /** Silahsız sol tıkta sıradaki vuruş (Dişi Titan'ın kendi kombosu var). */
+    protected int nextUnarmedAttack() {
+        return nextComboAttack();
     }
 
     // ---------- Yetenekler (DAoT triggerAbility) ----------
@@ -604,17 +609,41 @@ public class SaldiriTitan extends ShifterTitan {
             case 2 -> beginAttack(KICK_NUM, ABILITY_TICKS);
             // Ağır yumruk: DAoT'ta simgesi var ama işlevsizdi; modeldeki "punch" animasyonuyla tek, sert yumruk
             case 4 -> beginAttack(PUNCH_NUM, 20);
-            case 3 -> {
-                if (isGuardBroken()) return; // gardı kırıkken korunamaz
-                entityData.set(PROTECTING, true);
-                beginAttack(PROTECT_NUM, Integer.MAX_VALUE);
-            }
+            case 3 -> startProtect();
             default -> {
             }
         }
     }
 
-    private void cancelProtect() {
+    /** Korunma duruşu (Saldırı 3, Dişi 5). */
+    protected void startProtect() {
+        if (isGuardBroken()) return; // gardı kırıkken korunamaz
+        entityData.set(WAS_MOVING, isMoving());
+        entityData.set(PROTECTING, true);
+        beginAttack(PROTECT_NUM, Integer.MAX_VALUE);
+    }
+
+    /** Köylü yapay zekâsı için korunma yuvası. */
+    public int protectSlot() {
+        return 3;
+    }
+
+    /** Yerinde durup kükreme (animasyon süresi kadar). */
+    protected void beginRoar(int ticks) {
+        entityData.set(ROARING, true);
+        roarTicks = ticks;
+    }
+
+    /** Saldırı başlarken titan yürüyor muydu (yürürken/dururken farklı animasyon). */
+    protected boolean wasMovingOnAttack() {
+        return entityData.get(WAS_MOVING);
+    }
+
+    protected void setWasMovingOnAttack(boolean moving) {
+        entityData.set(WAS_MOVING, moving);
+    }
+
+    protected void cancelProtect() {
         if (!isProtecting()) return;
         entityData.set(PROTECTING, false);
         stopAttack();
@@ -675,7 +704,7 @@ public class SaldiriTitan extends ShifterTitan {
     // ---------- Tutma, fırlatma, yeme (DAoT grab) ----------
 
     /** DAoT tryGrabNearest: önündeki 10 blok içinde en çok önde ve en yakın canlı. */
-    private void tryGrabNearest() {
+    protected void tryGrabNearest() {
         if (isGrabbing() || isThrowing() || isEating()) return;
         LivingEntity controller = getControllingPassenger();
         float yawDeg = controller != null ? controller.getYRot() : getYRot();
@@ -704,7 +733,7 @@ public class SaldiriTitan extends ShifterTitan {
         if (best != null && grab(best)) entityData.set(GRAB_PHASE, 1);
     }
 
-    private void releaseGrabbed() {
+    protected void releaseGrabbed() {
         releaseGrab();
         entityData.set(GRAB_PHASE, 0);
     }

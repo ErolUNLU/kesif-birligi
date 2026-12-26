@@ -281,6 +281,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** Bu bedenin ait olduğu titan gücü. */
     public TitanPowers.Power bodyPowerOf() {
         if (this instanceof YmirTitan || this instanceof KurucuTitan) return TitanPowers.Power.KURUCU;
+        if (this instanceof DisiTitan) return TitanPowers.Power.DISI;
         if (this instanceof SavasCekiciTitan) return TitanPowers.Power.SAVAS_CEKICI;
         if (this instanceof JawTitan) return TitanPowers.Power.CENE;
         if (this instanceof ZirhliTitan) return TitanPowers.Power.ZIRHLI;
@@ -439,9 +440,22 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     private static final double ROAR_FREEZE_RANGE = 40.0;
     private static final Map<UUID, Long> ROAR_FREEZE_READY = new HashMap<>();
 
+    /** Son saldırı anı (köylüler saldıran titandan korkar, duran titandan korkmaz). */
+    private long lastAggro = -100000L;
+
+    public void markAggro() {
+        lastAggro = level().getGameTime();
+    }
+
+    /** Son 10 saniyede saldırdı mı (vuruş, yetenek, tutma, kükreme ya da birine hasar verme). */
+    public boolean recentlyAggressive() {
+        return level().getGameTime() - lastAggro < 200L;
+    }
+
     /** Kükreme: yakındaki insanlar (oyuncular, köylüler, küçük canlılar) donar; titanlar etkilenmez. */
     protected void roarFreeze() {
         if (!(level() instanceof ServerLevel sl)) return;
+        markAggro();
         UUID key = getShifter() != null ? getShifter() : getUUID();
         long now = sl.getGameTime();
         Long ready = ROAR_FREEZE_READY.get(key);
@@ -969,6 +983,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     /** DAoT grabEntity: varlığı ağzına alır (titana yolcu olarak biner, ağzın yerinde durur). */
     protected boolean grab(Entity target) {
+        markAggro();
         if (level().isClientSide() || isGrabbing() || target == this || target.getVehicle() == this) return false;
         target.stopRiding();
         grabMount = true;
@@ -1398,6 +1413,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     /** Zamanlaması titan tarafından yürütülen bir saldırı başlatır (vuruş anı attackEffectTick). */
     protected void beginAttack(int num, int ticks) {
+        markAggro();
         entityData.set(ATTACK_NUM, num);
         setFlag(ATTACKING, true);
         attackAnimTicks = ticks;

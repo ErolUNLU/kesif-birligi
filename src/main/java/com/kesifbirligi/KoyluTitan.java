@@ -206,6 +206,7 @@ public final class KoyluTitan extends SavedData {
         EntityType<? extends ShifterTitan> type = switch (body) {
             case SALDIRI -> KesifBirligi.ATTACK_TITAN.get();
             case ZIRHLI -> KesifBirligi.ARMORED_TITAN.get();
+            case DISI -> KesifBirligi.FEMALE_TITAN.get();
             case CENE -> KesifBirligi.JAW_TITAN.get();
             case SAVAS_CEKICI -> KesifBirligi.WARHAMMER_TITAN.get();
             default -> KesifBirligi.FOUNDING_TITAN.get();
@@ -220,7 +221,7 @@ public final class KoyluTitan extends SavedData {
         if (titan instanceof JawTitan jaw) jaw.setVariant(JawTitan.variantOf(v));
         if (titan instanceof ZirhliTitan armored) armored.setVariant(ZirhliTitan.variantOf(v));
         if (titan instanceof KurucuTitan founding) founding.setAttackVariant(KurucuTitan.friedaOf(v));
-        else if (titan instanceof SaldiriTitan attack) attack.setAttackVariant(SaldiriTitan.variantOf(v));
+        else if (titan instanceof SaldiriTitan attack && !(titan instanceof DisiTitan)) attack.setAttackVariant(SaldiriTitan.variantOf(v));
         boolean cocoon = false;
         if (titan instanceof SavasCekiciTitan wh) {
             // Panelden ense seçildiyse köylü ensede durur; varsayılan koza (oyuncudaki gibi)

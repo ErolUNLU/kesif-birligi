@@ -1,6 +1,5 @@
 package com.kesifbirligi;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -19,6 +18,7 @@ import javax.annotation.Nullable;
 public final class TitanSohbet {
     private static final String[] SALDIRI = {"ar", "gh", "ha", "ga", "ra", "ag", "rr", "h", "a"};
     private static final String[] ZIRHLI = {"hr", "rr", "oh", "gro", "hm", "uu", "ho", "o", "r"};
+    private static final String[] DISI = {"aa", "ah", "ee", "ha", "hi", "ya", "a", "e", "h"};
     private static final String[] CENE = {"kr", "ak", "gr", "kh", "ra", "rak", "ha", "k", "g"};
     private static final String[] SAVAS = {"hh", "ra", "uh", "gha", "rh", "a", "h"};
     private static final String[] KURUCU = {"oo", "uh", "aa", "hm", "oh", "o", "h"};
@@ -35,7 +35,7 @@ public final class TitanSohbet {
         ServerPlayer p = event.getPlayer();
         if (p == null) return;
         String name;
-        ChatFormatting color;
+        int color;
         String[] sounds;
         boolean speaks;
         // Ense (çıkış) halinde belden yukarısı dışarıda: kendi adıyla, normal yazıyla konuşur
@@ -47,31 +47,34 @@ public final class TitanSohbet {
             speaks = speaks(st);
         } else if (Titans.inTitanForm(p) && p.getVehicle() instanceof PureTitan) {
             name = "Saf Titan";
-            color = ChatFormatting.GRAY;
+            color = 0xAAAAAA;
             sounds = SAF;
             speaks = false;
         } else {
             return;
         }
         event.setCanceled(true);
+        final int nameColor = color;
         String text = event.getRawText();
         // Titan yazı tipi (pürüzlü, kalın): konuşabilenler yazdığını söyler, diğerleri anlamsız ses çıkarır
         Component said = Component.literal(speaks ? text : babble(text, sounds, p.getRandom())).withStyle(style -> style.withFont(FONT));
         p.server.getPlayerList().broadcastSystemMessage(Component.translatable("chat.type.text",
-                Component.literal(name).withStyle(color, ChatFormatting.BOLD), said), false);
+                Component.literal(name).withStyle(style -> style.withColor(nameColor).withBold(true)), said), false);
     }
 
-    /** Titanın rengi: Saldırı yeşil, Zırhlı sarı, Çene koyu kırmızı, Savaş açık mor, Kurucu bedenleri altın. */
-    private static ChatFormatting colorOf(ShifterTitan st) {
-        if (st instanceof KurucuTitan || st instanceof YmirTitan) return ChatFormatting.GOLD;
-        if (st instanceof SavasCekiciTitan) return ChatFormatting.LIGHT_PURPLE;
-        if (st instanceof JawTitan) return ChatFormatting.DARK_RED;
-        if (st instanceof ZirhliTitan) return ChatFormatting.YELLOW;
-        return ChatFormatting.GREEN;
+    /** Titanın rengi: Saldırı yeşil, Zırhlı sarı, Dişi pembe, Çene koyu kırmızı, Savaş beyaz, Kurucu bedenleri altın. */
+    private static int colorOf(ShifterTitan st) {
+        if (st instanceof KurucuTitan || st instanceof YmirTitan) return 0xFFAA00;
+        if (st instanceof DisiTitan) return 0xFF6EC7;
+        if (st instanceof SavasCekiciTitan) return 0xFFFFFF;
+        if (st instanceof JawTitan) return 0xAA0000;
+        if (st instanceof ZirhliTitan) return 0xFFFF55;
+        return 0x55FF55;
     }
 
     private static String[] soundsOf(ShifterTitan st) {
         if (st instanceof KurucuTitan || st instanceof YmirTitan) return KURUCU;
+        if (st instanceof DisiTitan) return DISI;
         if (st instanceof SavasCekiciTitan) return SAVAS;
         if (st instanceof JawTitan) return CENE;
         if (st instanceof ZirhliTitan) return ZIRHLI;

@@ -148,6 +148,26 @@ public class Odm {
         setGas(p, Math.min(current, gas));
     }
 
+    /** Bu titana (ya da ensesine, gözüne) kanca atmış oyuncular (Dişi Titan'ın tel koparması). */
+    public static java.util.List<net.minecraft.server.level.ServerPlayer> hookedOn(ShifterTitan titan) {
+        java.util.Set<Integer> ids = new java.util.HashSet<>();
+        ids.add(titan.getId());
+        for (net.minecraftforge.entity.PartEntity<?> part : titan.getParts()) ids.add(part.getId());
+        java.util.List<net.minecraft.server.level.ServerPlayer> out = new java.util.ArrayList<>();
+        if (!(titan.level() instanceof net.minecraft.server.level.ServerLevel sl)) return out;
+        for (net.minecraft.server.level.ServerPlayer p : sl.players()) {
+            int[] hooked = HOOKED_ENTITIES.get(p.getUUID());
+            if (hooked == null || !isHooked(p)) continue;
+            if (ids.contains(hooked[0]) || ids.contains(hooked[1])) out.add(p);
+        }
+        return out;
+    }
+
+    /** Telleri koparılan oyuncu bir süre Manevra kullanamaz (istemciye bildirilir). */
+    public static void jam(net.minecraft.server.level.ServerPlayer p, int ticks) {
+        Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.OdmJam(ticks));
+    }
+
     public static boolean isHooked(Player p) {
         return HOOKED.containsKey(p.getUUID());
     }

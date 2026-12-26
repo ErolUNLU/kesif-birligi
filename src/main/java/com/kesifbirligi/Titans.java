@@ -787,7 +787,7 @@ public class Titans {
     /** Bedeni olan güçler (henüz bedeni olmayanlar dönüşemez). */
     public static boolean hasBody(TitanPowers.Power p) {
         return p == TitanPowers.Power.KURUCU || p == TitanPowers.Power.SALDIRI || p == TitanPowers.Power.ZIRHLI
-                || p == TitanPowers.Power.CENE || p == TitanPowers.Power.SAVAS_CEKICI;
+                || p == TitanPowers.Power.DISI || p == TitanPowers.Power.CENE || p == TitanPowers.Power.SAVAS_CEKICI;
     }
 
     /** Dönüşünce girilecek beden: alınan ilk (bedeni olan) güç. */
@@ -1260,9 +1260,9 @@ public class Titans {
     // ---------- /titan komutları ----------
 
     /** /kb titan ... */
-    /** Ver, al ve değiştir komutlarında çıkan güçler: sadece bedeni olan titanlar (Muazzam, Dişi, Canavar, Yük henüz yok). */
+    /** Ver, al ve değiştir komutlarında çıkan güçler: sadece bedeni olan titanlar (Muazzam, Canavar, Yük yok). */
     static final TitanPowers.Power[] COMMAND_POWERS = {TitanPowers.Power.KURUCU, TitanPowers.Power.SALDIRI,
-            TitanPowers.Power.ZIRHLI, TitanPowers.Power.CENE, TitanPowers.Power.SAVAS_CEKICI};
+            TitanPowers.Power.ZIRHLI, TitanPowers.Power.DISI, TitanPowers.Power.CENE, TitanPowers.Power.SAVAS_CEKICI};
 
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> titan() {
         var root = Commands.literal("titan").requires(s -> s.hasPermission(2)).executes(ctx -> KbCommands.help(ctx, "titan"));

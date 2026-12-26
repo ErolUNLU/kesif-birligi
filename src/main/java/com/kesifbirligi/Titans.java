@@ -357,6 +357,15 @@ public class Titans {
      * Köylünün ölümcül hasarı, köylü ölmeden (hasar anında) yakalanır: MCA ölümü hiç görmez (mezar, hediyeler, evlilik, soy ağacı
      * bozulmaz). Sıvı enjekte edilmişse saf titana, titan gücü varsa (izin ve dayanıklılık yetiyorsa) kendi titanına dönüşür.
      */
+    /** Gücü olan köylüye vuranı hatırlar: titana dönüşünce ilk hedefi o olur. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void villagerHurt(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
+        LivingEntity e = event.getEntity();
+        if (e.level().isClientSide() || e.getServer() == null || !isVillagerLike(e)) return;
+        if (powersOf(e.getServer(), e.getUUID()).isEmpty()) return;
+        KoyluTitan.recordHit(e, event.getSource().getEntity());
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void lethalDamage(net.minecraftforge.event.entity.living.LivingDamageEvent event) {
         LivingEntity e = event.getEntity();

@@ -142,6 +142,17 @@ public class OdmClient {
             sync(player);
             return;
         }
+        // Titanı yenik düşüp yorgun kalan Manevra kullanamaz: takılı teller kopar, kanca atılamaz, gaz verilemez
+        if (Odm.exhausted(player)) {
+            boolean hadHooks = LEFT.active || RIGHT.active;
+            boolean pressing = ClientSetup.LEFT_HOOK.isDown() || ClientSetup.RIGHT_HOOK.isDown();
+            if (hadHooks || boosting) stopAllLocal();
+            boosting = false;
+            clearHooks();
+            if ((hadHooks || pressing) && System.currentTimeMillis() > warningEnd) warn("Çok yorgunsun, Manevra kullanamazsın!", 1500);
+            sync(player);
+            return;
+        }
 
         LEFT.updateEntityPosition();
         RIGHT.updateEntityPosition();

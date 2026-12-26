@@ -63,7 +63,8 @@ public final class CrossAbilities {
     }
 
     /** Kurucu gücü olanda kristal yeteneklerinin (Sert Blok ve dikenler) bekleme süresi yok. */
-    static boolean noCooldown(ServerPlayer p) {
+    static boolean noCooldown(@javax.annotation.Nullable ServerPlayer p) {
+        if (p == null) return false; // köylü titanı
         return Titans.powersOf(p.server, p.getUUID()).contains(TitanPowers.Power.KURUCU);
     }
 

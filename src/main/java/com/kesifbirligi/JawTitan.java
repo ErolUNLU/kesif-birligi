@@ -669,10 +669,11 @@ public class JawTitan extends ShifterTitan {
     // ---- 4: Ense sertleştirme ----
 
     private void toggleNapeHardening(ServerPlayer rider) {
-        if (busy() || !isShifter(rider)) return;
+        if (busy()) return;
+        if (rider != null ? !isShifter(rider) : !isVillagerTitan()) return;
         boolean on = !napeHardened();
-        if (on && !Titans.hasHardening(rider)) {
-            rider.sendSystemMessage(Component.literal("§cBu yetenek için önce Zırh İksiri içmelisin."));
+        if (on && !(rider != null ? Titans.hasHardening(rider) : villagerHardening())) {
+            if (rider != null) rider.sendSystemMessage(Component.literal("§cBu yetenek için önce Zırh İksiri içmelisin."));
             return;
         }
         entityData.set(NAPE_HARDENED, on);
@@ -721,6 +722,11 @@ public class JawTitan extends ShifterTitan {
         } else {
             grab(best);
         }
+    }
+
+    @Override
+    protected void aiGrab() {
+        if (!isGrabbing()) chompOrRelease();
     }
 
     /** Ağzındakini yer (Shift + sol tık); 5 ile yemeden bırakır. */

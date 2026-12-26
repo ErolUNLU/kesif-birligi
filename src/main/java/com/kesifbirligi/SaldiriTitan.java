@@ -510,8 +510,8 @@ public class SaldiriTitan extends ShifterTitan {
     public void ability(ServerPlayer player, int slot, int target) {
         if (level().isClientSide() || knockedInput() || isDefeated() || busyPose()) return;
         // DAoT handleTitanAbility: 6 ve 9 Zırh İksiri ister
-        if ((slot == 6 || slot == 8 || slot == 9) && !Titans.hasHardening(player)) {
-            player.sendSystemMessage(Component.literal("§cBu yetenek için önce Zırh İksiri içmelisin."));
+        if ((slot == 6 || slot == 8 || slot == 9) && !(player != null ? Titans.hasHardening(player) : villagerHardening())) {
+            if (player != null) player.sendSystemMessage(Component.literal("§cBu yetenek için önce Zırh İksiri içmelisin."));
             return;
         }
         if (isTransforming() || isDismounting()) return;
@@ -532,6 +532,7 @@ public class SaldiriTitan extends ShifterTitan {
             return;
         }
         if (slot == 8) {
+            if (player == null) return; // köylü titanı kendiliğinden kale örmez (titan çöker)
             if (isGrabbing() || isThrowing() || isEating() || attackOnCooldown() || !onGround()) return;
             if (isProtecting()) cancelProtect();
             startWall(player);
@@ -654,6 +655,27 @@ public class SaldiriTitan extends ShifterTitan {
         entityData.set(GRAB_PHASE, 0);
     }
 
+    // ---- Köylü titanı yapay zekâsı ----
+
+    @Override
+    protected void aiGrab() {
+        if (!isGrabbing() && !isThrowing() && !isEating()) tryGrabNearest();
+    }
+
+    @Override
+    protected void aiThrow() {
+        if (!isGrabbing() || isThrowing() || isEating()) return;
+        int phase = grabPhase();
+        if (phase != 1 && phase != 2) return;
+        entityData.set(GRAB_PHASE, 3);
+        throwTicks = 0;
+    }
+
+    @Override
+    protected void aiEat() {
+        startEat();
+    }
+
     private void startThrow() {
         if (!isGrabbing() || grabPhase() != 2) return;
         entityData.set(GRAB_PHASE, 3);
@@ -752,8 +774,15 @@ public class SaldiriTitan extends ShifterTitan {
     // ---------- Tırmanma (DAoT: sert kollarla duvara doğru yürüyünce) ----------
 
     private boolean detectWallInFront() {
-        if (!(getControllingPassenger() instanceof Player rider) || rider.zza <= 0.01F) return false;
-        double yaw = Math.toRadians(rider.getYRot());
+        double yaw;
+        if (getControllingPassenger() instanceof Player rider) {
+            if (rider.zza <= 0.01F) return false;
+            yaw = Math.toRadians(rider.getYRot());
+        } else if (aiPushing()) {
+            yaw = Math.toRadians(getYRot()); // köylü titanı yürürken
+        } else {
+            return false;
+        }
         double px = getX() - Math.sin(yaw) * 2.0, pz = getZ() + Math.cos(yaw) * 2.0;
         for (double dy : new double[]{0.5, 2.5, 4.5, 6.5}) {
             if (level().getBlockState(BlockPos.containing(px, getY() + dy, pz)).isSolid()) return true;
@@ -838,11 +867,15 @@ public class SaldiriTitan extends ShifterTitan {
     private boolean wallSiper;
     private int siperCooldown;
 
+    public int siperCooldown() {
+        return siperCooldown;
+    }
+
     /** Diz çöküp yumruğunu yere vurur; önünde yelpaze gibi açılan dallı kristal siper büyür. */
     private void startSiper(ServerPlayer player) {
         if (isGrabbing() || isThrowing() || isEating() || isWalling() || attackOnCooldown() || !onGround()) return;
         if (siperCooldown > 0) {
-            player.displayClientMessage(Component.literal("§cKristal siper hazır değil: §f" + (siperCooldown + 19) / 20 + " sn"), true);
+            tell(player, "§cKristal siper hazır değil: §f" + (siperCooldown + 19) / 20 + " sn");
             return;
         }
         if (isProtecting()) cancelProtect();
@@ -853,7 +886,7 @@ public class SaldiriTitan extends ShifterTitan {
         AABB body = getBoundingBox();
         cells.removeIf(c -> new AABB(c.pos()).intersects(body));
         if (cells.isEmpty()) {
-            player.displayClientMessage(Component.literal("§cBurada siper örecek yer yok."), true);
+            tell(player, "§cBurada siper örecek yer yok.");
             return;
         }
         wallCells.clear();
@@ -974,10 +1007,12 @@ public class SaldiriTitan extends ShifterTitan {
 
     private void serverTickAttack() {
         LivingEntity rider = getControllingPassenger();
-        boolean hasHardening = rider instanceof ServerPlayer sp ? Titans.hasHardening(sp) : rider != null && rider.getTags().contains(JawTitan.HARDENING_TAG);
+        boolean hasHardening = rider instanceof ServerPlayer sp ? Titans.hasHardening(sp)
+                : rider != null ? rider.getTags().contains(JawTitan.HARDENING_TAG) : villagerHardening();
         if (entityData.get(RIDER_HARDENING) != hasHardening) entityData.set(RIDER_HARDENING, hasHardening);
         if (getShifter() != null && isFullyDismounted()) entityData.set(FULLY_DISMOUNTED, false);
-        if (isDefeated() || rider == null) {
+        // Boş beden kolunu indirir; köylü titanını yapay zekâ yönetir (korunması sıfırlanmaz)
+        if (isDefeated() || rider == null && !isVillagerTitan()) {
             if (isArmed()) entityData.set(ARMED, false);
             if (isProtecting()) cancelProtect();
         }

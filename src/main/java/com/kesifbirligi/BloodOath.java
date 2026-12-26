@@ -57,6 +57,11 @@ public final class BloodOath {
         return IdentityData.get(p.server).of(p.getUUID()).blood() == Bloodline.ROYAL;
     }
 
+    /** Kraliyet kanlı ortağın da bir titan gücü taşıması gerekir (dizideki Zeke gibi). */
+    private static boolean titanUser(ServerPlayer p) {
+        return !Titans.powersOf(p.server, p.getUUID()).isEmpty();
+    }
+
     /** Kan yemini isteyebilir: Kurucu gücü var, Koordinat uyanmamış, kraliyet kanlı birine bakıyor. */
     @Nullable
     private static ServerPlayer requestTarget(ServerPlayer p) {
@@ -104,6 +109,10 @@ public final class BloodOath {
             p.displayClientMessage(Component.literal("§c✖ Kan yemini için kraliyet kanlı birine bakmalısın."), true);
             return;
         }
+        if (!titanUser(royal)) {
+            p.displayClientMessage(Component.literal("§c✖ Kan yemini için kraliyet kanlı bir titan kullanıcısı lazım."), true);
+            return;
+        }
         OFFERS.put(royal.getUUID(), new Offer(p.getUUID(), p.server.getTickCount() + OFFER_TICKS));
         p.displayClientMessage(Component.literal("§6✦ §f" + name(royal) + " kişisine kan yemini teklif ettin. §7(60 sn)"), true);
         royal.sendSystemMessage(Component.literal("§6✦ §f" + name(p) + " sana kan yemini teklif ediyor. §7Ona bakıp emir çarkından "
@@ -116,6 +125,11 @@ public final class BloodOath {
         ServerPlayer founder = acceptTarget(p);
         if (founder == null) {
             p.displayClientMessage(Component.literal("§c✖ Teklif eden Kurucu'ya bakmalısın."), true);
+            return;
+        }
+        if (!titanUser(p)) {
+            OFFERS.remove(p.getUUID());
+            p.displayClientMessage(Component.literal("§c✖ Kan yemini için titan kullanıcısı olmalısın."), true);
             return;
         }
         OFFERS.remove(p.getUUID());
@@ -139,6 +153,7 @@ public final class BloodOath {
             if (founder == null || royal == null || !founder.isAlive() || !royal.isAlive()) broken = "biri gitti";
             else if (founder.level() != royal.level() || founder.distanceTo(royal) > RITUAL_RANGE) broken = "birbirinizden uzaklaştınız";
             else if (!KurucuEmir.holdsFounding(founder)) broken = "Kurucu gücü artık sende değil";
+            else if (!titanUser(royal)) broken = "kraliyet kanlının titan gücü kalmadı";
             if (broken != null) {
                 it.remove();
                 Component msg = Component.literal("§c✖ Kan yemini bozuldu: " + broken + ".");

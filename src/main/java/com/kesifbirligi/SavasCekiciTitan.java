@@ -766,6 +766,17 @@ public class SavasCekiciTitan extends ShifterTitan {
         level().playSound(null, best.getX(), best.getY(), best.getZ(), SoundEvents.GLASS_PLACE, SoundSource.HOSTILE, 4.0F, 0.5F);
     }
 
+    /** Köylü titanı: çekici geri çekip korunur (bırakınca güçlü vuruş olmaz, onu yapay zekâ ayrıca yapar). */
+    @Override
+    protected void aiGuard(boolean on) {
+        entityData.set(ARMED, on && !isGuardBroken());
+    }
+
+    @Override
+    protected void aiGrab() {
+        if (!isGrabbing()) crystalClaw();
+    }
+
     /** Kristal pençedekini yer (Shift + sol tık). */
     @Override
     protected void eatHeld() {
@@ -1019,7 +1030,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         countDown(FIELD_CD);
         countDown(IMPALE_CD);
         LivingEntity rider = getControllingPassenger();
-        if (isDefeated() || rider == null) {
+        if (isDefeated() || rider == null && !isVillagerTitan()) {
             if (isArmed()) entityData.set(ARMED, false);
             cancelSpin();
         }

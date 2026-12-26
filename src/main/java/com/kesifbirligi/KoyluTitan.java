@@ -143,6 +143,33 @@ public final class KoyluTitan extends SavedData {
         return null;
     }
 
+    /** Gücü olan köylüye son vuran ve zamanı (dönüşünce ilk hedef olur). */
+    private static final Map<UUID, UUID> RECENT = new HashMap<>();
+    private static final Map<UUID, Integer> RECENT_AT = new HashMap<>();
+    private static final int RECENT_TICKS = 600;
+
+    /** Köylüye vuruldu (Titans hasar olayı): saldıran hatırlanır, titandaysa titanı. */
+    static void recordHit(LivingEntity v, @Nullable Entity attacker) {
+        if (!(attacker instanceof LivingEntity la) || attacker == v || v.getServer() == null) return;
+        LivingEntity who = KoyluZeka.resolve(la);
+        RECENT.put(v.getUUID(), who.getUUID());
+        RECENT_AT.put(v.getUUID(), v.getServer().getTickCount());
+        if (RECENT.size() > 64) {
+            int now = v.getServer().getTickCount();
+            RECENT_AT.entrySet().removeIf(e -> now - e.getValue() > RECENT_TICKS);
+            RECENT.keySet().retainAll(RECENT_AT.keySet());
+        }
+    }
+
+    /** Son 30 saniyede bu köylüye vuran (yoksa null). */
+    @Nullable
+    public static UUID recentAttacker(LivingEntity v) {
+        Integer at = RECENT_AT.remove(v.getUUID());
+        UUID who = RECENT.remove(v.getUUID());
+        if (at == null || who == null || v.getServer() == null || v.getServer().getTickCount() - at > RECENT_TICKS) return null;
+        return who;
+    }
+
     /** Ölümcül hasar: izni ve dayanıklılığı varsa ölmez, titana dönüşür. */
     public static boolean tryAutoShift(LivingEntity v) {
         MinecraftServer server = v.getServer();

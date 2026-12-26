@@ -86,6 +86,12 @@ public class Odm {
         setGear(harness, gear);
     }
 
+    /** Titanı yenik düşmüş, yorgun (Halsizlik V): Manevra kullanamaz. */
+    public static boolean exhausted(Player p) {
+        net.minecraft.world.effect.MobEffectInstance weak = p.getEffect(net.minecraft.world.effect.MobEffects.WEAKNESS);
+        return weak != null && weak.getAmplifier() >= 4;
+    }
+
     public static boolean hasGas(Player p) {
         return p.isCreative() || gas(gear(p)) > 0;
     }

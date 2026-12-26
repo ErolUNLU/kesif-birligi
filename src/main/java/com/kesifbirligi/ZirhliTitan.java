@@ -609,7 +609,7 @@ public class ZirhliTitan extends ShifterTitan {
             } else if (!isConsciousnessTransferUsed()) {
                 startConsciousnessTransfer();
             } else {
-                player.displayClientMessage(Component.literal("§cBilinç aktarımını bu dönüşümde zaten kullandın."), true);
+                tell(player, "§cBilinç aktarımını bu dönüşümde zaten kullandın.");
             }
             return;
         }
@@ -1080,7 +1080,7 @@ public class ZirhliTitan extends ShifterTitan {
             }
         }
         if (best == null) {
-            player.displayClientMessage(Component.literal("§cYakında fırlatılacak titan yok!"), true);
+            tell(player, "§cYakında fırlatılacak titan yok!");
             return;
         }
         if (!grab(best)) return;
@@ -1154,6 +1154,36 @@ public class ZirhliTitan extends ShifterTitan {
     private void releaseGrabbed() {
         releaseGrab();
         entityData.set(GRAB_PHASE, 0);
+    }
+
+    // ---- Köylü titanı yapay zekâsı ----
+
+    @Override
+    protected void aiGrab() {
+        if (!isGrabbing() && !isThrowing() && !isEating() && !isTossing()) tryGrabNearest();
+    }
+
+    @Override
+    protected void aiThrow() {
+        if (!isGrabbing() || isThrowing() || isEating() || isTossing()) return;
+        int phase = grabPhase();
+        if (phase != 1 && phase != 2) return;
+        entityData.set(GRAB_PHASE, 3);
+        throwTicks = 0;
+    }
+
+    @Override
+    protected void aiEat() {
+        if (!isTossing()) startEat();
+    }
+
+    /** Saf titanı tutup fırlatma: tuttuysa fırlatır. */
+    void aiReleaseToss() {
+        if (tossPhase() == 1) {
+            entityData.set(TOSS_PHASE, 2);
+            tossTicks = 0;
+            tossReleased = false;
+        }
     }
 
     private void startThrow() {
@@ -1236,8 +1266,15 @@ public class ZirhliTitan extends ShifterTitan {
     // ---------- Tırmanma (DAoT: 8. yuvayla açılır, duvara doğru yürüyünce) ----------
 
     private boolean detectWallInFront() {
-        if (!(getControllingPassenger() instanceof Player rider) || rider.zza <= 0.01F) return false;
-        double yaw = Math.toRadians(rider.getYRot());
+        double yaw;
+        if (getControllingPassenger() instanceof Player rider) {
+            if (rider.zza <= 0.01F) return false;
+            yaw = Math.toRadians(rider.getYRot());
+        } else if (aiPushing()) {
+            yaw = Math.toRadians(getYRot()); // köylü titanı yürürken
+        } else {
+            return false;
+        }
         double px = getX() - Math.sin(yaw) * 2.0, pz = getZ() + Math.cos(yaw) * 2.0;
         for (double dy : new double[]{0.5, 2.5, 4.5, 6.5}) {
             if (level().getBlockState(BlockPos.containing(px, getY() + dy, pz)).isSolid()) return true;
@@ -1343,13 +1380,14 @@ public class ZirhliTitan extends ShifterTitan {
     protected void tickAbilities() {
         if (!(level() instanceof ServerLevel sl)) return;
         LivingEntity rider = getControllingPassenger();
-        boolean hasInput = rider != null && (Math.abs(rider.zza) > 0.01F || Math.abs(rider.xxa) > 0.01F);
+        // Köylü titanında girdi yerine yapay zekâ (hücum sonrası toparlanma takılı kalmasın)
+        boolean hasInput = rider != null ? Math.abs(rider.zza) > 0.01F || Math.abs(rider.xxa) > 0.01F : isVillagerTitan();
         countDown(STOMP_CD);
         countDown(KICK_CD);
         countDown(HEAVY_CD);
         // DAoT setSprinting: bacak zırhı kırılmadan, can azken, tırmanırken ya da bilinç aktarımında koşamaz
         if (isRunning() && (!isLegsShattered() || isLowHealth() || isTitanClimbing() || isConsciousnessTransferActive())) setFlag(RUNNING, false);
-        if (isDefeated() || rider == null) {
+        if (isDefeated() || rider == null && !isVillagerTitan()) {
             if (isArmed()) entityData.set(ARMED, false);
             if (isBreaching()) entityData.set(BREACHING, false);
             if (isConsciousnessTransferActive()) entityData.set(CT_ACTIVE, false);

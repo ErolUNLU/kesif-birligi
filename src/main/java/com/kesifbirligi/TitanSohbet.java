@@ -38,6 +38,8 @@ public final class TitanSohbet {
         ChatFormatting color;
         String[] sounds;
         boolean speaks;
+        // Ense (çıkış) halinde belden yukarısı dışarıda: kendi adıyla, normal yazıyla konuşur
+        if (p.getVehicle() instanceof ShifterTitan st && st.isShifter(p) && st.isDismounting()) return;
         if (p.getVehicle() instanceof ShifterTitan st && st.isShifter(p)) {
             name = st.titanName();
             color = colorOf(st);
@@ -53,9 +55,8 @@ public final class TitanSohbet {
         }
         event.setCanceled(true);
         String text = event.getRawText();
-        // Anlamsız sesler titanlara özel pürüzlü yazı tipiyle; konuşabilenler normal yazı
-        Component said = speaks ? Component.literal(text)
-                : Component.literal(babble(text, sounds, p.getRandom())).withStyle(style -> style.withFont(FONT));
+        // Titan yazı tipi (pürüzlü, kalın): konuşabilenler yazdığını söyler, diğerleri anlamsız ses çıkarır
+        Component said = Component.literal(speaks ? text : babble(text, sounds, p.getRandom())).withStyle(style -> style.withFont(FONT));
         p.server.getPlayerList().broadcastSystemMessage(Component.translatable("chat.type.text",
                 Component.literal(name).withStyle(color, ChatFormatting.BOLD), said), false);
     }

@@ -72,6 +72,8 @@ public class ClientSetup {
     public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             ShiftClient.init();
+            // Curios: Gözlük slotundaki Zeke'nin Gözlüğü yüzde çizilir
+            top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(KesifBirligi.ZEKES_GLASSES.get(), ZekesGlassesCurioRenderer::new);
             ItemProperties.register(KesifBirligi.FLARE_GUN.get(),
                     new ResourceLocation(KesifBirligi.MODID, "flare_color"),
                     (stack, level, entity, seed) -> FlareGunItem.getColor(stack).ordinal() / 5.0F);

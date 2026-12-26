@@ -12,8 +12,8 @@
       "ascent": 7,
       "height": 8,
       "chars": [
-        "abcdefghijklmnop",
-        "qrstuvwxyz\u0000\u0000\u0000\u0000\u0000\u0000"
+        "abcdefghıjklmnop",
+        "qrstuvwxyzçşğöüi"
       ]
     },
     {
@@ -23,7 +23,8 @@
       "height": 11,
       "chars": [
         "ABCDEFGHIJKLMNOP",
-        "QRSTUVWXYZ\u0000\u0000\u0000\u0000\u0000\u0000"
+        "QRSTUVWXYZÇŞĞÖÜİ",
+        "0123456789\u0000\u0000\u0000\u0000\u0000\u0000"
       ]
     },
     {

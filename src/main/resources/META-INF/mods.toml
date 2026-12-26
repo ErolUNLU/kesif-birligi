@@ -30,6 +30,14 @@ versionRange="[1.0.2-rc1,)"
 ordering="NONE"
 side="CLIENT"
 
+# Zeke'nin Gözlüğü: Curios'ta Gözlük slotu
+[[dependencies.kesif_birligi]]
+modId="curios"
+mandatory=true
+versionRange="[5.4,)"
+ordering="NONE"
+side="BOTH"
+
 # DAoT'un efektleri (dönüşüm, kan, diken, Ymir'in Konağı) için Effekseer
 [[dependencies.kesif_birligi]]
 modId="aaa_particles"

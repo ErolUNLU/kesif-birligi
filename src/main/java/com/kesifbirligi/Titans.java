@@ -517,42 +517,53 @@ public class Titans {
     }
 
     /**
-     * Güç halefi: titan gücü olan biri yenmeden ya da yorgunken öldürülmeden ölürse güçleri sunucudaki rastgele bir Eldian
-     * kanlı oyuncuya geçer (önce gücü olmayanlar). Kimse yoksa güçler boşta kalır.
+     * Güç halefi: titan gücü olan biri yenmeden ölürse güçleri, öldüğü yerin 300 blok yakınındaki gücü olmayan MCA köylülerinden
+     * en gencine geçer (yaşları eşitse rastgele). Oyunculara geçmez. Uygun köylü yoksa güç boşta kalır ve kendiliğinden kimseye
+     * geçmez: döngüyü yeniden başlatmak için güç komutla ya da panelden verilir. Bütün MCA köylüleri Eldian sayılır.
      */
+    private static final double HEIR_RANGE = 300.0;
+
     private static void successor(LivingEntity victim) {
         MinecraftServer server = victim.getServer();
-        if (server == null) return;
+        if (server == null || !(victim.level() instanceof ServerLevel level)) return;
         List<TitanPowers.Power> taken = powersOf(server, victim.getUUID());
         if (taken.isEmpty()) return;
-        IdentityData ids = IdentityData.get(server);
-        List<ServerPlayer> free = new ArrayList<>(), any = new ArrayList<>();
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (p == victim || p.isSpectator() || inTitanForm(p)) continue;
-            Bloodline blood = ids.of(p.getUUID()).blood();
-            if (blood != Bloodline.ELDIAN && blood != Bloodline.ROYAL) continue;
-            any.add(p);
-            if (powersOf(server, p.getUUID()).isEmpty()) free.add(p);
+        List<LivingEntity> youngest = new ArrayList<>();
+        int bestAge = Integer.MAX_VALUE;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, victim.getBoundingBox().inflate(HEIR_RANGE),
+                e -> e != victim && e.isAlive() && isMcaVillager(e))) {
+            if (e.distanceTo(victim) > HEIR_RANGE || !powersOf(server, e.getUUID()).isEmpty() || KristalUyku.sealed(e)) continue;
+            if (EATER.containsKey(e.getUUID()) || EATER_VILLAGER.containsKey(e.getUUID()) || e.getVehicle() instanceof PureTitan) continue;
+            // Yaş: bebek ve çocuklarda eksi değer, en küçük olan en genç
+            int age = e instanceof net.minecraft.world.entity.AgeableMob am ? am.getAge() : 0;
+            if (age < bestAge) {
+                bestAge = age;
+                youngest.clear();
+            }
+            if (age == bestAge) youngest.add(e);
         }
-        // Gücü olana ikinci güç gitmez: uygun kimse yoksa güç boşta kalır (panelden verilir)
-        List<ServerPlayer> pool = free;
         TitanPowers powers = TitanPowers.get(server);
         String names = String.join(", ", taken.stream().map(pw -> pw.label).toList());
         String who = victim instanceof ServerPlayer ? rpName(server, victim.getUUID()) : victim.getName().getString();
-        if (pool.isEmpty()) {
+        if (youngest.isEmpty()) {
             for (TitanPowers.Power pw : taken) powers.set(pw, null);
             if (victim instanceof ServerPlayer vp) AbilityLoadout.powersChanged(vp);
-            server.getPlayerList().broadcastSystemMessage(Component.literal("§7⚡ " + who + " öldü. Güçleri bir Eldian bulamadı ve boşta kaldı. §8(" + names + ")"), false);
+            server.getPlayerList().broadcastSystemMessage(Component.literal("§7⚡ " + who + " öldü. Güçleri yakında bir Eldian bulamadı ve boşta kaldı. §8("
+                    + names + ")"), false);
             return;
         }
-        ServerPlayer heir = pool.get(victim.getRandom().nextInt(pool.size()));
-        for (TitanPowers.Power pw : taken) powers.set(pw, new TitanPowers.Holder(heir.getUUID(), false));
+        LivingEntity heir = youngest.get(victim.getRandom().nextInt(youngest.size()));
+        for (TitanPowers.Power pw : taken) powers.set(pw, new TitanPowers.Holder(heir.getUUID(), true));
         if (taken.contains(TitanPowers.Power.CENE)) JawTitan.assignRandomVariant(heir, -1);
         if (taken.contains(TitanPowers.Power.SAVAS_CEKICI)) SavasCekiciTitan.assignRandomVariant(heir);
         if (victim instanceof ServerPlayer vp) AbilityLoadout.powersChanged(vp);
-        AbilityLoadout.powersChanged(heir);
-        heir.sendSystemMessage(Component.literal("§6§l⚡ İçinde yeni bir güç uyanıyor... §e(" + names + ")"));
-        server.getPlayerList().broadcastSystemMessage(Component.literal("§6⚡ " + who + " öldü. Güçleri bir Eldian'a geçti. §e(" + names + ")"), false);
+        server.getPlayerList().broadcastSystemMessage(Component.literal("§6⚡ " + who + " öldü. Bir yerlerde yeni bir güç uyandı... §e(" + names + ")"), false);
+    }
+
+    /** MCA köylüsü (erkek ya da kadın). Bütün MCA köylüleri Eldian kanlıdır. */
+    public static boolean isMcaVillager(Entity e) {
+        net.minecraft.resources.ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
+        return id != null && id.getNamespace().equals("mca") && (id.getPath().startsWith("male_villager") || id.getPath().startsWith("female_villager"));
     }
 
     /** Yenmeden, yorgunken öldürülmeden ölen titan kullanıcısının güçleri halefe geçer (saf titan yiyorsa o alır). */

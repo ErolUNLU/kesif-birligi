@@ -19,6 +19,11 @@ repositories {
         url = 'https://maven.kosmx.dev/'
         content { includeGroup 'dev.kosmx.player-anim' }
     }
+    // Curios API: Zeke'nin Gözlüğü için Gözlük slotu
+    maven {
+        url = 'https://maven.theillusivec4.top/'
+        content { includeGroup 'top.theillusivec4.curios' }
+    }
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -35,6 +40,8 @@ dependencies {
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     implementation fg.deobf('software.bernie.geckolib:geckolib-forge-1.20.1:4.4.9')
     implementation fg.deobf('dev.kosmx.player-anim:player-animation-lib-forge:1.0.2-rc1+1.20')
+    compileOnly fg.deobf('top.theillusivec4.curios:curios-forge:5.9.1+1.20.1:api')
+    runtimeOnly fg.deobf('top.theillusivec4.curios:curios-forge:5.9.1+1.20.1')
 }
 
 mixin {

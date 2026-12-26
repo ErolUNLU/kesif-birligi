@@ -35,13 +35,13 @@ public final class ShifterHud {
             rl("textures/gui/shifter/ability_titan_pounce.png"), rl("textures/gui/shifter/ability_titan_kickback.png"),
             rl("textures/gui/shifter/ability_titan_slash_barrage.png"), rl("textures/gui/shifter/ability_titan_jaw_nape_hardening.png"),
             rl("textures/gui/shifter/ability_titan_chomp.png")};
-    /** DAoT Saldırı Titanı: 1 yere vurma, 4 ağır yumruk (işlevsiz), 7 tutma, 9 çılgınlık (işlevsiz). */
+    /** DAoT Saldırı Titanı: 1 yere vurma, 4 ağır yumruk, 7 tutma, 8 Kristal Kale (9 boş: Çılgınlık kaldırıldı). */
     private static final ResourceLocation[] ATTACK_ICONS = {
             rl("textures/gui/shifter/ability_titan_ground_stomp.png"), null, null,
             rl("textures/gui/shifter/ability_titan_heavy_punch.png"), null, null,
             rl("textures/gui/shifter/ability_titan_grab_female.png"),
             rl("textures/gui/shifter/ability_titan_hardened_block.png"),
-            rl("textures/gui/shifter/ability_titan_berserk.png")};
+            null};
     /** DAoT Zırhlı Titan: 1 yere vurma, 2 tekme, 3 ağır saldırı, 4 hücum, 5 zırh kırma, 6 titan fırlatma, 7 tutma, 8 tırmanma, 9 bilinç aktarımı. */
     private static final ResourceLocation[] ARMORED_ICONS = {
             rl("textures/gui/shifter/ability_titan_hardened_stomp.png"), rl("textures/gui/shifter/ability_armored_kick.png"),
@@ -173,6 +173,21 @@ public final class ShifterHud {
         else if (t instanceof SaldiriTitan attack) renderAttack(g, mc, attack, width, height);
         else if (t instanceof ZirhliTitan armored) renderArmored(g, mc, armored, width, height);
         else if (t instanceof SavasCekiciTitan hammer) renderWarhammer(g, mc, hammer, width, height);
+        // Kükreme (R) donmasının bekleme süresi: Saldırı ve Kurucu bedenleri (Ymir'de 1. yuvada)
+        if (!KurucuClient.open() && t instanceof SaldiriTitan) renderRoar(g, mc, t, width, height - SLOT_SIZE - 4);
+    }
+
+    /** Barın sağında, sayfa yuvasının yanında: "R Kükreme" hazır ya da kalan saniye. */
+    private static void renderRoar(GuiGraphics g, Minecraft mc, ShifterTitan t, int width, int y) {
+        int left = t.roarCooldownLeft();
+        String key = ClientSetup.RELOAD.getTranslatedKeyMessage().getString().toUpperCase();
+        int x = (width - BAR_WIDTH) / 2 + 10 * SLOT_STEP + 4;
+        String text = left > 0 ? "§7" + key + " Kükreme §c" + (left + 19) / 20 + "s" : "§7" + key + " Kükreme §a✔";
+        g.pose().pushPose();
+        g.pose().translate(x, y + 7.0F, 0.0F);
+        g.pose().scale(0.75F, 0.75F, 1.0F);
+        g.drawString(mc.font, text, 0, 0, 0xFFFFFF, true);
+        g.pose().popPose();
     }
 
     /** DAoT FancyBar.leftBarY. */
@@ -301,6 +316,11 @@ public final class ShifterHud {
                 : t.isTitanAttacking() && num == YmirTitan.PUNCH_NUM ? 2
                 : (state & 1) != 0 ? 3 : (state & 2) != 0 ? 4 : (state & 4) != 0 ? 7 : -1;
         int[] remaining = new int[9], total = new int[9];
+        // Çığlık her zaman atılır; geri sayım sadece donma bekleme süresi
+        if (!t.isScreaming()) {
+            remaining[0] = t.roarCooldownLeft();
+            total[0] = ShifterTitan.ROAR_FREEZE_COOLDOWN;
+        }
         remaining[3] = t.steamCooldownLeft();
         total[3] = FoundingAbilities.STEAM_COOLDOWN_TICKS;
         remaining[4] = t.kickCooldownLeft();

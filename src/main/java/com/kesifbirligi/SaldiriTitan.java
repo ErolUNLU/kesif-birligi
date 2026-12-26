@@ -208,8 +208,13 @@ public class SaldiriTitan extends ShifterTitan {
     /** DAoT AttackTitanModel.textureFor: sert eller (tırmanırken de el dokusu, ayak dokusu yok). */
     @Override
     public String textureName() {
-        // Varyantların sertleşmiş el dokusu yok: kendi dokuları kalır
-        return attackVariant() == 0 ? textureFor(displayedHardening()) : VARIANT_MODELS[attackVariant()];
+        return textureFor(attackVariant(), displayedHardening());
+    }
+
+    /** Varyantın dokusu: sertleşince elleri ve bilekleri kristal (her varyantın kendi sertleşmiş el dokusu). */
+    public static String textureFor(int variant, int mode) {
+        if (variant <= 0 || variant >= VARIANT_MODELS.length) return textureFor(mode);
+        return mode == 0 ? VARIANT_MODELS[variant] : VARIANT_MODELS[variant] + "_hardened_hands";
     }
 
     public static String textureFor(int mode) {

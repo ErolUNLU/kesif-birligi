@@ -20,21 +20,18 @@ public class SaldiriTitanRenderer extends ShifterTitanRenderer<SaldiriTitan> {
         addRenderLayer(new AutoGlowingGeoLayer<SaldiriTitan>(this) {
             @Override
             protected ResourceLocation getTextureResource(SaldiriTitan animatable) {
-                return texture(0);
-            }
-
-            /** Parlayan gözler sadece Eren modelinde (varyantların parlama dokusu yok). */
-            @Override
-            public void render(PoseStack poseStack, SaldiriTitan animatable, BakedGeoModel bakedModel, RenderType renderType,
-                               MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay) {
-                if (animatable.attackVariant() != 0) return;
-                super.render(poseStack, animatable, bakedModel, renderType, bufferSource, buffer, partialTick, packedLight, packedOverlay);
+                // Her varyantın kendi göz parlama dokusu (<doku>_glowmask)
+                return texture(animatable, 0);
             }
         });
     }
 
     private static ResourceLocation texture(int mode) {
         return new ResourceLocation(KesifBirligi.MODID, "textures/entity/shifter/" + SaldiriTitan.textureFor(mode) + ".png");
+    }
+
+    private static ResourceLocation texture(SaldiriTitan titan, int mode) {
+        return new ResourceLocation(KesifBirligi.MODID, "textures/entity/shifter/" + SaldiriTitan.textureFor(titan.attackVariant(), mode) + ".png");
     }
 
     private static float progress(SaldiriTitan titan, float partialTick) {
@@ -47,7 +44,6 @@ public class SaldiriTitanRenderer extends ShifterTitanRenderer<SaldiriTitan> {
     }
 
     private static boolean transitioning(SaldiriTitan titan, float partialTick) {
-        if (titan.attackVariant() != 0) return false; // varyantlarda sertleşme dokusu yok
         if (SaldiriTitan.textureFor(titan.displayedHardening()).equals(SaldiriTitan.textureFor(titan.previousHardening()))) return false;
         float p = progress(titan, partialTick);
         return p > 0.0F && p < 1.0F;
@@ -63,10 +59,10 @@ public class SaldiriTitanRenderer extends ShifterTitanRenderer<SaldiriTitan> {
             return;
         }
         float p = progress(animatable, partialTick);
-        RenderType oldType = RenderType.entityCutoutNoCull(texture(animatable.previousHardening()));
+        RenderType oldType = RenderType.entityCutoutNoCull(texture(animatable, animatable.previousHardening()));
         super.actuallyRender(poseStack, animatable, model, oldType, bufferSource, bufferSource.getBuffer(oldType), false, partialTick,
                 packedLight, packedOverlay, red, green, blue, 1.0F);
-        RenderType newType = RenderType.entityTranslucent(texture(animatable.displayedHardening()));
+        RenderType newType = RenderType.entityTranslucent(texture(animatable, animatable.displayedHardening()));
         reRender(model, poseStack, bufferSource, animatable, newType, bufferSource.getBuffer(newType), partialTick, packedLight,
                 packedOverlay, red, green, blue, p);
     }

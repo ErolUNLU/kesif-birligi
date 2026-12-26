@@ -114,7 +114,7 @@ public class Net {
 
     /** Kontrol: gücü olan köylü (yer: koordinat ya da yüklü değil). */
     public record PanelVillager(java.util.UUID id, int power, String where, String name, int mode, int side, boolean autoRevert,
-                                int stamina, boolean shifted, String status, int difficulty) {}
+                                int stamina, boolean shifted, String status, int difficulty, int hardening) {}
 
     /** Kontrol: dokunulmaz biri. */
     public record PanelProtected(java.util.UUID id, String name, String by) {}
@@ -477,6 +477,7 @@ public class Net {
                 b.writeBoolean(v.shifted());
                 b.writeUtf(v.status());
                 b.writeVarInt(v.difficulty());
+                b.writeVarInt(v.hardening());
             });
             buf.writeCollection(m.injected(), (b, in) -> {
                 b.writeUUID(in.id());
@@ -497,7 +498,7 @@ public class Net {
                         b.readVarInt() - 1, b.readBoolean())),
                 buf.readVarInt(),
                 buf.readList(b -> new PanelVillager(b.readUUID(), b.readVarInt(), b.readUtf(), b.readUtf(), b.readVarInt(), b.readVarInt(),
-                        b.readBoolean(), b.readVarInt(), b.readBoolean(), b.readUtf(), b.readVarInt())),
+                        b.readBoolean(), b.readVarInt(), b.readBoolean(), b.readUtf(), b.readVarInt(), b.readVarInt())),
                 buf.readList(b -> new PanelInjected(b.readUUID(), b.readUtf(), b.readUtf(), b.readBoolean(), b.readBoolean())),
                 buf.readList(b -> new PanelProtected(b.readUUID(), b.readUtf(), b.readUtf()))), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> AdminPanelClient.open(m)));

@@ -80,7 +80,7 @@ public final class AdminPanel {
                     : titan.founderCommand() != 0 ? "Kurucu emrinde" : KoyluTitan.orderName(titan.villagerOrder());
             villagers.add(new Net.PanelVillager(h.id(), pw.ordinal(), v == null ? "yüklü değil"
                     : v.getBlockX() + " " + v.getBlockY() + " " + v.getBlockZ(), name, cfg.mode, cfg.side, cfg.autoRevert,
-                    Math.round(100.0F * stamina / max), titan != null, status, cfg.difficulty));
+                    Math.round(100.0F * stamina / max), titan != null, status, cfg.difficulty, KoyluTitan.hardeningState(server, h.id())));
         }
         // Gücü alınmış ama hâlâ titan halinde olan köylüler: titandan inene kadar listede kalır
         for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
@@ -92,7 +92,8 @@ public final class AdminPanel {
                         : KoyluTitan.orderName(st.villagerOrder())) + ", güçsüz";
                 villagers.add(new Net.PanelVillager(st.getShifter(), st.bodyPowerOf().ordinal(),
                         st.getBlockX() + " " + st.getBlockY() + " " + st.getBlockZ(), st.villagerName() + " §7(güçsüz)", cfg.mode, cfg.side,
-                        cfg.autoRevert, Math.round(100.0F * st.villagerStamina() / max), true, status, cfg.difficulty));
+                        cfg.autoRevert, Math.round(100.0F * st.villagerStamina() / max), true, status, cfg.difficulty,
+                        KoyluTitan.hardeningState(server, st.getShifter())));
             }
         }
         List<Net.PanelProtected> protectedList = new ArrayList<>();

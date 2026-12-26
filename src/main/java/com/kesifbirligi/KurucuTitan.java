@@ -34,9 +34,10 @@ public class KurucuTitan extends SaldiriTitan {
         return attackVariant() == 1 ? "friedatitan" : "foundingtitan";
     }
 
+    /** Sertleşince elleri ve bilekleri kristal (Kurucu Titan ve Frieda'nın kendi sertleşmiş el dokusu). */
     @Override
     public String textureName() {
-        return modelName();
+        return displayedHardening() == 0 ? modelName() : modelName() + "_hardened_hands";
     }
 
     /** Frieda modeli Kurucu Titan'ın animasyonlarını kullanır. */

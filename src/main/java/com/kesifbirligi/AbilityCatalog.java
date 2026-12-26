@@ -77,8 +77,7 @@ public final class AbilityCatalog {
                 case 6 -> body("Sertleşme", null, "Sertleş");
                 case 7 -> body("Tutma", "ability_titan_grab_female", null);
                 case 8 -> cross("Kristal Kale", "ability_titan_hardened_block", null, false);
-                case 9 -> body("Çılgınlık", "ability_titan_berserk", null);
-                default -> null;
+                default -> null; // 9: Çılgınlık kaldırıldı (işlevsizdi)
             };
             case ZIRHLI -> switch (slot) {
                 case 1 -> body("Sert Yere Vurma", "ability_titan_hardened_stomp", null);

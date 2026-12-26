@@ -91,10 +91,14 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
         afterRender(titan, formedFully);
         double max = titan.partSyncRange() * titan.partSyncRange();
         double bodyMax = (titan.visualHeight() + 6.0) * (titan.visualHeight() + 6.0);
-        if (head != null) {
-            // DAoT ShifterHeadCameraAnchor: kamera başın bu noktasına bağlanır (büyürken ölçekle birlikte)
+        if (head != null && formedFully) {
+            // DAoT ShifterHeadCameraAnchor: kamera başın bu noktasına bağlanır (büyürken ölçekle birlikte).
+            // Kemikler aynı modeldeki bedenler arasında paylaşılır: bu beden tam oluşmadan (dönüşürken) baş çizilmediyse
+            // kemiğin yeri yandaki başka bir bedenden (ör. boş kalan eski titan) kalmış olabilir; o yüzden sadece tam oluşmuş
+            // bedende ve gövdenin hemen üstündeyse alınır.
             Vec3 off = vec(head.getWorldPosition()).subtract(titan.position()).scale(scale);
-            if (off.lengthSqr() <= bodyMax) titan.clientHeadOffset = off;
+            double side = titan.getBbWidth() * scale * 1.5 + 4.0;
+            if (off.lengthSqr() <= bodyMax && off.x * off.x + off.z * off.z <= side * side) titan.clientHeadOffset = off;
         }
         if (mouth != null && formedFully) titan.setClientMouth(scaled(titan, vec(mouth.getWorldPosition()), scale));
         Vec3 custom = customNapePos(titan);

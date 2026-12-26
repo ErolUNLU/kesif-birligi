@@ -204,6 +204,12 @@ public class ShiftEffect {
         double x = p.getX(), y = p.getY(), z = p.getZ();
         // DAoT spawnShiftLightning: sadece görüntü olan şimşek
         ShiftBoltClient.strike(level, x, y, z);
+        // Kelepçeli titan kullanıcısı dönüşünce kelepçeler parçalanır (geri düşmez)
+        if (Cuffs.isCuffed(p)) {
+            Cuffs.uncuff(p, null);
+            level.sendParticles(new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM, new net.minecraft.world.item.ItemStack(KesifBirligi.HANDCUFFS.get())),
+                    x, y + 1.0, z, 12, 0.3, 0.3, 0.3, 0.1);
+        }
         Net.ShiftBoom boom = new Net.ShiftBoom(p.getId(), x, y, z, s.type);
         for (ServerPlayer other : level.players()) {
             if (other.distanceToSqr(x, y, z) <= 1000.0 * 1000.0) Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> other), boom);

@@ -288,6 +288,16 @@ public class KristalUyku extends Entity implements GeoEntity {
     // ---------- Olaylar ----------
 
     /** Kristaldeki kendi kendine inemez (Shift ile). */
+    /** Kristalin içindeki konuşamaz (sohbet engellenir). */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void chat(net.minecraftforge.event.ServerChatEvent event) {
+        ServerPlayer p = event.getPlayer();
+        if (p != null && sealed(p)) {
+            event.setCanceled(true);
+            p.displayClientMessage(Component.literal("§b✖ Kristalin içindesin, konuşamazsın."), true);
+        }
+    }
+
     @SubscribeEvent
     public static void mount(EntityMountEvent event) {
         if (event.isDismounting() && event.getEntityBeingMounted() instanceof KristalUyku crystal && !crystal.isShattering()

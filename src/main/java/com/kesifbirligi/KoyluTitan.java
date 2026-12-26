@@ -252,7 +252,16 @@ public final class KoyluTitan extends SavedData {
     // ---------- Panel ----------
 
     public static final int A_SHIFT = 0, A_REVERT = 1, A_REVERT_IN = 2, A_MODE = 3, A_SIDE = 4, A_AUTOREVERT = 5, A_FILL = 6, A_EMPTY = 7,
-            A_ORDER = 8, A_ABILITY = 9, A_PUPPET = 10, A_DIFFICULTY = 11;
+            A_ORDER = 8, A_ABILITY = 9, A_PUPPET = 10, A_DIFFICULTY = 11, A_HARDENING = 12;
+
+    /** Panel için köylünün sertleşmesi: 0 yok, 1 açık (Zırh İksiri yerine panelden), 2 doğuştan (Savaş Çekici). */
+    static int hardeningState(MinecraftServer server, UUID id) {
+        if (Titans.powersOf(server, id).contains(TitanPowers.Power.SAVAS_CEKICI)) return 2;
+        ShifterTitan titan = titanOf(server, id);
+        if (titan != null) return titan.villagerTags().contains(JawTitan.HARDENING_TAG) ? 1 : 0;
+        Entity v = find(server, id);
+        return v != null && v.getTags().contains(JawTitan.HARDENING_TAG) ? 1 : 0;
+    }
 
     public static void panel(ServerPlayer admin, UUID id, int action, int param) {
         MinecraftServer server = admin.server;
@@ -284,6 +293,26 @@ public final class KoyluTitan extends SavedData {
             case A_SIDE -> s.side = (s.side + 1) % 3;
             case A_AUTOREVERT -> s.autoRevert = !s.autoRevert;
             case A_DIFFICULTY -> s.difficulty = (s.difficulty + 1) % 3;
+            case A_HARDENING -> {
+                int state = hardeningState(server, id);
+                if (state == 2) {
+                    admin.displayClientMessage(Component.literal("§7Bu köylünün sertleşmesi doğuştan (Savaş Çekici)."), true);
+                    return;
+                }
+                boolean on = state == 0;
+                if (titan != null) {
+                    titan.setVillagerTag(JawTitan.HARDENING_TAG, on);
+                } else {
+                    Entity v = find(server, id);
+                    if (v == null) {
+                        admin.displayClientMessage(Component.literal("§c✖ Köylü yüklü değil (uzakta)."), true);
+                        return;
+                    }
+                    if (on) v.addTag(JawTitan.HARDENING_TAG);
+                    else v.removeTag(JawTitan.HARDENING_TAG);
+                }
+                admin.displayClientMessage(Component.literal(on ? "§a✔ Sertleşme açıldı." : "§7Sertleşme kapandı."), true);
+            }
             case A_FILL, A_EMPTY -> {
                 float value = action == A_FILL ? maxStamina(body(server, id)) : 0.0F;
                 if (titan != null) titan.setVillagerStamina(value);

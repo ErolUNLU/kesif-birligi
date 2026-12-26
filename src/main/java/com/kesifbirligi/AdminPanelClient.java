@@ -371,7 +371,7 @@ public final class AdminPanelClient {
             y += 30;
             String[] modes = {"§aKendi kendine", "§eSadece emirle", "§cHiç dönüşmez"};
             String[] sides = {"§7Tarafsız", "§aDost", "§cDüşman"};
-            int cw = (w() - 5 * 4) / 6;
+            int cw = (w() - 6 * 4) / 7;
             addRenderableWidget(Button.builder(Component.literal(modes[Math.max(0, Math.min(2, v.mode()))]), b -> villager(KoyluTitan.A_MODE, 0))
                     .bounds(l, y, cw, 18).tooltip(Tooltip.create(Component.literal(
                             "Dönüşme izni: kendi kendine (ölümcül hasarda), sadece emirle (panelden), hiç."))).build());
@@ -387,6 +387,10 @@ public final class AdminPanelClient {
                             "Dövüş zorluğu: vuruşlar arası ara, seri uzunluğu, korunma ve yetenek sıklığı."))).build());
             addRenderableWidget(Button.builder(Component.literal("Doldur"), b -> villager(KoyluTitan.A_FILL, 0)).bounds(l + 4 * (cw + 4), y, cw, 18).build());
             addRenderableWidget(Button.builder(Component.literal("Boşalt"), b -> villager(KoyluTitan.A_EMPTY, 0)).bounds(l + 5 * (cw + 4), y, cw, 18).build());
+            String hard = v.hardening() == 2 ? "§bDoğuştan" : v.hardening() == 1 ? "§aSertleşme" : "§7Sertleşme yok";
+            addRenderableWidget(Button.builder(Component.literal(hard), b -> villager(KoyluTitan.A_HARDENING, 0)).bounds(l + 6 * (cw + 4), y, cw, 18)
+                    .tooltip(Tooltip.create(Component.literal(v.hardening() == 2 ? "Savaş Çekici: sertleşme doğuştan gelir."
+                            : "Sertleşme yeteneği. Tıklayınca açılır/kapanır."))).build());
         }
 
         private void initControl() {

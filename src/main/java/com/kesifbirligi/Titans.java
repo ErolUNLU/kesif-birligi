@@ -162,6 +162,15 @@ public class Titans {
         }
     }
 
+    /** Güç duyurusu: herkese isimsiz, adminlere (OP) isimli ayrıntı. Kimin titan olduğu RP'de gizli kalır. */
+    static void announce(MinecraftServer server, String publicText, String adminText) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            boolean admin = server.getPlayerList().isOp(p.getGameProfile());
+            p.sendSystemMessage(Component.literal(admin ? "§8[Admin] §r" + adminText : publicText));
+        }
+        server.sendSystemMessage(Component.literal(adminText));
+    }
+
     public static SoundEvent sound(String name) {
         return ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation(KesifBirligi.MODID, name));
     }
@@ -500,8 +509,8 @@ public class Titans {
             if (victim instanceof ServerPlayer vp) AbilityLoadout.powersChanged(vp);
             String who = victim instanceof ServerPlayer ? rpName(server, victim.getUUID()) : victim.getName().getString();
             String names = String.join(", ", taken.stream().map(pw -> pw.label).toList());
-            server.getPlayerList().broadcastSystemMessage(Component.literal("§6§l⚡ Bir köylünün titanı " + who
-                    + "'i yiyip gücünü aldı! §e(" + names + ")"), false);
+            announce(server, "§6§l⚡ Bir köylü titanı, bir titan kullanıcısını yiyip gücünü aldı!",
+                    "§6§l⚡ Bir köylünün titanı " + who + "'i yiyip gücünü aldı! §e(" + names + ")");
             // Köylü titanını kontrol eden admin varsa yeni gücün yetenekleri hemen gelir
             ShifterTitan vt = KoyluTitan.titanOf(server, villagerEater);
             if (vt != null && vt.puppet() != null) {
@@ -536,7 +545,7 @@ public class Titans {
         AbilityLoadout.powersChanged(killer);
         String names = String.join(", ", taken.stream().map(pw -> pw.label).toList());
         inheritVision(killer, names);
-        server.getPlayerList().broadcastSystemMessage(Component.literal("§6§l⚡ " + rpName(server, killer.getUUID()) + what + "§e(" + names + ")"), false);
+        announce(server, "§6§l⚡ Bir titan gücü el değiştirdi...", "§6§l⚡ " + rpName(server, killer.getUUID()) + what + "§e(" + names + ")");
     }
 
     /**
@@ -571,8 +580,8 @@ public class Titans {
         if (youngest.isEmpty()) {
             for (TitanPowers.Power pw : taken) powers.set(pw, null);
             if (victim instanceof ServerPlayer vp) AbilityLoadout.powersChanged(vp);
-            server.getPlayerList().broadcastSystemMessage(Component.literal("§7⚡ " + who + " öldü. Güçleri yakında bir Eldian bulamadı ve boşta kaldı. §8("
-                    + names + ")"), false);
+            announce(server, "§7⚡ Bir titan gücü sahipsiz kaldı...",
+                    "§7⚡ " + who + " öldü. Güçleri yakında bir Eldian bulamadı ve boşta kaldı. §8(" + names + ")");
             return;
         }
         LivingEntity heir = youngest.get(victim.getRandom().nextInt(youngest.size()));
@@ -580,7 +589,8 @@ public class Titans {
         if (taken.contains(TitanPowers.Power.CENE)) JawTitan.assignRandomVariant(heir, -1);
         if (taken.contains(TitanPowers.Power.SAVAS_CEKICI)) SavasCekiciTitan.assignRandomVariant(heir);
         if (victim instanceof ServerPlayer vp) AbilityLoadout.powersChanged(vp);
-        server.getPlayerList().broadcastSystemMessage(Component.literal("§6⚡ " + who + " öldü. Bir yerlerde yeni bir güç uyandı... §e(" + names + ")"), false);
+        announce(server, "§6⚡ Bir yerlerde yeni bir güç uyandı...",
+                "§6⚡ " + who + " öldü. Güç " + heir.getName().getString() + " adlı köylüye geçti. §e(" + names + ")");
     }
 
     /** MCA köylüsü (erkek ya da kadın). Bütün MCA köylüleri Eldian kanlıdır. */
@@ -639,8 +649,7 @@ public class Titans {
             int held = DEATH_HOLD.merge(p.getUUID(), 1, Integer::sum);
             if (held >= DEATH_HOLD_TICKS) {
                 DEATH_HOLD.remove(p.getUUID());
-                server.getPlayerList().broadcastSystemMessage(Component.literal(
-                        "§8☠ " + rpName(server, p.getUUID()) + " titan bedeninde can verdi."), false);
+                announce(server, "§8☠ Bir saf titan can verdi.", "§8☠ " + rpName(server, p.getUUID()) + " titan bedeninde can verdi.");
                 t.kill();
                 if (p.isAlive()) {
                     leaveForm(p, true);
@@ -699,8 +708,7 @@ public class Titans {
         if (e instanceof ServerPlayer sp) {
             titan.setHuman(sp.getUUID());
             enterForm(sp, titan);
-            level.getServer().getPlayerList().broadcastSystemMessage(Component.literal(
-                    "§4☠ " + rpName(level.getServer(), sp.getUUID()) + " saf titana dönüştü!"), false);
+            announce(level.getServer(), "§4☠ Biri saf titana dönüştü!", "§4☠ " + rpName(level.getServer(), sp.getUUID()) + " saf titana dönüştü!");
         } else {
             // Köylünün bütün kaydı (MCA bilgileri ve kimliği dahil) titanda saklanır: güç yiyince aynı köylü geri gelir
             net.minecraft.nbt.CompoundTag origin = new net.minecraft.nbt.CompoundTag();
@@ -813,8 +821,8 @@ public class Titans {
             titan.discard();
             human.teleportTo(titan.getX(), titan.getY(), titan.getZ());
             inheritVision(human, names);
-            server.getPlayerList().broadcastSystemMessage(Component.literal("§6§l⚡ " + rpName(server, human.getUUID())
-                    + " §6bir titan kullanıcısını yiyerek insan haline döndü! §e(" + names + ")"), false);
+            announce(server, "§6§l⚡ Bir saf titan, bir titan kullanıcısını yiyerek insan haline döndü!",
+                    "§6§l⚡ " + rpName(server, human.getUUID()) + " §6bir titan kullanıcısını yiyerek insan haline döndü! §e(" + names + ")");
             return;
         }
 
@@ -825,8 +833,8 @@ public class Titans {
             if (level.addFreshEntity(original)) {
                 if (original instanceof net.minecraft.world.entity.Mob mob) mob.setPersistenceRequired();
                 for (TitanPowers.Power p : taken) powers.set(p, new TitanPowers.Holder(original.getUUID(), true));
-                server.getPlayerList().broadcastSystemMessage(Component.literal("§6§l⚡ " + original.getName().getString()
-                        + " §6titan gücü taşıyan birini yiyerek eski haline döndü! §e(" + names + ")"), false);
+                announce(server, "§6§l⚡ Bir saf titan, bir titan kullanıcısını yiyerek insan haline döndü!",
+                        "§6§l⚡ " + original.getName().getString() + " §6titan gücü taşıyan birini yiyerek eski haline döndü! §e(" + names + ")");
                 return;
             }
         }
@@ -845,8 +853,8 @@ public class Titans {
         }
         level.addFreshEntity(villager);
         for (TitanPowers.Power p : taken) powers.set(p, new TitanPowers.Holder(villager.getUUID(), true));
-        server.getPlayerList().broadcastSystemMessage(Component.literal(
-                "§6§l⚡ Bir saf titan, titan gücü taşıyan birini yiyerek insana dönüştü! §e(" + names + ")"), false);
+        announce(server, "§6§l⚡ Bir saf titan, bir titan kullanıcısını yiyerek insan haline döndü!",
+                "§6§l⚡ Bir saf titan, titan gücü taşıyan birini yiyerek insana dönüştü (köylü). §e(" + names + ")");
     }
 
     /** Titan ölünce içindeki insan da ölür. */
@@ -855,8 +863,7 @@ public class Titans {
         if (human == null || titan.getServer() == null) return;
         ServerPlayer p = titan.getServer().getPlayerList().getPlayer(human);
         if (p == null || !inTitanForm(p)) return;
-        titan.getServer().getPlayerList().broadcastSystemMessage(Component.literal(
-                "§8☠ " + rpName(titan.getServer(), human) + " saf titan olarak öldü."), false);
+        announce(titan.getServer(), "§8☠ Bir saf titan öldü.", "§8☠ " + rpName(titan.getServer(), human) + " saf titan olarak öldü.");
         leaveForm(p, true);
     }
 

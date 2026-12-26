@@ -64,6 +64,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     private static final EntityDataAccessor<Integer> TRANSFORM = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     /** Boş bedenin buharlaşması: 0 (yeni) - 1000 (kayboluyor). */
     private static final EntityDataAccessor<Integer> DECAY = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    /** Kükreme donmasının hazır olacağı oyun zamanı (HUD'daki geri sayım için istemciye gider). */
+    private static final EntityDataAccessor<Integer> ROAR_READY = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FLAGS = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ATTACK_NUM = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     /** Ağızda tutulan varlık (DAoT grab), -1 yok. */
@@ -445,6 +447,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         Long ready = ROAR_FREEZE_READY.get(key);
         if (ready != null && now < ready) return; // bekleme dolmadı: sadece ses ve animasyon
         ROAR_FREEZE_READY.put(key, now + ROAR_FREEZE_COOLDOWN);
+        entityData.set(ROAR_READY, (int) (now + ROAR_FREEZE_COOLDOWN));
         double range = ROAR_FREEZE_RANGE + getBbWidth() / 2.0;
         for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(range))) {
             if (e == this || e instanceof ShifterTitan || e instanceof PureTitan || isShifter(e) || e.getVehicle() == this) continue;
@@ -456,6 +459,19 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             e.hurtMarked = true;
             if (e instanceof ServerPlayer sp) sp.displayClientMessage(Component.literal("§c§lKükremeyle donup kaldın!"), true);
         }
+    }
+
+    /** Bekleme aynı kişiye bağlı: yeni bedene de taşınır (yarım saniyede bir eşitlenir). */
+    private void syncRoarReady() {
+        UUID key = getShifter() != null ? getShifter() : getUUID();
+        Long ready = ROAR_FREEZE_READY.get(key);
+        int value = ready == null ? 0 : (int) (long) ready;
+        if (entityData.get(ROAR_READY) != value) entityData.set(ROAR_READY, value);
+    }
+
+    /** İstemci: kükreme donmasının kalan bekleme süresi (tick). */
+    public int roarCooldownLeft() {
+        return Math.max(0, entityData.get(ROAR_READY) - (int) level().getGameTime());
     }
 
     /** Çıkış duruşunda binicinin ayak hizası (null: riderHeight/riderForward ile). */
@@ -747,6 +763,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         entityData.define(PUPPET, Optional.empty());
         entityData.define(TRANSFORM, 0);
         entityData.define(DECAY, 0);
+        entityData.define(ROAR_READY, 0);
         entityData.define(FLAGS, 0);
         entityData.define(ATTACK_NUM, 0);
         entityData.define(GRABBED, -1);
@@ -2141,6 +2158,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     @Override
     public void tick() {
+        if (!level().isClientSide() && tickCount % 10 == 0) syncRoarReady();
         if (!level().isClientSide() && firstTick) {
             // Her ek titan gücü bedene %10 can ve biraz daha hızlı iyileşme verir
             extraPowers = 0;
@@ -2506,6 +2524,15 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     public java.util.Set<String> villagerTags() {
         return villagerTag == null ? java.util.Set.of() : Dokunulmaz.readTags(villagerTag);
+    }
+
+    /** Titanın içindeki köylünün kayıtlı etiketini açar/kapatır (köylü inince etiketiyle geri gelir). */
+    public void setVillagerTag(String name, boolean on) {
+        if (villagerTag == null) return;
+        net.minecraft.nbt.ListTag list = villagerTag.getList("Tags", net.minecraft.nbt.Tag.TAG_STRING);
+        for (int i = list.size() - 1; i >= 0; i--) if (list.getString(i).equals(name)) list.remove(i);
+        if (on) list.add(net.minecraft.nbt.StringTag.valueOf(name));
+        villagerTag.put("Tags", list);
     }
 
     public String villagerName() {

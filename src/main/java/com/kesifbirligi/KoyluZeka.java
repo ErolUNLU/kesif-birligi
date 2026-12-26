@@ -141,7 +141,6 @@ final class KoyluZeka {
     static LivingEntity resolve(LivingEntity e) {
         if (e instanceof Player p && p.getVehicle() instanceof ShifterTitan st && st.isShifter(p)) return st;
         if (e instanceof Player p && p.getVehicle() instanceof PureTitan pt && pt.isHuman(p)) return pt;
-        if (e instanceof ShifterTitan.ShifterPart part) return part.getParent();
         return e;
     }
 

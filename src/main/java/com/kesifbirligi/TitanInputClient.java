@@ -43,7 +43,7 @@ public class TitanInputClient {
         if (mc.player == null || !blocked(mc.player)) return;
         boolean dropped = false;
         while (mc.options.keyDrop.consumeClick()) dropped = true;
-        if (dropped) warn(mc.player, "§7Titandayken eşya atılamaz.");
+        // Q sessizce yutulur (uyarı yok)
     }
 
     @SubscribeEvent

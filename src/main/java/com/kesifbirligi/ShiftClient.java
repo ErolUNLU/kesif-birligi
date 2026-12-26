@@ -35,6 +35,9 @@ public class ShiftClient {
     private record Sparking(int entityId, boolean nuke) {}
 
     private static final Map<Integer, Integer> SPARKS = new HashMap<>();
+    /** Titana bağlı dönüşüm dumanları: 15 saniye sonra ya da titan yok olunca söner (havada asılı kalmasın). */
+    private static final Map<Integer, Integer> SMOKES = new HashMap<>();
+    private static final int SMOKE_TICKS = 300;
     private static final List<Runnable> LATER = new ArrayList<>();
     private static final List<int[]> LATER_TICKS = new ArrayList<>();
 
@@ -132,6 +135,7 @@ public class ShiftClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             SPARKS.clear();
+            SMOKES.clear();
             LATER.clear();
             LATER_TICKS.clear();
             return;
@@ -147,11 +151,23 @@ public class ShiftClient {
         SPARKS.entrySet().removeIf(e -> {
             Entity ent = mc.level.getEntity(e.getKey());
             if (ent != null && ent.getVehicle() instanceof ShifterTitan titan) {
-                AaaFx.bound(mc.level, "smoke", titan, 1.0F, 60.0);
+                AaaFx.bound(mc.level, "smoke", smokeEmitter(titan.getId()), titan, 1.0F, 60.0);
+                SMOKES.put(titan.getId(), SMOKE_TICKS);
                 return true;
             }
             e.setValue(e.getValue() - 1);
             return e.getValue() <= 0;
         });
+        SMOKES.entrySet().removeIf(e -> {
+            Entity titan = mc.level.getEntity(e.getKey());
+            e.setValue(e.getValue() - 1);
+            if (e.getValue() > 0 && titan != null && titan.isAlive()) return false;
+            AaaFx.stopNamed("smoke", smokeEmitter(e.getKey()));
+            return true;
+        });
+    }
+
+    private static String smokeEmitter(int titanId) {
+        return "shift_smoke_" + titanId;
     }
 }

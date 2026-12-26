@@ -715,7 +715,7 @@ public class SaldiriTitan extends ShifterTitan {
         double bestDot = -1.0, bestDist = Double.MAX_VALUE;
         int bestPrio = -1;
         for (Entity e : level().getEntities(this, box)) {
-            if (!canBeGrabbed(e) || e == controller) continue;
+            if (!canBeGrabbed(e) || e == controller || protectsCommander(e)) continue;
             double dx = e.getX() - getX(), dz = e.getZ() - getZ();
             double horiz = Math.sqrt(dx * dx + dz * dz);
             if (horiz < 0.001 || horiz > 15.0) continue;

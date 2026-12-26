@@ -115,6 +115,73 @@ public class OdmClient {
         return new Vec3[]{pos.add(Math.cos(yaw) * o, up, Math.sin(yaw) * o), pos.add(-Math.cos(yaw) * o, up, -Math.sin(yaw) * o)};
     }
 
+    // ---------- Dayanıklılık: dolanma, aşınma, cam ----------
+
+    /** Teller dolandı: kanca tuşuna basarak (basılı tutmak da sayılır) çözülür. */
+    private static boolean tangled, wasTanglePress;
+    private static int tangleNeed, tangleProgress, wearBoostTicks;
+
+    /** Manevrayı aşındırır (sunucuya da yazar); yaratıcıda aşınmaz. */
+    private static void wear(LocalPlayer player, int amount) {
+        if (player.isCreative()) return;
+        int before = Odm.durability(player);
+        if (before <= 0) return;
+        int d = Math.max(0, before - amount);
+        Odm.setDurability(player, d);
+        Net.CHANNEL.sendToServer(new Net.OdmWear(d));
+        if (d == 0) warn("✖ Manevran hurda oldu!", 2500);
+    }
+
+    /** Dayanıklılık oranı (0-1). */
+    private static float durabilityFraction(LocalPlayer player) {
+        return Odm.durability(player) / (float) Odm.MAX_DURABILITY;
+    }
+
+    /** Yıprandıkça çok az yavaşlar (en fazla %8). */
+    private static double wearSpeedFactor(LocalPlayer player) {
+        return 1.0 - 0.08 * (1.0 - durabilityFraction(player));
+    }
+
+    /** %50'nin altında kanca atarken teller dolanabilir (%0'a yakın her 4 atıştan biri). */
+    private static boolean rollTangle(LocalPlayer player) {
+        if (player.isCreative()) return false;
+        float f = durabilityFraction(player);
+        if (f >= 0.5F) return false;
+        double chance = (0.5 - f) / 0.5 * 0.25;
+        if (player.getRandom().nextDouble() >= chance) return false;
+        tangled = true;
+        wasTanglePress = true;
+        tangleProgress = 0;
+        // Çözme süresi: %50'de 1 saniye, %0'a yakın 5 saniye basılı tutma
+        tangleNeed = (int) Math.round(20.0 + (0.5 - f) / 0.5 * 80.0);
+        stopAllLocal();
+        boosting = false;
+        clearHooks();
+        warningEnd = 0L;
+        warn("✖ Manevra dolandı!", 1500);
+        return true;
+    }
+
+    /** Manevrayla hızlı uçarken önündeki camları kırar (kanca camı kırmaz). */
+    private static void breakGlass(LocalPlayer player) {
+        Vec3 vel = player.getDeltaMovement();
+        if (vel.length() < 0.6) return;
+        AABB box = player.getBoundingBox().expandTowards(vel).inflate(0.05);
+        java.util.List<Long> hit = new java.util.ArrayList<>();
+        for (net.minecraft.core.BlockPos pos : net.minecraft.core.BlockPos.betweenClosed(
+                net.minecraft.util.Mth.floor(box.minX), net.minecraft.util.Mth.floor(box.minY), net.minecraft.util.Mth.floor(box.minZ),
+                net.minecraft.util.Mth.floor(box.maxX), net.minecraft.util.Mth.floor(box.maxY), net.minecraft.util.Mth.floor(box.maxZ))) {
+            if (hit.size() >= 8) break;
+            if (Odm.isGlass(player.level().getBlockState(pos))) hit.add(pos.asLong());
+        }
+        if (hit.isEmpty()) return;
+        for (long l : hit) player.level().destroyBlock(net.minecraft.core.BlockPos.of(l), false);
+        Net.CHANNEL.sendToServer(new Net.GlassBreak(hit.stream().mapToLong(Long::longValue).toArray()));
+        // Camı kırınca biraz yavaşlar
+        player.setDeltaMovement(vel.scale(0.75));
+        if (storedMomentum != null) storedMomentum = storedMomentum.scale(0.75);
+    }
+
     /** Dişi Titan'ın tel koparması: bu zamana kadar Manevra kullanılamaz. */
     private static long jamUntil;
 
@@ -164,6 +231,25 @@ public class OdmClient {
             boosting = false;
             clearHooks();
             if ((hadHooks || pressing) && System.currentTimeMillis() > warningEnd) warn(Odm.frozen(player) ? "Kükremeyle donup kaldın!" : jammed ? "Tellerin koparıldı!" : "Çok yorgunsun, Manevra kullanamazsın!", 1500);
+            sync(player);
+            return;
+        }
+
+        // Dolanma: kanca atılamaz, gaz verilemez; kanca tuşuna basmak ve basılı tutmak çözer
+        if (tangled) {
+            boolean pressing = (ClientSetup.LEFT_HOOK.isDown() || ClientSetup.RIGHT_HOOK.isDown()) && mc.screen == null;
+            if (pressing) tangleProgress += wasTanglePress ? 1 : 5;
+            wasTanglePress = pressing;
+            if (LEFT.active || RIGHT.active || boosting) stopAllLocal();
+            boosting = false;
+            clearHooks();
+            if (tangleProgress >= tangleNeed) {
+                tangled = false;
+                warningEnd = 0L;
+                warn("✔ Dolanma çözüldü", 1500);
+            } else if (System.currentTimeMillis() > warningEnd) {
+                warn("✖ Manevra dolandı! Kanca tuşuna bas ya da basılı tut §7(%" + (100 * tangleProgress / Math.max(1, tangleNeed)) + ")", 400);
+            }
             sync(player);
             return;
         }
@@ -224,6 +310,8 @@ public class OdmClient {
                 player.setDeltaMovement(cur.x + storedMomentum.x * blend * 0.02, cur.y, cur.z + storedMomentum.z * blend * 0.02);
             }
         }
+        // Manevrayla uçarken (asılıyken ya da hemen sonrasında) çarpılan cam kırılır
+        if (!player.onGround() && (hooked || lastHookTime > 0 && System.currentTimeMillis() - lastHookTime < MOMENTUM_PRESERVE_MS)) breakGlass(player);
         wasHooked = hooked;
         sync(player);
     }
@@ -235,10 +323,25 @@ public class OdmClient {
                 warn("✖ Gaz bitti!", 1500);
                 return;
             }
+            if (Odm.durability(player) <= 0) {
+                warn("✖ Manevran hurda! Yenisini yapmalısın.", 1500);
+                return;
+            }
             HitResult hit = lookTarget(player);
             if (hit == null || hit.getType() == HitResult.Type.MISS) return;
+            if (rollTangle(player)) return;
             oneShot("odm.trigger", 0.1F, odmPitch());
+            wear(player, 1);
             Vec3 pos = hit.getLocation();
+            // Yağmurda üstü açık bloğa saplanan kanca %25 tutmaz, geri sarılır
+            if (hit instanceof BlockHitResult bh && player.level().isRainingAt(bh.getBlockPos().relative(bh.getDirection()))
+                    && player.getRandom().nextFloat() < 0.25F) {
+                hook.setHook(pos, legPos);
+                hook.startRetract(legPos);
+                oneShot("odm.retract", 0.7F, odmPitch());
+                warn("✖ Kanca kaydı!", 1000);
+                return;
+            }
             if (hit instanceof EntityHitResult eh) {
                 Entity target = eh.getEntity() instanceof TitanPart part ? part.getParent() : eh.getEntity();
                 hook.setHookOnEntity(pos, legPos, target);
@@ -361,6 +464,15 @@ public class OdmClient {
             double bonus = (ClientIdentity.powerActive() ? 0.35 : 0.25) * boostLevel;
             pull *= 1.0 + bonus;
             orbit *= 1.0 + bonus;
+        }
+
+        // Yıprandıkça çok az yavaşlar; gazla uçarken saniyede 1 aşınır
+        double wearFactor = wearSpeedFactor(player);
+        pull *= wearFactor;
+        orbit *= wearFactor;
+        if (boosting && ++wearBoostTicks >= 20) {
+            wearBoostTicks = 0;
+            wear(player, 1);
         }
 
         // Aynı hizada uçuş: ipin dikey çekişi yumuşatılır, yerçekimi dengelenir. W yükseltir, S alçaltır.

@@ -118,6 +118,26 @@ public class VillagerFear {
         }
     }
 
+    // ---------- Köylüler golem çağıramaz ----------
+
+    private static final String NO_GOLEM = "kb_villager_golem";
+
+    /** Köylülerin (MCA dahil) çağırdığı demir golem doğmaz; elle yapılan, yumurtadan ve komutla çıkan golemler çalışır. */
+    @SubscribeEvent
+    public static void golemSpawn(net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn event) {
+        if (event.getEntity() instanceof net.minecraft.world.entity.animal.IronGolem golem
+                && event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.MOB_SUMMONED) {
+            event.setSpawnCancelled(true);
+            golem.addTag(NO_GOLEM);
+        }
+    }
+
+    @SubscribeEvent
+    public static void golemJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {
+        if (!event.loadedFromDisk() && event.getEntity() instanceof net.minecraft.world.entity.animal.IronGolem
+                && event.getEntity().getTags().contains(NO_GOLEM)) event.setCanceled(true);
+    }
+
     /** Titanın (ya da içindeki titan kullanıcısının) verdiği her hasar onu "saldıran" yapar. */
     @SubscribeEvent
     public static void hurt(LivingHurtEvent event) {

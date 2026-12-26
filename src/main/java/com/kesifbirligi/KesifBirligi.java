@@ -278,8 +278,10 @@ public class KesifBirligi {
         wear("marley_uniform_boots", ArmorItem.Type.BOOTS, WearableItem.Material.MARLEY, "marley_uniform_boots", "marley_uniform", null);
         wear("marley_eldian_uniform_helmet", ArmorItem.Type.HELMET, WearableItem.Material.MARLEY, "marley_eldian_uniform_helmet", "marley_eldian_uniform", null);
         wear("marley_eldian_uniform_chestplate", ArmorItem.Type.CHESTPLATE, WearableItem.Material.MARLEY, "marley_eldian_uniform_chestplate", "marley_eldian_uniform", null);
+        // Kol bantları: Curios'taki Kol Bandı slotuna takılır
         for (String band : new String[]{"eldian", "soldier", "cadet", "warrior"}) {
-            wear("marley_armband_" + band, ArmorItem.Type.CHESTPLATE, WearableItem.Material.LEATHER, "marley_armband_" + band, "marley_armband_" + band, null);
+            ITEMS.register("marley_armband_" + band, () -> new ArmbandItem(WearableItem.Material.LEATHER, ArmorItem.Type.CHESTPLATE,
+                    new Item.Properties().stacksTo(1), "marley_armband_" + band, "marley_armband_" + band));
         }
         wear("red_scarf", ArmorItem.Type.HELMET, WearableItem.Material.RED_SCARF, "red_scarf", "red_scarf", null);
         ITEMS.register("kennyhat", () -> new WearableItem(WearableItem.Material.KENNY, ArmorItem.Type.HELMET,
@@ -314,7 +316,7 @@ public class KesifBirligi {
 
         TABS.register(MODID, () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.kesif_birligi"))
-                .icon(() -> new ItemStack(FLARE_GUN.get()))
+                .icon(() -> new ItemStack(SYRINGE.get()))
                 .displayItems((params, out) -> ITEMS.getEntries().forEach(i -> out.accept(i.get())))
                 .build());
     }

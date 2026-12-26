@@ -30,7 +30,7 @@ public class OdmGearItem extends Item implements GeoItem {
 
     @Override
     public Component getName(ItemStack stack) {
-        return Component.literal("Manevra Teçhizatı");
+        return Component.literal(Odm.durability(stack) <= 0 ? "§8Hurda Manevra" : "Manevra Teçhizatı");
     }
 
     /** Sağ tık: taktığın koşum takımına yerleştirir (içindekiyle yer değiştirir). */
@@ -63,6 +63,12 @@ public class OdmGearItem extends Item implements GeoItem {
         int gas = Odm.gas(stack);
         String color = gas > 250 ? "§b" : gas > 100 ? "§e" : "§c";
         tip.add(Component.literal("§7Gaz: " + color + gas + "§7/" + Odm.MAX_GAS));
+        int dur = Odm.durability(stack);
+        float f = dur / (float) Odm.MAX_DURABILITY;
+        String dc = f > 0.5F ? "§a" : f > 0.25F ? "§e" : f > 0.0F ? "§c" : "§8";
+        tip.add(Component.literal("§7Dayanıklılık: " + dc + dur + "§7/" + Odm.MAX_DURABILITY));
+        if (dur <= 0) tip.add(Component.literal("§8Hurda: artık kullanılamaz, tamir edilemez."));
+        else if (f < 0.5F) tip.add(Component.literal("§7Yıprandı: teller ara ara dolanabilir."));
         tip.add(Component.literal("§7Koşum takımını giyip bununla sağ tıkla: Teçhizatı takar."));
         tip.add(Keys.key(Keys.LEFT_HOOK).append(Component.literal(" §7/ ")).append(Keys.key(Keys.RIGHT_HOOK)).append(Component.literal("§7: Sol / sağ kanca")));
         tip.add(Keys.line("§7Gaz (hızlanma): ", Keys.JUMP, ""));

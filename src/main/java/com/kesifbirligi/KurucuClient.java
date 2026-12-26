@@ -158,9 +158,11 @@ public final class KurucuClient {
             return left() + W - (BUTTONS.length - i) * (BW + 2);
         }
 
-        /** Seç her titanda; İsim, Koru, Omuz, Nöbet sadece aynı boyuttaki saf titanlarda. */
+        /** Seç her titanda; Koru, Omuz, Nöbet aynı boyuttaki titanlarda; İsim sadece saf titanlarda. */
         private boolean active(Net.TitanEntry e, int i) {
-            return i == 0 || (e.flags() & 1) == 0 && e.here();
+            if (i == 0) return true;
+            if (!e.here()) return false;
+            return (e.flags() & 1) == 0 || i >= 2;
         }
 
         @Override

@@ -74,6 +74,12 @@ public class ClientSetup {
             ShiftClient.init();
             // Curios: Gözlük slotundaki Zeke'nin Gözlüğü yüzde çizilir
             top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(KesifBirligi.ZEKES_GLASSES.get(), ZekesGlassesCurioRenderer::new);
+            // Kol Bandı slotundaki bütün kol bantları kolda çizilir
+            for (String band : new String[]{"eldian", "soldier", "cadet", "warrior"}) {
+                net.minecraft.world.item.Item item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+                        new net.minecraft.resources.ResourceLocation(KesifBirligi.MODID, "marley_armband_" + band));
+                if (item != null) top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(item, ArmbandCurioRenderer::new);
+            }
             ItemProperties.register(KesifBirligi.FLARE_GUN.get(),
                     new ResourceLocation(KesifBirligi.MODID, "flare_color"),
                     (stack, level, entity, seed) -> FlareGunItem.getColor(stack).ordinal() / 5.0F);

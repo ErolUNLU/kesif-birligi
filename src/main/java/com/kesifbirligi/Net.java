@@ -210,6 +210,12 @@ public class Net {
     /** ODM: istemcide harcanan gaz. */
     public record GasSync(int gas) {}
 
+    /** Manevra dayanıklılığı (istemci aşındırır). */
+    public record OdmWear(int durability) {}
+
+    /** Manevrayla çarpılan camlar. */
+    public record GlassBreak(long[] positions) {}
+
     /** Zeke'nin Gözlüğü: parlayacak varlık kimlikleri. */
     public record ZekeGlow(int[] ids) {}
 
@@ -424,6 +430,16 @@ public class Net {
             ctx.get().enqueueWork(() -> {
                 if (p != null && m.slot() >= 1 && m.slot() <= 9) KraliyetEmir.command(p, m.slot());
             });
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(57, OdmWear.class, (m, buf) -> buf.writeVarInt(m.durability()), buf -> new OdmWear(buf.readVarInt()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> Odm.onWearSync(p, m.durability()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(58, GlassBreak.class, (m, buf) -> buf.writeLongArray(m.positions()), buf -> new GlassBreak(buf.readLongArray(new long[8])), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> Odm.onGlassBreak(p, m.positions()));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(56, OdmJam.class, (m, buf) -> buf.writeVarInt(m.ticks()), buf -> new OdmJam(buf.readVarInt()), (m, ctx) -> {

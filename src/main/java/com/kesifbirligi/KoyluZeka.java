@@ -208,9 +208,19 @@ final class KoyluZeka {
             stop = 12.0 + w;
         } else if (cmd == 3) {
             goal = t.founderPos();
-            target = nearestAround(t.founderPos(), 12.0);
+            // Kurucu'nun gösterdiği hedef (yanındaki biri değil)
+            Entity ordered = t.founderTarget() != null ? sl.getEntity(t.founderTarget()) : null;
+            if (ordered instanceof TitanPart part) ordered = part.getParent();
+            if (ordered instanceof ShifterTitan.ShifterPart part) ordered = part.getParent();
+            target = ordered instanceof LivingEntity l && l.isAlive() && t.validAiTarget(l) ? l : nearestAround(t.founderPos(), 12.0);
             stop = 4.0;
             commit = true;
+        } else if (cmd == 4 || cmd == 5) {
+            // Muhafız/Nöbet yeri (ya da Kurucu'yu almaya gidiyor): oraya gider, saldırana karşılık verir
+            goal = t.founderPos();
+            stop = 2.0 + w / 2.0;
+            target = pick(sl, cfg, null, now, true);
+            hold = true;
         } else {
             switch (t.aiOrder) {
                 case KoyluTitan.O_FOLLOW -> {
@@ -663,8 +673,17 @@ final class KoyluZeka {
         if (t instanceof ZirhliTitan z && z.tossPhase() == 1 && --tossWait <= 0) z.aiReleaseToss();
     }
 
+    /** Bu hedefe atılan yumruk: 5 yumruktan önce yetenek kullanılmaz (savunma hariç). */
+    private int punches;
+    @Nullable private UUID punchFor;
+
     private void combat(ServerLevel sl, KoyluTitan.Settings cfg, LivingEntity target, boolean inReach, double edge, float hp, int d,
                         int[] tp, long now) {
+        if (!target.getUUID().equals(punchFor)) {
+            punchFor = target.getUUID();
+            punches = 0;
+        }
+        boolean early = punches < 5 && hp >= 0.4F;
         // Yorgun düşmüş titan kullanıcısı: hiç vurmaz, alan yeteneği kullanmaz; yanına gidip tutar (tutunca yer)
         if (eatable(target, cfg)) {
             setCrouch(false);
@@ -709,9 +728,10 @@ final class KoyluZeka {
             if (react > 0) {
                 react--;
             } else if (gap <= 0) {
-                if (!(opening(target) && heavy(d))) {
+                if (!(opening(target) && !early && heavy(d))) {
                     try {
                         t.triggerAttack();
+                        punches++;
                     } catch (RuntimeException ignored) {
                     }
                 }
@@ -724,7 +744,7 @@ final class KoyluZeka {
             }
         }
         // Yetenekler
-        if (abilityTimer <= 0 && !t.isTitanAttacking() && !t.isGrabbing() && chargeHold <= 0 && !guarding) {
+        if (abilityTimer <= 0 && !early && !t.isTitanAttacking() && !t.isGrabbing() && chargeHold <= 0 && !guarding) {
             boolean used;
             try {
                 used = d == 0 ? easyAbility(target, inReach, cfg) : bodyAbility(sl, cfg, target, inReach, edge, hp, d, now);

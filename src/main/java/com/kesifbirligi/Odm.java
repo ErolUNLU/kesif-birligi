@@ -23,7 +23,9 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public class Odm {
     public static final int MAX_GAS = 500;
-    private static final String GEAR = "Gear", GAS = "Gas";
+    private static final String GEAR = "Gear", GAS = "Gas", DURABILITY = "Durability";
+    /** Manevra dayanıklılığı: kanca atışında 1, gazla uçarken saniyede 1 azalır; 0'da hurda (kırılmaz, kullanılamaz). */
+    public static final int MAX_DURABILITY = 2000;
 
     /** Sunucu: kancası takılı oyuncular (düşme hasarı almazlar). */
     private static final Map<UUID, Boolean> HOOKED = new ConcurrentHashMap<>();
@@ -84,6 +86,53 @@ public class Odm {
         if (gear.isEmpty()) return;
         setGasOnGear(gear, amount);
         setGear(harness, gear);
+    }
+
+    // ---------- Dayanıklılık ----------
+
+    public static int durability(ItemStack gear) {
+        if (!gear.hasTag() || !gear.getTag().contains(DURABILITY)) return MAX_DURABILITY;
+        return gear.getTag().getInt(DURABILITY);
+    }
+
+    public static void setDurabilityOnGear(ItemStack gear, int amount) {
+        gear.getOrCreateTag().putInt(DURABILITY, Math.max(0, Math.min(MAX_DURABILITY, amount)));
+    }
+
+    public static int durability(Player p) {
+        return p.isCreative() ? MAX_DURABILITY : durability(gear(p));
+    }
+
+    /** Koşum takımının içindeki teçhizatın dayanıklılığını değiştirir. */
+    public static void setDurability(LivingEntity e, int amount) {
+        ItemStack harness = harness(e);
+        ItemStack gear = gearOf(harness);
+        if (gear.isEmpty()) return;
+        setDurabilityOnGear(gear, amount);
+        setGear(harness, gear);
+    }
+
+    /** İstemci aşındırınca sunucudaki teçhizata yazar (sadece azaltabilir). */
+    public static void onWearSync(ServerPlayer p, int value) {
+        if (p == null || !wearsGear(p) || p.isCreative()) return;
+        setDurability(p, Math.min(durability(gear(p)), value));
+    }
+
+    /** Manevrayla uçarken çarpılan camlar kırılır (istemci bildirir, sunucu doğrular). */
+    public static void onGlassBreak(ServerPlayer p, long[] positions) {
+        if (p == null || !wearsGear(p) || p.isSpectator()) return;
+        int n = 0;
+        for (long l : positions) {
+            if (++n > 8) break;
+            net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.of(l);
+            if (p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 6.0 * 6.0) continue;
+            if (!isGlass(p.level().getBlockState(pos))) continue;
+            p.level().destroyBlock(pos, false, p);
+        }
+    }
+
+    public static boolean isGlass(net.minecraft.world.level.block.state.BlockState st) {
+        return st.is(net.minecraftforge.common.Tags.Blocks.GLASS) || st.is(net.minecraftforge.common.Tags.Blocks.GLASS_PANES);
     }
 
     /** Kükremeyle donan (Yavaşlık X): kıpırdayamaz, Manevra kullanamaz. */

@@ -706,7 +706,7 @@ public class JawTitan extends ShifterTitan {
         for (Entity e : level().getEntities(this, getBoundingBox().inflate(6.0, 3.0, 6.0))) {
             if (isOwn(e) || e instanceof PartEntity<?>) continue;
             boolean titan = e instanceof PureTitan || e instanceof ShifterTitan;
-            if (!titan && !canBeGrabbed(e)) continue;
+            if (!titan && !canBeGrabbed(e) || protectsCommander(e)) continue;
             if (!e.isAlive()) continue;
             double dx = e.getX() - getX(), dz = e.getZ() - getZ();
             double forward = dx * fx + dz * fz;

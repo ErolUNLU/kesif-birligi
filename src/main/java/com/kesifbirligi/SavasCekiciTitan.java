@@ -753,7 +753,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         int bestPrio = -1;
         double bestDist = Double.MAX_VALUE;
         for (Entity e : level().getEntities(this, box)) {
-            if (!canBeGrabbed(e) || e == controller) continue;
+            if (!canBeGrabbed(e) || e == controller || protectsCommander(e)) continue;
             double dx = e.getX() - getX(), dz = e.getZ() - getZ();
             double horiz = Math.sqrt(dx * dx + dz * dz);
             if (horiz < 0.001 || horiz > 15.0 || (dx * fx + dz * fz) / horiz < 0.5) continue;

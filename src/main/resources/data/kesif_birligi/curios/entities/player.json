@@ -1,4 +1,9 @@
 {
-  "entities": ["minecraft:player"],
-  "slots": ["gozluk"]
+  "entities": [
+    "minecraft:player"
+  ],
+  "slots": [
+    "gozluk",
+    "kolbandi"
+  ]
 }

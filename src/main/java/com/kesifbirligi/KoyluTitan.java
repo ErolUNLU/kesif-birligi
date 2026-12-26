@@ -195,6 +195,14 @@ public final class KoyluTitan extends SavedData {
             return false;
         }
         float stamina = stamina(server, id) - maxStamina(body) * ShiftEffect.cost(List.of(body));
+        // Bir titanın elinde ya da ağzındaysa önce kurtulur
+        if (v.getVehicle() instanceof PureTitan carrier) {
+            carrier.allowDismount = true;
+            v.stopRiding();
+            carrier.allowDismount = false;
+        } else if (v.isPassenger()) {
+            v.stopRiding();
+        }
         EntityType<? extends ShifterTitan> type = switch (body) {
             case SALDIRI -> KesifBirligi.ATTACK_TITAN.get();
             case ZIRHLI -> KesifBirligi.ARMORED_TITAN.get();
@@ -211,6 +219,8 @@ public final class KoyluTitan extends SavedData {
         titan.setTransformTicks(80);
         if (titan instanceof JawTitan jaw) jaw.setVariant(JawTitan.variantOf(v));
         if (titan instanceof ZirhliTitan armored) armored.setVariant(ZirhliTitan.variantOf(v));
+        if (titan instanceof KurucuTitan founding) founding.setAttackVariant(KurucuTitan.friedaOf(v));
+        else if (titan instanceof SaldiriTitan attack) attack.setAttackVariant(SaldiriTitan.variantOf(v));
         boolean cocoon = false;
         if (titan instanceof SavasCekiciTitan wh) {
             // Panelden ense seçildiyse köylü ensede durur; varsayılan koza (oyuncudaki gibi)
@@ -221,6 +231,7 @@ public final class KoyluTitan extends SavedData {
         }
         // Zararsız dönüşüm: sadece görüntü olan şimşek, buhar ve ses
         ShiftBoltClient.strike(level, v.getX(), v.getY(), v.getZ());
+        Titans.distantShiftSound(level, v.getX(), v.getY() + 3.0, v.getZ());
         level.playSound(null, v.getX(), v.getY(), v.getZ(), Titans.sound("titan.shift"), net.minecraft.sounds.SoundSource.HOSTILE, 8.0F, 1.0F);
         level.addFreshEntity(titan);
         if (cocoon && titan instanceof SavasCekiciTitan wh) wh.spawnCrystal(level, v.position(), v.getUUID());

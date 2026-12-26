@@ -94,6 +94,8 @@ public class SavasCekiciTitan extends ShifterTitan {
      * Savaş Çekici bedenine dönüşünce). Normal ve II oyuncu etiketiyle tutulur.
      */
     public static final String[] VARIANT_IDS = {"normal", "ii"};
+    /** Panelde ve mesajlarda görünen adlar. */
+    public static final String[] VARIANT_NAMES = {"Normal", "Antik"};
     private static final String[] VARIANT_MODELS = {"warhammertitan", "warhammer2titan", "warhammer3titan"};
     public static final String VARIANT_TAG = "warhammer_variant_2";
 
@@ -119,7 +121,7 @@ public class SavasCekiciTitan extends ShifterTitan {
     public static String assignRandomVariant(Entity e) {
         int v = e.level().random.nextInt(2);
         setVariantTag(e, v);
-        return v == 1 ? "II" : "normal";
+        return VARIANT_NAMES[v];
     }
 
     /** Uyanmış Kurucu gücü olan. */

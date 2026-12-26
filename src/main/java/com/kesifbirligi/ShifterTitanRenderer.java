@@ -43,7 +43,7 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
 
             @Override
             public ResourceLocation getAnimationResource(T titan) {
-                return new ResourceLocation(KesifBirligi.MODID, "animations/shifter/" + titan.modelName() + ".animation.json");
+                return new ResourceLocation(KesifBirligi.MODID, "animations/shifter/" + titan.animationName() + ".animation.json");
             }
         });
         shadowRadius = 1.5F;
@@ -118,10 +118,23 @@ public class ShifterTitanRenderer<T extends ShifterTitan> extends GeoEntityRende
                                VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
         ShiftFormRender.enterModel(animatable.getId(), model, formProgress, animatable instanceof SavasCekiciTitan);
+        // Boş beden buharlaşıyor: kızıl-kahverengiye kararır, son kısımda yere gömülür
+        float decay = animatable.decay();
+        boolean sinking = decay > 0.8F;
+        if (decay > 0.0F) {
+            red *= 1.0F - 0.55F * decay;
+            green *= 1.0F - 0.72F * decay;
+            blue *= 1.0F - 0.78F * decay;
+        }
+        if (sinking) {
+            poseStack.pushPose();
+            poseStack.translate(0.0, -(decay - 0.8F) / 0.2F * animatable.visualHeight() * 0.9F, 0.0);
+        }
         try {
             super.actuallyRender(poseStack, animatable, model, renderType, bufferSource, buffer, isReRender, partialTick, packedLight,
                     packedOverlay, red, green, blue, alpha);
         } finally {
+            if (sinking) poseStack.popPose();
             ShiftFormRender.exitModel();
         }
     }

@@ -62,6 +62,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** Köylü titanını oynayan admin (kukla): titan kullanıcısı gibi sayılır ama güç ona geçmez. */
     private static final EntityDataAccessor<Optional<UUID>> PUPPET = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Integer> TRANSFORM = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
+    /** Boş bedenin buharlaşması: 0 (yeni) - 1000 (kayboluyor). */
+    private static final EntityDataAccessor<Integer> DECAY = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FLAGS = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ATTACK_NUM = SynchedEntityData.defineId(ShifterTitan.class, EntityDataSerializers.INT);
     /** Ağızda tutulan varlık (DAoT grab), -1 yok. */
@@ -412,6 +414,16 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         return modelName();
     }
 
+    /** Buharlaşma oranı (0-1), istemcide çizim için. */
+    public float decay() {
+        return entityData.get(DECAY) / 1000.0F;
+    }
+
+    /** Animasyon dosyası (varyantlar başka modelle aynı animasyonları kullanabilir). */
+    public String animationName() {
+        return modelName();
+    }
+
     public boolean isLanding() {
         return flag(LANDING);
     }
@@ -734,6 +746,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         entityData.define(SHIFTER, Optional.empty());
         entityData.define(PUPPET, Optional.empty());
         entityData.define(TRANSFORM, 0);
+        entityData.define(DECAY, 0);
         entityData.define(FLAGS, 0);
         entityData.define(ATTACK_NUM, 0);
         entityData.define(GRABBED, -1);
@@ -1042,6 +1055,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     /** DAoT: dönüşüm patlaması (gizlilikte yok). Blok kırma mobGriefing kuralına bağlı. */
     private void shiftExplosion(ServerPlayer player) {
         if (!(level() instanceof ServerLevel sl)) return;
+        Titans.distantShiftSound(sl, getX(), getY() + 3.0, getZ());
         double cx = getX(), cy = getY() + 3.0, cz = getZ();
         long safeUntil = sl.getGameTime() + 60;
         BLAST_SAFE.values().removeIf(t -> t < sl.getGameTime());
@@ -2273,9 +2287,17 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
         if (getShifter() == null) {
             if (despawnAt < 0L) despawnAt = level().getGameTime() + DESPAWN_TICKS;
-            if (tickCount % 4 == 0) {
-                sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + visualHeight() * random.nextFloat(), getZ(), 3,
-                        1.2, 0.8, 1.2, 0.02);
+            // Buharlaşma: beden kararır, buhar giderek yoğunlaşır, sonunda yere gömülür (istemcide çizilir)
+            int decay = (int) Math.max(0L, Math.min(1000L, 1000L - (despawnAt - level().getGameTime()) * 1000L / DESPAWN_TICKS));
+            if (entityData.get(DECAY) != decay) entityData.set(DECAY, decay);
+            int every = decay > 700 ? 1 : decay > 350 ? 2 : 4;
+            if (tickCount % every == 0) {
+                int count = 3 + decay / 120;
+                double spread = getBbWidth() * 0.5 + 0.8;
+                sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + visualHeight() * random.nextFloat(), getZ(), count,
+                        spread, visualHeight() * 0.25, spread, 0.03);
+                if (decay > 500) sl.sendParticles(ParticleTypes.WHITE_ASH, getX(), getY() + visualHeight() * random.nextFloat(), getZ(),
+                        count, spread, visualHeight() * 0.25, spread, 0.02);
             }
             if (level().getGameTime() >= despawnAt) {
                 discard();
@@ -2283,6 +2305,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             }
         } else {
             despawnAt = -1L;
+            if (entityData.get(DECAY) != 0) entityData.set(DECAY, 0);
         }
         tickStomp(controller);
         if (!isDismounting() && isRunning() && random.nextFloat() < 0.15F) kickBlock(sl);

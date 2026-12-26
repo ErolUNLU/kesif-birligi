@@ -92,6 +92,11 @@ public class SaldiriTitan extends ShifterTitan {
     private static final EntityDataAccessor<Boolean> RIDER_HARDENING = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ROARING = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> WALLING = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.BOOLEAN);
+    /** Saldırı varyantı: 0 Eren, 1 Grisha, 2 Kruger, 3 Antik (Spring DAoT modelleri; sadece görünüş). */
+    private static final EntityDataAccessor<Integer> ATTACK_VARIANT = SynchedEntityData.defineId(SaldiriTitan.class, EntityDataSerializers.INT);
+    public static final String[] VARIANT_NAMES = {"Eren", "Grisha", "Kruger", "Antik"};
+    private static final String[] VARIANT_MODELS = {"attacktitan2", "attack2titan", "attack3titan", "attack4titan"};
+    private static final String[] VARIANT_TAGS = {null, "attack_variant_grisha", "attack_variant_kruger", "attack_variant_antik"};
 
     public static final int GROUNDSMASH_NUM = 3, KICK_NUM = 4, PROTECT_NUM = 5, PUNCH_NUM = 6, JAB_L_NUM = 10, JAB_R_NUM = 11;
     /** DAoT triggerRoar: 93 tick kükreme. */
@@ -144,6 +149,42 @@ public class SaldiriTitan extends ShifterTitan {
         entityData.define(RIDER_HARDENING, false);
         entityData.define(ROARING, false);
         entityData.define(WALLING, false);
+        entityData.define(ATTACK_VARIANT, 0);
+    }
+
+    public int attackVariant() {
+        return Math.max(0, Math.min(VARIANT_MODELS.length - 1, entityData.get(ATTACK_VARIANT)));
+    }
+
+    public void setAttackVariant(int variant) {
+        entityData.set(ATTACK_VARIANT, Math.max(0, Math.min(VARIANT_MODELS.length - 1, variant)));
+    }
+
+    /** Oyuncu ya da köylünün seçili Saldırı varyantı (etiketinde saklanır). */
+    public static int variantOf(net.minecraft.world.entity.Entity e) {
+        for (int i = VARIANT_TAGS.length - 1; i >= 1; i--) {
+            if (e.getTags().contains(VARIANT_TAGS[i])) return i;
+        }
+        return 0;
+    }
+
+    public static void setVariantTag(net.minecraft.world.entity.Entity e, int variant) {
+        for (String tag : VARIANT_TAGS) {
+            if (tag != null) e.removeTag(tag);
+        }
+        if (variant > 0 && variant < VARIANT_TAGS.length) e.addTag(VARIANT_TAGS[variant]);
+    }
+
+    @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("AttackVariant", attackVariant());
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("AttackVariant")) setAttackVariant(tag.getInt("AttackVariant"));
     }
 
     // ---------- Tür ayarları ----------
@@ -155,13 +196,20 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     public String modelName() {
+        return VARIANT_MODELS[attackVariant()];
+    }
+
+    /** Varyantlar da Saldırı Titanı'nın kendi animasyonlarını kullanır. */
+    @Override
+    public String animationName() {
         return "attacktitan2";
     }
 
     /** DAoT AttackTitanModel.textureFor: sert eller (tırmanırken de el dokusu, ayak dokusu yok). */
     @Override
     public String textureName() {
-        return textureFor(displayedHardening());
+        // Varyantların sertleşmiş el dokusu yok: kendi dokuları kalır
+        return attackVariant() == 0 ? textureFor(displayedHardening()) : VARIANT_MODELS[attackVariant()];
     }
 
     public static String textureFor(int mode) {

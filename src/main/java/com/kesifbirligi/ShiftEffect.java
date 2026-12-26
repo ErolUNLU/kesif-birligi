@@ -237,6 +237,7 @@ public class ShiftEffect {
                 titan.yBodyRot = yaw;
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
+                titan.setAttackVariant(SaldiriTitan.variantOf(p));
                 if (founding) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
                 level.addFreshEntity(titan);
                 p.stopRiding();
@@ -297,6 +298,8 @@ public class ShiftEffect {
                 titan.yBodyRot = yaw;
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
+                // Uyanmamış Kurucu: Frieda görünümü seçiliyse
+                if (!royal && titan instanceof KurucuTitan kt) kt.setAttackVariant(KurucuTitan.friedaOf(p));
                 if (founding) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
                 level.addFreshEntity(titan);
                 p.stopRiding();

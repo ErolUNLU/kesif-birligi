@@ -22,6 +22,14 @@ public class SaldiriTitanRenderer extends ShifterTitanRenderer<SaldiriTitan> {
             protected ResourceLocation getTextureResource(SaldiriTitan animatable) {
                 return texture(0);
             }
+
+            /** Parlayan gözler sadece Eren modelinde (varyantların parlama dokusu yok). */
+            @Override
+            public void render(PoseStack poseStack, SaldiriTitan animatable, BakedGeoModel bakedModel, RenderType renderType,
+                               MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay) {
+                if (animatable.attackVariant() != 0) return;
+                super.render(poseStack, animatable, bakedModel, renderType, bufferSource, buffer, partialTick, packedLight, packedOverlay);
+            }
         });
     }
 
@@ -39,6 +47,7 @@ public class SaldiriTitanRenderer extends ShifterTitanRenderer<SaldiriTitan> {
     }
 
     private static boolean transitioning(SaldiriTitan titan, float partialTick) {
+        if (titan.attackVariant() != 0) return false; // varyantlarda sertleşme dokusu yok
         if (SaldiriTitan.textureFor(titan.displayedHardening()).equals(SaldiriTitan.textureFor(titan.previousHardening()))) return false;
         float p = progress(titan, partialTick);
         return p > 0.0F && p < 1.0F;

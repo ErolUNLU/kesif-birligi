@@ -78,7 +78,7 @@ public class JawTitan extends ShifterTitan {
      * tutulur (Porco'nun etiketi yok).
      */
     public static final String[] VARIANT_IDS = {"porco", "marcel", "antik", "ymir", "wildmutt"};
-    public static final String[] VARIANT_NAMES = {"Porco", "Marcel", "Antik", "Ymir", "Wildmutt"};
+    public static final String[] VARIANT_NAMES = {"Porco", "Marcel", "Antik", "Ymir", "Yaban Köpek"};
     private static final String[] VARIANT_MODELS = {"jaw_porco", "jaw_marcel", "jaw_ancient", "jaw_ymir", "jaw_wildmutt"};
     private static final String[] VARIANT_TAGS = {null, "jaw_variant_marcel", "jaw_variant_ancient", "jaw_variant_ymir", "jaw_variant_wildmutt"};
     /** Rastgele çıkan varyantlar (Wildmutt hariç; Wildmutt sadece komut ve panelden). */

@@ -138,6 +138,30 @@ public class Titans {
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
     private static final List<Pending> PENDING = new ArrayList<>();
 
+    /**
+     * Dönüşüm şimşeği uzaktan duyulur: 500 blok içindeki herkese (yakındakiler zaten normal sesi duyar) şimşek ve dönüşüm sesi,
+     * dönüşümün olduğu yönden gelir; uzaklaştıkça kısılır ve boğuklaşır.
+     */
+    public static void distantShiftSound(net.minecraft.server.level.ServerLevel level, double x, double y, double z) {
+        for (ServerPlayer p : level.players()) {
+            double dx = x - p.getX(), dy = y - p.getEyeY(), dz = z - p.getZ();
+            double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dist < 48.0 || dist > 500.0) continue;
+            double k = 12.0 / dist;
+            double sx = p.getX() + dx * k, sy = p.getEyeY() + dy * k, sz = p.getZ() + dz * k;
+            float near = (float) (1.0 - (dist - 48.0) / 452.0); // 1 yakın, 0 en uzak
+            float volume = 0.25F + 0.75F * near;
+            float pitch = 0.55F + 0.3F * near;
+            long seed = level.random.nextLong();
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                    net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER),
+                    net.minecraft.sounds.SoundSource.WEATHER, sx, sy, sz, volume, pitch, seed));
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                    net.minecraft.core.Holder.direct(sound("titan.shift")),
+                    net.minecraft.sounds.SoundSource.HOSTILE, sx, sy, sz, volume * 0.8F, pitch, seed));
+        }
+    }
+
     public static SoundEvent sound(String name) {
         return ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation(KesifBirligi.MODID, name));
     }
@@ -381,9 +405,8 @@ public class Titans {
             beginTransform(e, tagUuid(e, OWNER), 40);
             return;
         }
-        boolean eaten = source.getEntity() instanceof PureTitan || source.getDirectEntity() instanceof PureTitan
-                || e.getVehicle() instanceof PureTitan || EATER.containsKey(e.getUUID()) || EATER_VILLAGER.containsKey(e.getUUID());
-        if (eaten || powersOf(e.getServer(), e.getUUID()).isEmpty() || e.hasEffect(MobEffects.WEAKNESS)) return;
+        // Yenmekte olsa bile (oyuncudaki istemsiz dönüşüm gibi) "kendi dönüşür" ayarlı köylü dönüşüp kurtulur; yorgunsa dönüşemez
+        if (powersOf(e.getServer(), e.getUUID()).isEmpty() || e.hasEffect(MobEffects.WEAKNESS)) return;
         if (KoyluTitan.tryAutoShift(e)) {
             event.setCanceled(true);
             e.setHealth(Math.max(1.0F, e.getHealth()));
@@ -415,13 +438,13 @@ public class Titans {
         // Titan gücü olan köylü öldü: güç sadece yenerek alınır; yenmeden öldüyse güç halefine geçer
         boolean eaten = event.getSource().getEntity() instanceof PureTitan || event.getSource().getDirectEntity() instanceof PureTitan
                 || e.getVehicle() instanceof PureTitan || EATER.containsKey(e.getUUID()) || EATER_VILLAGER.containsKey(e.getUUID());
-        if (isVillagerLike(e) && e.getServer() != null && !eaten && !powersOf(e.getServer(), e.getUUID()).isEmpty()) {
-            // Gücü olan köylü: izni ve dayanıklılığı varsa ölmez, kendi titanına dönüşür (zararsız)
+        if (isVillagerLike(e) && e.getServer() != null && !powersOf(e.getServer(), e.getUUID()).isEmpty()) {
+            // Gücü olan köylü: izni ve dayanıklılığı varsa ölmez, kendi titanına dönüşür (zararsız; yenirken de)
             if (!e.hasEffect(MobEffects.WEAKNESS) && KoyluTitan.tryAutoShift(e)) {
                 event.setCanceled(true);
                 return;
             }
-            successor(e);
+            if (!eaten) successor(e);
         }
     }
 

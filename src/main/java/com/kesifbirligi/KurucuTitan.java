@@ -26,14 +26,27 @@ public class KurucuTitan extends SaldiriTitan {
         return "Kurucu Titan";
     }
 
+    /** Uyanmamış Kurucu varyantı: Frieda'nın Titanı (Spring DAoT modeli, morumsu saç; sadece görünüş). */
+    public static final String FRIEDA_TAG = "founding_variant_frieda";
+
     @Override
     public String modelName() {
-        return "foundingtitan";
+        return attackVariant() == 1 ? "friedatitan" : "foundingtitan";
     }
 
     @Override
     public String textureName() {
-        return "foundingtitan";
+        return modelName();
+    }
+
+    /** Frieda modeli Kurucu Titan'ın animasyonlarını kullanır. */
+    @Override
+    public String animationName() {
+        return attackVariant() == 1 ? "foundingtitan" : modelName();
+    }
+
+    public static int friedaOf(net.minecraft.world.entity.Entity e) {
+        return e.getTags().contains(FRIEDA_TAG) ? 1 : 0;
     }
 
     @Override

@@ -24,6 +24,9 @@ public final class TitanSohbet {
     private static final String[] KURUCU = {"oo", "uh", "aa", "hm", "oh", "o", "h"};
     private static final String[] SAF = {"a", "e", "he", "hi", "uu", "ah", "eh", "ha"};
 
+    /** Titan yazı tipi (assets/kesif_birligi/font/titan.json). */
+    private static final net.minecraft.resources.ResourceLocation FONT = new net.minecraft.resources.ResourceLocation(KesifBirligi.MODID, "titan");
+
     private TitanSohbet() {
     }
 
@@ -50,9 +53,11 @@ public final class TitanSohbet {
         }
         event.setCanceled(true);
         String text = event.getRawText();
-        String said = speaks ? text : babble(text, sounds, p.getRandom());
+        // Anlamsız sesler titanlara özel pürüzlü yazı tipiyle; konuşabilenler normal yazı
+        Component said = speaks ? Component.literal(text)
+                : Component.literal(babble(text, sounds, p.getRandom())).withStyle(style -> style.withFont(FONT));
         p.server.getPlayerList().broadcastSystemMessage(Component.translatable("chat.type.text",
-                Component.literal(name).withStyle(color, ChatFormatting.BOLD), Component.literal(said)), false);
+                Component.literal(name).withStyle(color, ChatFormatting.BOLD), said), false);
     }
 
     /** Titanın rengi: Saldırı yeşil, Zırhlı sarı, Çene koyu kırmızı, Savaş açık mor, Kurucu bedenleri altın. */

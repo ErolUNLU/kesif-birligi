@@ -658,6 +658,8 @@ public class Titans {
         titan.yBodyRot = e.getYRot();
         titan.yHeadRot = e.getYRot();
         titan.setOwner(owner);
+        // Sahibi olan titan doğduğu yerde "Dur" modunda bekler (emri sahibi verir)
+        if (owner != null) titan.setMode(PureTitan.STAY);
         level.addFreshEntity(titan);
 
         if (e instanceof ServerPlayer sp) {

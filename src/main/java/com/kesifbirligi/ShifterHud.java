@@ -150,7 +150,8 @@ public final class ShifterHud {
         ShifterTitan t = ShifterView.piloted();
         if (t == null && KraliyetClient.open() && !KurucuClient.open()) {
             // Kraliyet Emirleri: Kurucu emirleri gibi hotbar'ın üstünde (simgeler çarktakiyle aynı)
-            renderBarAt(g, mc, width, height - 72, -1, new ResourceLocation[9], ROYAL_LABELS, null, new int[9], new int[9]);
+            // Simgeler yazı karakteri: yuvayı dolduracak kadar büyük çizilir
+            renderBarAt(g, mc, width, height - 72, -1, new ResourceLocation[9], ROYAL_LABELS, null, new int[9], new int[9], 1.6F);
             g.drawCenteredString(mc.font, "§4👑 Kraliyet emirleri §8» §7kendi titanların", width / 2, height - 92, 0xFFFFFF);
             return;
         }
@@ -376,6 +377,12 @@ public final class ShifterHud {
 
     private static void renderBarAt(GuiGraphics g, Minecraft mc, int width, int y, int active, ResourceLocation[] icons,
                                     @Nullable String[] labels, @Nullable boolean[] lockedSlots, int[] remaining, int[] total) {
+        renderBarAt(g, mc, width, y, active, icons, labels, lockedSlots, remaining, total, 0.65F);
+    }
+
+    /** labelMax: simgesi olmayan yuvadaki yazının en büyük ölçeği (yazı karakteri simgeler için büyük). */
+    private static void renderBarAt(GuiGraphics g, Minecraft mc, int width, int y, int active, ResourceLocation[] icons,
+                                    @Nullable String[] labels, @Nullable boolean[] lockedSlots, int[] remaining, int[] total, float labelMax) {
         Font font = mc.font;
         int startX = (width - BAR_WIDTH) / 2;
         for (int i = 0; i < 9; i++) {
@@ -413,7 +420,7 @@ public final class ShifterHud {
             String label = labels != null && i < labels.length ? labels[i] : null;
             if (label != null && icon == null) {
                 int raw = font.width(label);
-                float scale = Math.min(0.65F, Math.min(1.0F, 18.0F / raw));
+                float scale = Math.min(labelMax, 18.0F / raw);
                 float tx = slotX + (SLOT_SIZE - raw * scale) / 2.0F, ty = y + (SLOT_SIZE - 9.0F * scale) / 2.0F;
                 g.pose().pushPose();
                 g.pose().translate(tx, ty, 0.0F);

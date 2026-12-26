@@ -1025,10 +1025,29 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         }
     }
 
+    /** Dönüşüm patlamasından korunanlar (oyuncu ve köylü) -> korumanın bittiği oyun zamanı. */
+    static final Map<UUID, Long> BLAST_SAFE = new HashMap<>();
+
+    /** Patlama, savrulma ve düşüş oyuncuyu ve köylüyü öldüremez (3 saniye boyunca can en az 1'de kalır). */
+    public static boolean blastSafe(net.minecraft.world.entity.LivingEntity e) {
+        Long until = BLAST_SAFE.get(e.getUUID());
+        if (until == null) return false;
+        if (e.level().getGameTime() > until) {
+            BLAST_SAFE.remove(e.getUUID());
+            return false;
+        }
+        return true;
+    }
+
     /** DAoT: dönüşüm patlaması (gizlilikte yok). Blok kırma mobGriefing kuralına bağlı. */
     private void shiftExplosion(ServerPlayer player) {
         if (!(level() instanceof ServerLevel sl)) return;
         double cx = getX(), cy = getY() + 3.0, cz = getZ();
+        long safeUntil = sl.getGameTime() + 60;
+        BLAST_SAFE.values().removeIf(t -> t < sl.getGameTime());
+        for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(40.0))) {
+            if (e != player && (e instanceof Player || Titans.isVillagerLike(e))) BLAST_SAFE.put(e.getUUID(), safeUntil);
+        }
         boolean griefing = sl.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
         Level.ExplosionInteraction how = griefing ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.NONE;
         if (griefing) flingShiftExplosionDebris(sl, cx, cy, cz);
@@ -1067,7 +1086,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
                 float dmg = (float) (15.0 * k);
                 if (e instanceof Player) dmg *= 0.3F;
                 living.hurt(damageSources().explosion(this, player), dmg);
-                if (dist < 12.0 && !(e instanceof Player)) living.setSecondsOnFire(5);
+                if (dist < 12.0 && !(e instanceof Player) && !Titans.isVillagerLike(e)) living.setSecondsOnFire(5);
             }
             e.setDeltaMovement(e.getDeltaMovement().add(to.normalize().scale(k * 4.0).add(0.0, k * 1.5, 0.0)));
             e.hurtMarked = true;

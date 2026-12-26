@@ -61,4 +61,16 @@ public class ShifterEvents {
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer p && p.getVehicle() instanceof ShifterTitan) p.stopRiding();
     }
+
+    /** Dönüşüm patlaması oyuncuyu ve köylüyü öldüremez: patlama ve savrulup düşme canı 1'in altına indiremez. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void blastSafe(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
+        net.minecraft.world.entity.LivingEntity e = event.getEntity();
+        if (e.level().isClientSide() || !ShifterTitan.blastSafe(e)) return;
+        var source = event.getSource();
+        boolean blast = source.is(DamageTypeTags.IS_EXPLOSION) || source.is(DamageTypeTags.IS_FALL);
+        if (!blast) return;
+        float max = Math.max(0.0F, e.getHealth() + e.getAbsorptionAmount() - 1.0F);
+        if (event.getAmount() > max) event.setAmount(max);
+    }
 }

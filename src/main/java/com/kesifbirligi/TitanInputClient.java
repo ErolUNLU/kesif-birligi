@@ -30,12 +30,17 @@ public class TitanInputClient {
         p.displayClientMessage(Component.literal(text), true);
     }
 
+    /** Ense (çıkış) halinde belden yukarısı dışarıda: envanter ve eşya atma serbest. */
+    private static boolean blocked(Player p) {
+        return inTitan(p) && !(p.getVehicle() instanceof ShifterTitan t && t.isDismounting());
+    }
+
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
         // Tik başında: oyun Q basışını işlemeden önce yutulur (Ctrl+Q dahil)
         if (event.phase != TickEvent.Phase.START) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !inTitan(mc.player)) return;
+        if (mc.player == null || !blocked(mc.player)) return;
         boolean dropped = false;
         while (mc.options.keyDrop.consumeClick()) dropped = true;
         if (dropped) warn(mc.player, "§7Titandayken eşya atılamaz.");
@@ -44,7 +49,7 @@ public class TitanInputClient {
     @SubscribeEvent
     public static void opening(ScreenEvent.Opening event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !inTitan(mc.player)) return;
+        if (mc.player == null || !blocked(mc.player)) return;
         if (event.getNewScreen() instanceof InventoryScreen || event.getNewScreen() instanceof CreativeModeInventoryScreen) {
             event.setCanceled(true);
             warn(mc.player, "§7Titandayken envanter açılmaz.");

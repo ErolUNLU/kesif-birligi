@@ -112,6 +112,7 @@ public final class Kanama extends MobEffect {
     @SubscribeEvent
     public static void toss(net.minecraftforge.event.entity.item.ItemTossEvent event) {
         if (!(event.getPlayer() instanceof ServerPlayer p) || !inTitan(p)) return;
+        if (p.getVehicle() instanceof ShifterTitan st && st.isDismounting()) return; // ense halinde atılabilir
         net.minecraft.world.item.ItemStack stack = event.getEntity().getItem().copy();
         p.getInventory().add(stack);
         if (stack.isEmpty()) event.setCanceled(true);

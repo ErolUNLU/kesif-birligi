@@ -1036,6 +1036,7 @@ public final class KurucuEmir {
                 sl.playSound(null, t.getX(), t.getY(), t.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.HOSTILE, 4.0F, 0.5F);
             }
             t.releaseHeld();
+            Titans.originDied(t); // buharlaşan titanın içindeki köylü de ölür
             t.discard();
             s.controlled.remove(id);
             count++;

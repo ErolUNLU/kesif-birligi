@@ -61,6 +61,7 @@
   "subtitles.kesif_birligi.odm.reeling": "Makara dönüyor",
   "item.kesif_birligi.odm_boots": "Manevra Botları",
   "item.kesif_birligi.zekes_glasses": "Zeke'nin Gözlüğü",
+  "death.attack.kesif_birligi.pure_titan_death": "%1$s saf titan olarak öldü",
   "death.attack.kesif_birligi.titan": "%1$s, bir %2$s tarafından yendi",
   "death.attack.kesif_birligi.titan.item": "%1$s, bir %2$s tarafından yendi",
   "death.attack.kesif_birligi.titan.player": "%1$s bir titan tarafından yendi",

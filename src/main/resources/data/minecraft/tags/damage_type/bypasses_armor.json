@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "kesif_birligi:titan",
-    "kesif_birligi:titan_owned"
+    "kesif_birligi:titan_owned",
+    "kesif_birligi:pure_titan_death"
   ]
 }

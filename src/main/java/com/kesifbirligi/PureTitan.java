@@ -1580,6 +1580,7 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
             sl.playSound(null, getX(), getY(), getZ(), Titans.sound("titan.steam"), SoundSource.HOSTILE, 3.0F, 1.0F);
             allowDismount = true;
             Titans.titanDied(this);
+            Titans.originDied(this); // içindeki köylü de ölür (MCA'da ölü, mezar taşı)
             ejectPassengers();
             setHeld(-1);
         }

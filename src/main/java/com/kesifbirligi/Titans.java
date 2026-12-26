@@ -717,6 +717,22 @@ public class Titans {
         }
     }
 
+    /**
+     * Saf titan öldü (ensesi kesildi, öldürüldü, buharlaştırıldı): içinde saklanan köylü de ölür. Köylü bir anlığına aynı
+     * kimlikle geri getirilip öldürülür; böylece MCA kendi ölüm işlemini yapar (aile ağacında ölü, aileye haber, mezar taşı).
+     */
+    public static void originDied(PureTitan titan) {
+        if (!(titan.level() instanceof ServerLevel level) || titan.origin() == null) return;
+        LivingEntity villager = restoreOrigin(titan, level);
+        titan.setOrigin(null);
+        if (villager == null) return;
+        villager.setInvisible(true);
+        if (!level.addFreshEntity(villager)) return;
+        var types = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
+        villager.hurt(new net.minecraft.world.damagesource.DamageSource(types.getHolderOrThrow(KesifBirligi.PURE_TITAN_DEATH)), Float.MAX_VALUE);
+        if (villager.isAlive()) villager.kill();
+    }
+
     /** Titanda saklanan köylüyü aynı kimlikle geri getirir (yoksa null). */
     @Nullable
     private static LivingEntity restoreOrigin(PureTitan titan, ServerLevel level) {

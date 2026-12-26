@@ -32,6 +32,10 @@ public class KesifBirligi {
     public static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> TITAN_OWNED_DAMAGE =
             net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,
                     new net.minecraft.resources.ResourceLocation(MODID, "titan_owned"));
+    /** Saf titan olarak ölen köylünün ölümü (ölüm mesajı: "X saf titan olarak öldü"). */
+    public static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> PURE_TITAN_DEATH =
+            net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,
+                    new net.minecraft.resources.ResourceLocation(MODID, "pure_titan_death"));
 
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
     public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, MODID);

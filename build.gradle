@@ -5,8 +5,8 @@ plugins {
 }
 
 group = 'com.kesifbirligi'
-version = '1.0'
-base { archivesName = 'Kesif-Birligi' }
+version = '2.9'
+base { archivesName = 'kesif-birligi-1.20.1' }
 repositories {
     mavenCentral()
     maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }

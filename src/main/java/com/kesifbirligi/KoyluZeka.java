@@ -64,6 +64,7 @@ final class KoyluZeka {
     private int react, gap, combo = 3, pause, abilityTimer = 60, guardTicks, grabTicks, followUp, followSlot, protectTicks,
             spinTicks, chargeHold, breachTicks, ctTicks, blindTimer, crouchTicks, tossWait;
     private boolean stance, stanceRolled, retreating;
+    private int grabRetry;
     private int retreatTicks, lastReadId = -1, lastReadStart = Integer.MIN_VALUE;
 
     KoyluZeka(ShifterTitan titan) {
@@ -282,8 +283,10 @@ final class KoyluZeka {
         }
 
         // ---- Geri çekilme ----
-        if (!retreating && target != null && d > 0 && hp < RETREAT[d] && !t.staminaTooLow() && !commit && cmd == 0) startRetreat(target, d);
-        if (retreating && (++retreatTicks > 1200 || hp >= 0.5F || t.staminaTooLow() || commit || cmd != 0)) retreating = false;
+        // Sadece zarar verebilecek bir titandan çekilir; tehdit gidince ya da hedef yorgun düşünce hemen bırakır
+        boolean danger = dangerous(target) && !eatable(target, cfg);
+        if (!retreating && danger && d > 0 && hp < RETREAT[d] && !t.staminaTooLow() && !commit && cmd == 0) startRetreat(target, d);
+        if (retreating && (!danger || ++retreatTicks > 1200 || hp >= 0.5F || t.staminaTooLow() || commit || cmd != 0)) retreating = false;
         boolean cornered = retreating && target != null && (edge < reach * 0.8 || stuckCount >= 2);
         boolean fight = target != null && (!retreating || cornered);
 
@@ -662,6 +665,22 @@ final class KoyluZeka {
 
     private void combat(ServerLevel sl, KoyluTitan.Settings cfg, LivingEntity target, boolean inReach, double edge, float hp, int d,
                         int[] tp, long now) {
+        // Yorgun düşmüş titan kullanıcısı: hiç vurmaz, alan yeteneği kullanmaz; yanına gidip tutar (tutunca yer)
+        if (eatable(target, cfg)) {
+            setCrouch(false);
+            if (stance) {
+                stance = false;
+                if (guardTicks <= 0) t.aiGuard(false);
+            }
+            if (!t.isGrabbing() && !t.isTitanAttacking() && --grabRetry <= 0 && edge < 10.0 && frontDot(target) > 0.5) {
+                grabRetry = 10;
+                try {
+                    t.aiGrab();
+                } catch (RuntimeException ignored) {
+                }
+            }
+            return;
+        }
         boolean titan = target instanceof ShifterTitan;
         // Saldırı okuma: menzildeki düşman titan vuruşa başlayınca vuruş inmeden korunur
         if (!t.isGrabbing()) readAttacks(cfg, tp);
@@ -957,7 +976,13 @@ final class KoyluZeka {
         }
     }
 
-    private boolean eatable(LivingEntity l, KoyluTitan.Settings cfg) {
+    /** Zarar verebilecek bir titan (yenik düşmemiş titan kullanıcısı ya da saf titan). */
+    private static boolean dangerous(@Nullable LivingEntity e) {
+        return e instanceof ShifterTitan st && !st.isDefeated() && !st.isDismounting() || e instanceof PureTitan;
+    }
+
+    private boolean eatable(@Nullable LivingEntity l, KoyluTitan.Settings cfg) {
+        if (l == null) return false;
         MinecraftServer server = t.getServer();
         if (server == null || Titans.powersOf(server, l.getUUID()).isEmpty()) return false;
         MobEffectInstance weak = l.getEffect(MobEffects.WEAKNESS);

@@ -239,7 +239,7 @@ public final class AdminPanelClient {
                 take.active = has;
                 addRenderableWidget(take);
                 boolean hasVariants = r.power() == TitanPowers.Power.CENE.ordinal() || r.power() == TitanPowers.Power.KURUCU.ordinal()
-                        || r.power() == TitanPowers.Power.SAVAS_CEKICI.ordinal();
+                        || r.power() == TitanPowers.Power.SAVAS_CEKICI.ordinal() || r.power() == TitanPowers.Power.ZIRHLI.ordinal();
                 Button variant = Button.builder(Component.literal("Varyant"), b -> send(AdminPanel.VARIANT, r.power(), null, null))
                         .bounds(x + 2 * (bw + 2), by, bw, 18).build();
                 // Köylü sahibinde de çalışır (Kurucu köylünün varyantı yok)

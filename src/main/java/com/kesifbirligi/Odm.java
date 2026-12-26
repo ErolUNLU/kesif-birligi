@@ -86,6 +86,14 @@ public class Odm {
         setGear(harness, gear);
     }
 
+    /** Kükremeyle donan (Yavaşlık X): kıpırdayamaz, Manevra kullanamaz. */
+    public static final int FREEZE_AMPLIFIER = 9;
+
+    public static boolean frozen(Player p) {
+        net.minecraft.world.effect.MobEffectInstance slow = p.getEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN);
+        return slow != null && slow.getAmplifier() >= FREEZE_AMPLIFIER;
+    }
+
     /** Titanı yenik düşmüş, yorgun (Halsizlik V): Manevra kullanamaz. */
     public static boolean exhausted(Player p) {
         net.minecraft.world.effect.MobEffectInstance weak = p.getEffect(net.minecraft.world.effect.MobEffects.WEAKNESS);

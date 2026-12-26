@@ -111,6 +111,7 @@ public final class AdminPanel {
             return v >= 0 && v < JawTitan.VARIANT_IDS.length ? JawTitan.VARIANT_IDS[v] : JawTitan.VARIANT_IDS[0];
         }
         if (pw == TitanPowers.Power.KURUCU) return holder.getTags().contains(KurucuEmir.YMIR_TAG) ? "ymir" : "eren";
+        if (pw == TitanPowers.Power.ZIRHLI) return ZirhliTitan.VARIANT_IDS[ZirhliTitan.variantOf(holder)];
         if (pw == TitanPowers.Power.SAVAS_CEKICI) {
             if (holder instanceof ServerPlayer sp && SavasCekiciTitan.awakenedFounder(sp)) return "iii (Kurucu)";
             return SavasCekiciTitan.VARIANT_IDS[SavasCekiciTitan.variantOf(holder)];
@@ -245,6 +246,8 @@ public final class AdminPanel {
                     JawTitan.setVariantTag(e, next);
                 } else if (pw == TitanPowers.Power.SAVAS_CEKICI) {
                     SavasCekiciTitan.setVariantTag(e, 1 - SavasCekiciTitan.variantOf(e));
+                } else if (pw == TitanPowers.Power.ZIRHLI) {
+                    ZirhliTitan.setVariantTag(e, 1 - ZirhliTitan.variantOf(e));
                 } else if (pw == TitanPowers.Power.KURUCU) {
                     if (e.getTags().contains(KurucuEmir.YMIR_TAG)) e.removeTag(KurucuEmir.YMIR_TAG);
                     else e.addTag(KurucuEmir.YMIR_TAG);

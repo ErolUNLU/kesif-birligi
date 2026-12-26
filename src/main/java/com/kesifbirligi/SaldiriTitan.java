@@ -443,6 +443,7 @@ public class SaldiriTitan extends ShifterTitan {
         entityData.set(ROARING, true);
         roarTicks = ROAR_TICKS;
         level().playSound(null, getX(), getEyeY(), getZ(), Titans.sound("shifter.attack_roar"), SoundSource.HOSTILE, 8.0F, 1.0F);
+        roarFreeze();
     }
 
     @Override

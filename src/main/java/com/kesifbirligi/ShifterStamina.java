@@ -107,12 +107,18 @@ public class ShifterStamina {
             float stamina = get(p);
             MobEffectInstance regen = p.getEffect(MobEffects.REGENERATION);
             boolean healing = regen != null && regen.isAmbient() && p.getHealth() < p.getMaxHealth();
-            if (p.getVehicle() instanceof ShifterTitan titan && titan.isShifter(p)) {
+            // Kendi titanı: içindeyse o, başka titanı kontrol ediyorsa boş bekleyen bedeni
+            ShifterTitan body = p.getVehicle() instanceof ShifterTitan ridden && ridden.isShifter(p) && !ridden.isPuppet(p)
+                    ? ridden : ShifterTitan.awayBody(p);
+            boolean puppeting = p.getVehicle() instanceof ShifterTitan pt && pt.isPuppet(p);
+            if (body != null) {
                 // Titan halinde dayanıklılık erir (eğilince yarısı); bitince titan yenik düşer (DAoT)
                 float drain = ShifterTitan.STAMINA_DRAIN;
-                if (titan.isTitanCrouching()) drain *= 0.5F;
+                if (body.isTitanCrouching()) drain *= 0.5F;
                 stamina = Math.max(0.0F, stamina - drain);
-                if (stamina <= 0.0F && !titan.isDefeated()) titan.defeat();
+                if (stamina <= 0.0F && !body.isDefeated()) body.defeat();
+            } else if (puppeting) {
+                // Köylü titanını kontrol ederken kendi dayanıklılığı değişmez
             } else if (healing) {
                 stamina = Math.max(0.0F, stamina - 0.12F);
             } else {

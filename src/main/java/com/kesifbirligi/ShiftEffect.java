@@ -254,6 +254,7 @@ public class ShiftEffect {
                 titan.yBodyRot = yaw;
                 titan.setYHeadRot(yaw);
                 titan.setTransformTicks(80);
+                titan.setVariant(ZirhliTitan.variantOf(p));
                 if (founding) titan.setCrossFlag(ShifterTitan.FOUNDING_BODY, true);
                 level.addFreshEntity(titan);
                 p.stopRiding();

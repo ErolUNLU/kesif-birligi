@@ -129,6 +129,11 @@ public class OdmClient {
         tickRemoteSounds(mc);
         tickFov(player);
         if (player == null || mc.isPaused()) return;
+        // Kükremeyle donan yerinden kıpırdayamaz, zıplayamaz (havadaysa düşer)
+        if (Odm.frozen(player) && !player.isCreative() && !player.isSpectator()) {
+            Vec3 v = player.getDeltaMovement();
+            player.setDeltaMovement(0.0, Math.min(0.0, v.y), 0.0);
+        }
 
         if (!Odm.wearsGear(player) || player.isSpectator()) {
             boosting = false;
@@ -143,13 +148,13 @@ public class OdmClient {
             return;
         }
         // Titanı yenik düşüp yorgun kalan Manevra kullanamaz: takılı teller kopar, kanca atılamaz, gaz verilemez
-        if (Odm.exhausted(player)) {
+        if (Odm.exhausted(player) || Odm.frozen(player)) {
             boolean hadHooks = LEFT.active || RIGHT.active;
             boolean pressing = ClientSetup.LEFT_HOOK.isDown() || ClientSetup.RIGHT_HOOK.isDown();
             if (hadHooks || boosting) stopAllLocal();
             boosting = false;
             clearHooks();
-            if ((hadHooks || pressing) && System.currentTimeMillis() > warningEnd) warn("Çok yorgunsun, Manevra kullanamazsın!", 1500);
+            if ((hadHooks || pressing) && System.currentTimeMillis() > warningEnd) warn(Odm.frozen(player) ? "Kükremeyle donup kaldın!" : "Çok yorgunsun, Manevra kullanamazsın!", 1500);
             sync(player);
             return;
         }

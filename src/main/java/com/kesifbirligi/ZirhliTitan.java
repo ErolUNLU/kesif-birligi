@@ -110,6 +110,10 @@ public class ZirhliTitan extends ShifterTitan {
     private static final EntityDataAccessor<Boolean> LEGS_SHATTERED = SynchedEntityData.defineId(ZirhliTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> CT_ACTIVE = SynchedEntityData.defineId(ZirhliTitan.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> CT_USED = SynchedEntityData.defineId(ZirhliTitan.class, EntityDataSerializers.BOOLEAN);
+    /** Varyant: 0 normal, 1 Kara Zırhlı (sadece doku). */
+    private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(ZirhliTitan.class, EntityDataSerializers.INT);
+    public static final String[] VARIANT_IDS = {"normal", "kara"};
+    public static final String KARA_TAG = "armored_variant_kara";
     private static final EntityDataAccessor<Integer> STOMP_CD = SynchedEntityData.defineId(ZirhliTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> KICK_CD = SynchedEntityData.defineId(ZirhliTitan.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> HEAVY_CD = SynchedEntityData.defineId(ZirhliTitan.class, EntityDataSerializers.INT);
@@ -168,6 +172,7 @@ public class ZirhliTitan extends ShifterTitan {
         entityData.define(LEGS_SHATTERED, false);
         entityData.define(CT_ACTIVE, false);
         entityData.define(CT_USED, false);
+        entityData.define(VARIANT, 0);
         entityData.define(STOMP_CD, 0);
         entityData.define(KICK_CD, 0);
         entityData.define(HEAVY_CD, 0);
@@ -189,10 +194,41 @@ public class ZirhliTitan extends ShifterTitan {
     @Override
     public String textureName() {
         boolean legs = isLegsShattered(), nape = isNapeShattered();
-        if (legs && nape) return "armoredtitan_bothshatter";
-        if (legs) return "armoredtitan_legshatter";
-        if (nape) return "armoredtitan_napeshatter";
-        return "armoredtitan";
+        String base = variant() == 1 ? "armoredtitan_kara" : "armoredtitan";
+        if (legs && nape) return base + "_bothshatter";
+        if (legs) return base + "_legshatter";
+        if (nape) return base + "_napeshatter";
+        return base;
+    }
+
+    public int variant() {
+        return Math.max(0, Math.min(VARIANT_IDS.length - 1, entityData.get(VARIANT)));
+    }
+
+    public void setVariant(int variant) {
+        entityData.set(VARIANT, Math.max(0, Math.min(VARIANT_IDS.length - 1, variant)));
+    }
+
+    /** Oyuncu ya da köylünün seçili varyantı (etiketinde saklanır). */
+    public static int variantOf(Entity e) {
+        return e.getTags().contains(KARA_TAG) ? 1 : 0;
+    }
+
+    public static void setVariantTag(Entity e, int variant) {
+        if (variant == 1) e.addTag(KARA_TAG);
+        else e.removeTag(KARA_TAG);
+    }
+
+    @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("ArmoredVariant", variant());
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("ArmoredVariant")) setVariant(tag.getInt("ArmoredVariant"));
     }
 
     @Override

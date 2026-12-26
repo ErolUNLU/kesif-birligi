@@ -210,6 +210,7 @@ public final class KoyluTitan extends SavedData {
         titan.setYHeadRot(yaw);
         titan.setTransformTicks(80);
         if (titan instanceof JawTitan jaw) jaw.setVariant(JawTitan.variantOf(v));
+        if (titan instanceof ZirhliTitan armored) armored.setVariant(ZirhliTitan.variantOf(v));
         boolean cocoon = false;
         if (titan instanceof SavasCekiciTitan wh) {
             // Panelden ense seçildiyse köylü ensede durur; varsayılan koza (oyuncudaki gibi)

@@ -303,6 +303,7 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
         if (slot == 1) {
             screamTicks = SCREAM_TICKS;
             entityData.set(SCREAMING, true);
+            roarFreeze();
         } else {
             int num = slot == 2 ? SMASH_NUM : PUNCH_NUM;
             beginAttack(num, attackTicks(num));

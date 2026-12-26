@@ -420,6 +420,32 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     protected void roarInput() {
     }
 
+    /** Kükremede donma (Titan Upgrade eklentisindeki gibi): 40 blok, 2 saniye, 30 saniye bekleme. */
+    public static final int ROAR_FREEZE_TICKS = 40, ROAR_FREEZE_COOLDOWN = 600;
+    private static final double ROAR_FREEZE_RANGE = 40.0;
+    private static final Map<UUID, Long> ROAR_FREEZE_READY = new HashMap<>();
+
+    /** Kükreme: yakındaki insanlar (oyuncular, köylüler, küçük canlılar) donar; titanlar etkilenmez. */
+    protected void roarFreeze() {
+        if (!(level() instanceof ServerLevel sl)) return;
+        UUID key = getShifter() != null ? getShifter() : getUUID();
+        long now = sl.getGameTime();
+        Long ready = ROAR_FREEZE_READY.get(key);
+        if (ready != null && now < ready) return; // bekleme dolmadı: sadece ses ve animasyon
+        ROAR_FREEZE_READY.put(key, now + ROAR_FREEZE_COOLDOWN);
+        double range = ROAR_FREEZE_RANGE + getBbWidth() / 2.0;
+        for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(range))) {
+            if (e == this || e instanceof ShifterTitan || e instanceof PureTitan || isShifter(e) || e.getVehicle() == this) continue;
+            if (e.getVehicle() instanceof ShifterTitan || e.getVehicle() instanceof PureTitan || Titans.inTitanForm(e)) continue;
+            if (e instanceof Player pl && (pl.isCreative() || pl.isSpectator())) continue;
+            if (Dokunulmaz.blocks(e, this) || e.distanceTo(this) > range) continue;
+            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ROAR_FREEZE_TICKS, Odm.FREEZE_AMPLIFIER, false, false, true));
+            e.setDeltaMovement(0.0, Math.min(0.0, e.getDeltaMovement().y), 0.0);
+            e.hurtMarked = true;
+            if (e instanceof ServerPlayer sp) sp.displayClientMessage(Component.literal("§c§lKükremeyle donup kaldın!"), true);
+        }
+    }
+
     /** Çıkış duruşunda binicinin ayak hizası (null: riderHeight/riderForward ile). */
     @Nullable
     protected Vec3 dismountRiderPos(Entity rider) {
@@ -1069,6 +1095,8 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         }
         if (!(passenger instanceof ServerPlayer p) || !isShifter(p)) return;
         if (isVillagerTitan()) return;
+        // Başka bir titanı kontrol etmeye gitti: beden boş bekler, tamamen inmiş sayılmaz
+        if (p.getUUID().equals(awayRider)) return;
         releaseGrab();
         // Tamamen indi: beden boş kalır, 60 saniyede buharlaşır
         ShifterMarks.fullyDismounted(p, this);
@@ -2111,6 +2139,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             return;
         }
         serverTick();
+        tickAway();
         if (isVillagerTitan() && level() instanceof ServerLevel vsl) tickVillager(vsl);
     }
 
@@ -2367,6 +2396,63 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     boolean aiBack;
     /** Köylü titanının yapay zekâsı (hedef, hareket, dövüş). */
     final KoyluZeka zeka = new KoyluZeka(this);
+    /** Kontrol etmeye giden titan kullanıcısının boş bekleyen kendi titanı. */
+    private static final Map<UUID, ShifterTitan> AWAY = new HashMap<>();
+    /** Bu beden kimi bekliyor (başka titanı kontrol eden sahibi). */
+    @Nullable UUID awayRider;
+    private int awayCheck;
+
+    /** Kontrol eden kişinin bekleyen kendi titanı (dayanıklılık için). */
+    @Nullable
+    public static ShifterTitan awayBody(ServerPlayer p) {
+        ShifterTitan t = AWAY.get(p.getUUID());
+        return t != null && t.isAlive() && !t.isRemoved() && p.getUUID().equals(t.awayRider) ? t : null;
+    }
+
+    /** Kontrolden çıkınca kendi titanının içine geri girer. */
+    private static void returnHome(ServerPlayer p, ShifterTitan home) {
+        if (p.isPassenger()) p.stopRiding();
+        AWAY.remove(p.getUUID());
+        home.awayRider = null;
+        if (p.level() != home.level() && home.level() instanceof ServerLevel hl) {
+            p.teleportTo(hl, home.getX(), home.getY() + 2.0, home.getZ(), home.getYRot(), 0.0F);
+        } else {
+            p.teleportTo(home.getX(), home.getY() + 2.0, home.getZ());
+        }
+        p.fallDistance = 0.0F;
+        if (p.startRiding(home, true)) {
+            p.setInvisible(true);
+        } else {
+            p.setInvisible(false);
+        }
+        AbilityLoadout.sync(p);
+    }
+
+    /** Bekleyen beden: sahibi oyundan çıktıysa ya da öldüyse beden boşalır (eskisi gibi buharlaşır). */
+    private void tickAway() {
+        if (awayRider == null || ++awayCheck % 20 != 0 || getServer() == null) return;
+        ServerPlayer ap = getServer().getPlayerList().getPlayer(awayRider);
+        if (ap != null && ap.isAlive() && ap.getVehicle() instanceof ShifterTitan st && st.isPuppet(ap)) return;
+        AWAY.remove(awayRider);
+        awayRider = null;
+        if (ap != null && ap.isAlive() && isShifter(ap)) {
+            returnHome(ap, this);
+            return;
+        }
+        releaseGrab();
+        onFullDismount();
+        setShifter(null);
+        setFlag(DISMOUNTING, isDefeated());
+        setFlag(INCAPACITATED, false);
+        setFlag(MOVING, false);
+        setFlag(ATTACKING, false);
+        despawnAt = level().getGameTime() + DESPAWN_TICKS;
+        if (bossBar != null) {
+            bossBar.removeAllPlayers();
+            bossBar = null;
+        }
+    }
+
     /** Kuklanın kontrolden önceki yeri (çıkınca oraya döner). */
     @Nullable private Vec3 puppetReturn;
     @Nullable private net.minecraft.resources.ResourceKey<Level> puppetReturnLevel;
@@ -2515,6 +2601,13 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             admin.displayClientMessage(Component.literal("§c✖ Bu titanı şu an başka biri kontrol ediyor."), true);
             return;
         }
+        // Kendi titanındaysa: beden onu bekler, çıkınca içine geri döner
+        ShifterTitan home = null;
+        if (admin.getVehicle() instanceof ShifterTitan own && own != this && own.isShifter(admin) && !own.isPuppet(admin) && !own.isVillagerTitan()) {
+            home = own;
+            own.awayRider = admin.getUUID();
+            AWAY.put(admin.getUUID(), own);
+        }
         if (admin.getVehicle() != null) admin.stopRiding();
         // Çıkınca dönülecek yer
         puppetReturn = admin.position();
@@ -2525,6 +2618,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         entityData.set(PUPPET, Optional.of(admin.getUUID()));
         if (!admin.startRiding(this, true)) {
             entityData.set(PUPPET, Optional.empty());
+            if (home != null) returnHome(admin, home);
             return;
         }
         admin.setInvisible(true);
@@ -2539,7 +2633,14 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         ServerPlayer p = getServer() != null ? getServer().getPlayerList().getPlayer(id) : null;
         if (p != null && p.getVehicle() == this) p.stopRiding(); // removePassenger kuklayı temizler
         entityData.set(PUPPET, Optional.empty());
-        if (p != null) {
+        ShifterTitan home = p != null ? AWAY.get(p.getUUID()) : null;
+        if (p != null && home != null && home.isAlive() && !home.isRemoved() && p.getUUID().equals(home.awayRider)) {
+            returnHome(p, home);
+        } else if (p != null) {
+            if (home != null) {
+                AWAY.remove(p.getUUID());
+                home.awayRider = null;
+            }
             p.setInvisible(false);
             // Kontrol etmeye başladığı yere döner
             ServerLevel back = puppetReturnLevel != null && getServer() != null ? getServer().getLevel(puppetReturnLevel) : null;
@@ -2663,6 +2764,24 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     }
 
     // ---------- Diğer ----------
+
+    /** Titanlar suda yavaşlamaz ve yüzmez: dibe basıp karadaki gibi yürür. */
+    @Override
+    public boolean isAffectedByFluids() {
+        return false;
+    }
+
+    /** Akıntı titanı sürüklemez. */
+    @Override
+    public boolean isPushedByFluid() {
+        return false;
+    }
+
+    /** Suyun altında kalan titan boğulmaz. */
+    @Override
+    public boolean canBreatheUnderwater() {
+        return true;
+    }
 
     @Override
     protected void registerGoals() {

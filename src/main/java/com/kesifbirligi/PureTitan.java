@@ -139,7 +139,23 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         setId(getId());
         setPersistenceRequired();
         applyKind();
+        // Yol bulurken sudan kaçınmaz (suda karadaki gibi yürür)
+        setPathfindingMalus(net.minecraft.world.level.pathfinder.BlockPathTypes.WATER, 0.0F);
+        setPathfindingMalus(net.minecraft.world.level.pathfinder.BlockPathTypes.WATER_BORDER, 0.0F);
     }
+
+    /** Titanlar suda yavaşlamaz ve yüzmez: dibe basıp karadaki gibi yürür. */
+    @Override
+    public boolean isAffectedByFluids() {
+        return false;
+    }
+
+    /** Suyun altında kalan titan boğulmaz. */
+    @Override
+    public boolean canBreatheUnderwater() {
+        return true;
+    }
+
 
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()

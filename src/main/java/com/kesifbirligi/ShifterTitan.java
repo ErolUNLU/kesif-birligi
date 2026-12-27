@@ -2487,15 +2487,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             // Buharlaşma: beden kararır, buhar giderek yoğunlaşır, sonunda yere gömülür (istemcide çizilir)
             int decay = (int) Math.max(0L, Math.min(1000L, 1000L - (despawnAt - level().getGameTime()) * 1000L / despawnTicks()));
             if (entityData.get(DECAY) != decay) entityData.set(DECAY, decay);
-            int every = decay > 700 ? 1 : decay > 350 ? 2 : 4;
-            if (tickCount % every == 0) {
-                int count = 3 + decay / 120;
-                double spread = getBbWidth() * 0.5 + 0.8;
-                sl.sendParticles(ParticleTypes.CLOUD, getX(), getY() + visualHeight() * random.nextFloat(), getZ(), count,
-                        spread, visualHeight() * 0.25, spread, 0.03);
-                if (decay > 500) sl.sendParticles(ParticleTypes.WHITE_ASH, getX(), getY() + visualHeight() * random.nextFloat(), getZ(),
-                        count, spread, visualHeight() * 0.25, spread, 0.02);
-            }
+            decaySteam(sl, decay);
             if (level().getGameTime() >= despawnAt) {
                 discard();
                 return;
@@ -2576,6 +2568,37 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             case 12 -> roarInput();
             default -> {
             }
+        }
+    }
+
+    /**
+     * Boş beden eriyor: bedenin her yerinden büyük buhar bulutları yükselir. Miktar boyla ve erimeyle artar;
+     * uzaktan da görünsün diye 160 bloğa kadar herkese zorla gönderilir. Arada tıslama sesi.
+     */
+    private void decaySteam(ServerLevel sl, int decay) {
+        int every = decay > 700 ? 1 : decay > 350 ? 2 : 3;
+        if (tickCount % every != 0) return;
+        double h = Math.max(2.0, visualHeight());
+        double spread = getBbWidth() * 0.5 + 0.6;
+        int count = (int) Math.min(36, (2.0 + h / 5.0) * (1.0 + decay / 350.0));
+        double bottom = decay > 800 ? 0.0 : 0.05;
+        for (ServerPlayer sp : sl.players()) {
+            if (sp.distanceToSqr(this) > 160.0 * 160.0) continue;
+            for (int i = 0; i < count; i++) {
+                double x = getX() + (random.nextDouble() * 2.0 - 1.0) * spread;
+                double y = getY() + h * (bottom + random.nextDouble() * (1.0 - bottom));
+                double z = getZ() + (random.nextDouble() * 2.0 - 1.0) * spread;
+                sl.sendParticles(sp, KesifBirligi.COLOSSAL_BODY_STEAM.get(), true, x, y, z, 0,
+                        (random.nextDouble() - 0.5) * 0.04, 0.05 + random.nextDouble() * 0.08, (random.nextDouble() - 0.5) * 0.04, 1.0);
+            }
+            if (decay > 500) {
+                sl.sendParticles(sp, ParticleTypes.WHITE_ASH, true, getX(), getY() + h * random.nextFloat(), getZ(),
+                        count, spread, h * 0.25, spread, 0.02);
+            }
+        }
+        if (tickCount % 30 == 0) {
+            sl.playSound(null, getX(), getY() + h * 0.5, getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.HOSTILE,
+                    1.2F + decay / 1000.0F, 0.6F + random.nextFloat() * 0.2F);
         }
     }
 

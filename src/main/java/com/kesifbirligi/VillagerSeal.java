@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -33,14 +34,18 @@ import java.util.concurrent.ConcurrentHashMap;
  * Evlenemez: başka bir köylüyle evlenirse evlilik hemen geri alınır (MCA'ya dışarıdan, yansımayla dokunur;
  * MCA'nın yapısı değişirse sadece bu kısıt kendini kapatır). Meslek alamaz: mesleği her saniye düşer.
  * Eller boş: eline konan her şey (kalkan, silah, yas çiçeği) kaldırılır.
+ * Büyümesin: çocuk köylünün yaşı donar; sadece kendiliğinden yavaş büyüme geri alınır, düzenleyici ya da komutla
+ * bir anda yapılan yaş değişikliği yeni donmuş yaş olarak kabul edilir.
  * Sadece işaretli ve yüklü köylülere bakılır.
  */
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public final class VillagerSeal {
     private VillagerSeal() {}
 
-    public static final int NO_MARRIAGE = 1, NO_JOB = 2, EMPTY_HANDS = 4;
-    private static final String TAG = "kb_seal", FLAGS = "Flags", KEEP_PARTNER = "KeepPartner";
+    public static final int NO_MARRIAGE = 1, NO_JOB = 2, EMPTY_HANDS = 4, NO_GROWTH = 8;
+    private static final String TAG = "kb_seal", FLAGS = "Flags", KEEP_PARTNER = "KeepPartner", AGE = "Age";
+    /** 5 tikte bundan fazla büyüdüyse kasıtlı değişiklik sayılır (kendiliğinden büyüme tik başına 1). */
+    private static final int NATURAL_STEP = 100;
 
     /** Yüklü işaretli köylüler. */
     private static final Map<UUID, LivingEntity> MARKED = new ConcurrentHashMap<>();
@@ -69,7 +74,7 @@ public final class VillagerSeal {
         if (p == null || !(p.getMainHandItem().getItem() instanceof VillagerSealItem || p.getOffhandItem().getItem() instanceof VillagerSealItem)) return;
         Entity e = p.serverLevel().getEntity(entityId);
         if (!(e instanceof LivingEntity v) || !Titans.isMcaVillager(v) || p.distanceToSqr(v) > 12.0 * 12.0) return;
-        flags &= NO_MARRIAGE | NO_JOB | EMPTY_HANDS;
+        flags &= NO_MARRIAGE | NO_JOB | EMPTY_HANDS | NO_GROWTH;
         CompoundTag tag = v.getPersistentData().getCompound(TAG);
         int old = tag.getInt(FLAGS);
         tag.putInt(FLAGS, flags);
@@ -80,6 +85,8 @@ public final class VillagerSeal {
             else tag.remove(KEEP_PARTNER);
         }
         if ((flags & NO_MARRIAGE) == 0) tag.remove(KEEP_PARTNER);
+        if ((flags & NO_GROWTH) != 0 && (old & NO_GROWTH) == 0 && v instanceof AgeableMob a) tag.putInt(AGE, a.getAge());
+        if ((flags & NO_GROWTH) == 0) tag.remove(AGE);
         if (flags == 0) v.getPersistentData().remove(TAG);
         else v.getPersistentData().put(TAG, tag);
         if (flags != 0) MARKED.put(v.getUUID(), v);
@@ -122,6 +129,7 @@ public final class VillagerSeal {
             if (!v.getMainHandItem().isEmpty()) v.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
             if (!v.getOffhandItem().isEmpty()) v.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
         }
+        if ((f & NO_GROWTH) != 0 && v instanceof AgeableMob a) freezeAge(v, a);
         if (!full) return;
         if ((f & NO_JOB) != 0 && v instanceof Villager villager) {
             if (villager.getVillagerData().getProfession() != VillagerProfession.NONE) {
@@ -133,6 +141,20 @@ public final class VillagerSeal {
             villager.getBrain().eraseMemory(MemoryModuleType.POTENTIAL_JOB_SITE);
         }
         if ((f & NO_MARRIAGE) != 0) undoMarriage(v);
+    }
+
+    private static void freezeAge(LivingEntity v, AgeableMob a) {
+        CompoundTag tag = v.getPersistentData().getCompound(TAG);
+        int cur = a.getAge();
+        if (!tag.contains(AGE)) {
+            tag.putInt(AGE, cur);
+            return;
+        }
+        int keep = tag.getInt(AGE);
+        if (cur == keep) return;
+        // Çocukken biraz büyüdüyse geri al; büyük sıçrama ya da küçülme düzenleyiciden gelir, yeni yaş olur
+        if (keep < 0 && cur > keep && cur - keep <= NATURAL_STEP) a.setAge(keep);
+        else tag.putInt(AGE, cur);
     }
 
     // ---------- Evlilik (MCA, yansımayla) ----------

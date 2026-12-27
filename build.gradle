@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'com.kesifbirligi'
-version = '2.9.2'
+version = '2.9.3'
 base { archivesName = 'kesif-birligi-1.20.1' }
 repositories {
     mavenCentral()

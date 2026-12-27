@@ -17,6 +17,6 @@ public class VillagerSealItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
-        tip.add(Component.literal("§7Bir köylüye sağ tıkla: evlilik, meslek ve el eşyası kısıtları."));
+        tip.add(Component.literal("§7Bir köylüye sağ tıkla: evlilik, meslek, el eşyası ve büyüme kısıtları."));
     }
 }

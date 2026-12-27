@@ -6,7 +6,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** Köylü Mührü paneli: üç kısıt anahtarı. */
+/** Köylü Mührü paneli: dört kısıt anahtarı. */
 public final class VillagerSealClient {
     private VillagerSealClient() {}
 
@@ -15,8 +15,8 @@ public final class VillagerSealClient {
     }
 
     private static final class SealScreen extends Screen {
-        private static final String[] LABELS = {"Evlenemez", "Meslek alamaz", "Eller boş"};
-        private static final int[] BITS = {VillagerSeal.NO_MARRIAGE, VillagerSeal.NO_JOB, VillagerSeal.EMPTY_HANDS};
+        private static final String[] LABELS = {"Evlenemez", "Meslek alamaz", "Eller boş", "Büyümesin"};
+        private static final int[] BITS = {VillagerSeal.NO_MARRIAGE, VillagerSeal.NO_JOB, VillagerSeal.EMPTY_HANDS, VillagerSeal.NO_GROWTH};
         private final int entityId;
         private final String name;
         private int flags;
@@ -35,7 +35,7 @@ public final class VillagerSealClient {
 
         @Override
         protected void init() {
-            int x = width / 2 - 80, y = height / 2 - 40;
+            int x = width / 2 - 80, y = height / 2 - 48;
             for (int i = 0; i < LABELS.length; i++) {
                 final int k = i;
                 addRenderableWidget(Button.builder(label(i), b -> {

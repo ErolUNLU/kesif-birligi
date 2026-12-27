@@ -31,6 +31,8 @@ import java.util.Map;
 public class ShiftClient {
     /** DAoT: ön dönüşüm efekti 80 tick. */
     private static final int PRESHIFT_TICKS = 80;
+    /** bite.json uzunluğu 1,54 sn. */
+    private static final int BITE_ANIM_TICKS = 31;
 
     private record Sparking(int entityId, boolean nuke) {}
 
@@ -58,8 +60,8 @@ public class ShiftClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !(mc.level.getEntity(entityId) instanceof AbstractClientPlayer player)) return;
         Runnable stop = ShiftAnim.bite(player);
-        // Animasyon dönüşüm bitene kadar son karede kalır, sonra kalkar
-        if (stop != null) later(PRESHIFT_TICKS / 2 + 21 + 20, stop);
+        // Isırma bir kez oynar (~1,5 sn), sonra yumuşakça normal duruşa döner
+        if (stop != null) later(BITE_ANIM_TICKS, stop);
     }
 
     /** Bıçakla el kesme: sol avuç öne, sağ eldeki bıçak avucun üstünden çekilir. */

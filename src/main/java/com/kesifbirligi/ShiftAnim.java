@@ -4,6 +4,8 @@ import dev.kosmx.playerAnim.api.firstPerson.FirstPersonMode;
 import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
 import dev.kosmx.playerAnim.api.layered.ModifierLayer;
+import dev.kosmx.playerAnim.api.layered.modifier.AbstractFadeModifier;
+import dev.kosmx.playerAnim.core.util.Ease;
 import dev.kosmx.playerAnim.core.data.KeyframeAnimation;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
@@ -70,6 +72,7 @@ final class ShiftAnim {
         if (!(layer instanceof ModifierLayer<?>) || anim == null) return null;
         ModifierLayer<IAnimation> modifier = (ModifierLayer<IAnimation>) layer;
         modifier.setAnimation(new KeyframeAnimationPlayer(anim).setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL));
-        return () -> modifier.setAnimation(null);
+        // Bitince son pozda donmaz: çeyrek saniyede yumuşakça normal duruşa döner
+        return () -> modifier.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(5, Ease.INOUTSINE), null);
     }
 }

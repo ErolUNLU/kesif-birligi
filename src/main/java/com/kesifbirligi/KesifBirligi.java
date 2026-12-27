@@ -217,6 +217,8 @@ public class KesifBirligi {
             () -> new OdmGearItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> GAS_CANISTER = ITEMS.register("gas_canister",
             () -> new GasCanisterItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> VILLAGER_SEAL = ITEMS.register("villager_seal",
+            () -> new VillagerSealItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> VINTAGE_WINE = ITEMS.register("vintage_wine",
             () -> new WineItem(new Item.Properties().stacksTo(16), false));
     public static final RegistryObject<Item> MARLEYAN_WINE = ITEMS.register("marleyan_wine",

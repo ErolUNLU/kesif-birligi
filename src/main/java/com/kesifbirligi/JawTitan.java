@@ -541,6 +541,7 @@ public class JawTitan extends ShifterTitan {
         Set<PureTitan> killed = new HashSet<>();
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, area)) {
             if (target == this || isOwn(target)) continue;
+            if (!clearPath(target)) continue; // arada blok varsa değmez
             if (target instanceof PureTitan pure) {
                 if (killed.add(pure)) pure.napeKill(this);
                 continue;
@@ -588,6 +589,7 @@ public class JawTitan extends ShifterTitan {
             boolean close = h < getBbWidth();
             double dot = h > 0.5 ? new Vec3(to.x, 0.0, to.z).normalize().dot(new Vec3(rearX, 0.0, rearZ)) : 1.0;
             if (!close && dot <= 0.2) continue;
+            if (!clearPath(target)) continue; // arada blok varsa değmez
             Vec3 dir = new Vec3(to.x, 0.0, to.z);
             dir = dir.lengthSqr() < 0.01 ? new Vec3(rearX, 0.0, rearZ) : dir.normalize();
             Vec3 knock = dir.scale(2.2).add(0.0, 0.8, 0.0);
@@ -709,6 +711,7 @@ public class JawTitan extends ShifterTitan {
             double dx = e.getX() - getX(), dz = e.getZ() - getZ();
             double forward = dx * fx + dz * fz;
             if (forward < 0.0 || forward > 6.0 || Math.abs(dx * fz - dz * fx) > 3.0 || forward >= bestForward) continue;
+            if (!clearPath(e)) continue; // arada blok varsa değmez
             best = e;
             bestForward = forward;
         }

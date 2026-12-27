@@ -1087,10 +1087,41 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         clientMouthTime = level().getGameTime();
     }
 
+    /**
+     * Titanla hedef arasında blok var mı? Titanın göğsünden, başından ve hedefe bakan kenarından hedefin başına,
+     * ortasına ve ayaklarına bakılır; hepsi bir bloğa çarpıyorsa yol kapalıdır (duvar arkası, kapalı kutu).
+     */
+    public boolean clearPath(Entity target) {
+        if (target == null) return false;
+        if (target.getBoundingBox().intersects(getBoundingBox())) return true;
+        Vec3 dir = new Vec3(target.getX() - getX(), 0.0, target.getZ() - getZ());
+        dir = dir.lengthSqr() < 1.0E-4 ? Vec3.ZERO : dir.normalize();
+        double h = getBbHeight();
+        Vec3 base = position();
+        Vec3[] from = {
+                base.add(0.0, h * 0.6, 0.0),
+                base.add(0.0, h * 0.9, 0.0),
+                base.add(dir.scale(getBbWidth() * 0.45)).add(0.0, h * 0.6, 0.0),
+                base.add(dir.scale(getBbWidth() * 0.45)).add(0.0, Math.min(h * 0.3, 2.0), 0.0)};
+        AABB tb = target.getBoundingBox();
+        Vec3[] to = {
+                new Vec3(target.getX(), tb.maxY - 0.1, target.getZ()),
+                tb.getCenter(),
+                new Vec3(target.getX(), tb.minY + 0.2, target.getZ())};
+        for (Vec3 a : from) {
+            for (Vec3 b : to) {
+                if (level().clip(new net.minecraft.world.level.ClipContext(a, b, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                        net.minecraft.world.level.ClipContext.Fluid.NONE, this)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+            }
+        }
+        return false;
+    }
+
     /** DAoT grabEntity: varlığı ağzına alır (titana yolcu olarak biner, ağzın yerinde durur). */
     protected boolean grab(Entity target) {
         markAggro();
         if (level().isClientSide() || isGrabbing() || target == this || target.getVehicle() == this) return false;
+        if (!clearPath(target)) return false; // duvar arkasındakini tutamaz, önce kırması gerekir
         if (protectsCommander(target)) return false; // emri veren Kurucu tutulmaz
         if (carryHow() == 1) return false; // eli Kurucu'yu taşıyor
         target.stopRiding();
@@ -1247,7 +1278,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             if (e instanceof LivingEntity living) {
                 float dmg = (float) (15.0 * k);
                 if (e instanceof Player) dmg *= 0.3F;
-                living.hurt(damageSources().explosion(this, player), dmg);
+                living.hurt(damageSources().explosion(this, this), dmg); // oyuncuya yazılmaz (MCA)
                 if (dist < 12.0 && !(e instanceof Player) && !Titans.isVillagerLike(e)) living.setSecondsOnFire(5);
             }
             e.setDeltaMovement(e.getDeltaMovement().add(to.normalize().scale(k * 4.0).add(0.0, k * 1.5, 0.0)));
@@ -1748,6 +1779,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             if (jab && target.getY() + target.getBbHeight() < getY() + (isTitanCrouching() ? 0.0 : 4.0)) continue;
             Vec3 to = target.position().subtract(position());
             if (!inReach(target, forward, range, 0.5)) continue;
+            if (!clearPath(target)) continue; // arada blok varsa değmez
             alreadyHit.add(target.getUUID());
             if (target instanceof PureTitan pure) {
                 pure.hitByShifter(this, pure.napeWithin(box) && napeInFront(pure, forward, range));

@@ -1277,11 +1277,12 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         }
     }
 
-    /** Titanın ısırığı: zırh korumaz, ölüm mesajı "bir titan tarafından yendi" ya da "X komutasındaki bir titan". */
+    /**
+     * Titanın ısırığı: zırh korumaz, ölüm mesajı "bir titan tarafından yendi". Hasar her zaman titanın kendisine
+     * yazılır, sahibine yazılmaz (yoksa MCA köylünün ölümünü ya da yaralanmasını sahibine sayar).
+     */
     private DamageSource titanDamage() {
         var types = level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE);
-        ServerPlayer o = owner != null && level() instanceof ServerLevel sl ? sl.getServer().getPlayerList().getPlayer(owner) : null;
-        if (o != null) return new DamageSource(types.getHolderOrThrow(KesifBirligi.TITAN_OWNED_DAMAGE), this, o);
         return new DamageSource(types.getHolderOrThrow(KesifBirligi.TITAN_DAMAGE), this, this);
     }
 

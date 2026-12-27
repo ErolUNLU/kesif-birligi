@@ -677,6 +677,7 @@ public class SaldiriTitan extends ShifterTitan {
             if (target instanceof Player p && p.getVehicle() instanceof ShifterTitan) continue;
             Vec3 to = target.position().subtract(position());
             if (!inReach(target, forward, 6.0, 0.5)) continue;
+            if (!clearPath(target)) continue; // arada blok varsa değmez
             if (target instanceof PureTitan pure) {
                 pure.hitByShifter(this, pure.napeWithin(box) && pure.napePos().subtract(position()).normalize().dot(forward) > 0.5);
                 continue;
@@ -718,6 +719,7 @@ public class SaldiriTitan extends ShifterTitan {
             double dx = e.getX() - getX(), dz = e.getZ() - getZ();
             double horiz = Math.sqrt(dx * dx + dz * dz);
             if (horiz < 0.001 || horiz > 15.0) continue;
+            if (!clearPath(e)) continue; // arada blok varsa değmez
             double dot = (dx * fx + dz * fz) / horiz;
             if (dot < 0.5) continue;
             double distSq = dx * dx + dz * dz;

@@ -102,6 +102,11 @@ public class Net {
     /** Dişi Titan telleri kopardı: bu kadar tick Manevra kullanılamaz. */
     public record OdmJam(int ticks) {}
 
+    /** Köylü Mührü: paneli aç (S→C) ve kısıtları kaydet (C→S). */
+    public record SealOpen(int entityId, String name, int flags) {}
+
+    public record SealSet(int entityId, int flags) {}
+
     /** Sunucu ayarları (KbConfig) istemciye. */
     public record ConfigSync(double[] values) {}
 
@@ -443,6 +448,22 @@ public class Net {
         CHANNEL.registerMessage(58, GlassBreak.class, (m, buf) -> buf.writeLongArray(m.positions()), buf -> new GlassBreak(buf.readLongArray(new long[8])), (m, ctx) -> {
             ServerPlayer p = ctx.get().getSender();
             ctx.get().enqueueWork(() -> Odm.onGlassBreak(p, m.positions()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(60, SealOpen.class, (m, buf) -> {
+            buf.writeVarInt(m.entityId());
+            buf.writeUtf(m.name(), 256);
+            buf.writeVarInt(m.flags());
+        }, buf -> new SealOpen(buf.readVarInt(), buf.readUtf(256), buf.readVarInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> VillagerSealClient.open(m.entityId(), m.name(), m.flags())));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(61, SealSet.class, (m, buf) -> {
+            buf.writeVarInt(m.entityId());
+            buf.writeVarInt(m.flags());
+        }, buf -> new SealSet(buf.readVarInt(), buf.readVarInt()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> VillagerSeal.apply(p, m.entityId(), m.flags()));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(59, ConfigSync.class, (m, buf) -> {

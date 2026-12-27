@@ -287,7 +287,12 @@ public class SavasDiken extends Entity implements GeoEntity {
         net.minecraft.world.entity.player.Player p = owner == null ? null : level().getPlayerByUUID(owner);
         if (p == null) return damageSources().generic();
         if (p.getVehicle() instanceof ShifterTitan t && owner.equals(t.getShifter())) return damageSources().mobAttack(t);
-        return damageSources().playerAttack(p);
+        // Titandan inmişse de oyuncuya yazılmaz (MCA köylü ölümlerini oyuncuya sayar): boş bedene ya da sahipsiz
+        if (p instanceof net.minecraft.server.level.ServerPlayer sp) {
+            ShifterTitan body = ShifterTitan.awayBody(sp);
+            if (body != null) return damageSources().mobAttack(body);
+        }
+        return damageSources().generic();
     }
 
     /** DAoT damageAndSlowNearbyEntities. */

@@ -755,6 +755,7 @@ public class SavasCekiciTitan extends ShifterTitan {
             double dx = e.getX() - getX(), dz = e.getZ() - getZ();
             double horiz = Math.sqrt(dx * dx + dz * dz);
             if (horiz < 0.001 || horiz > 15.0 || (dx * fx + dz * fz) / horiz < 0.5) continue;
+            if (!clearPath(e)) continue; // arada blok varsa değmez
             int prio = grabPriority(e);
             if (prio < bestPrio || prio == bestPrio && horiz >= bestDist) continue;
             best = e;
@@ -809,6 +810,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         if (num == HAMMER_ATTACK_NUM || num == HAMMER_ATTACK2_NUM) base *= 1.5F;
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (skipTarget(target) || target.position().distanceTo(h) > 3.0 || target.hurtTime > 0) continue;
+            if (!clearPath(target)) continue; // arada blok varsa değmez
             if (killPureNape(target, box)) continue;
             float dmg = target instanceof ShifterTitan ? base / 3.0F : base;
             if (target instanceof Player) dmg = Math.min(dmg, 8.0F);
@@ -831,6 +833,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         float base = KbConfig.f(KbConfig.SAVAS_DAMAGE) * 0.5F * (hasHammer() ? 1.5F : 1.0F);
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (skipTarget(target) || target.distanceTo(this) > 8.0F) continue;
+            if (!clearPath(target)) continue; // arada blok varsa değmez
             if (killPureNape(target, box)) continue;
             float dmg = target instanceof ShifterTitan ? base / 3.0F : base;
             target.hurt(damageSources().mobAttack(this), dmg);

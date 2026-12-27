@@ -466,6 +466,7 @@ public class DisiTitan extends SaldiriTitan {
             if (target == this || target.getVehicle() == this || isShifter(target)) continue;
             if (target instanceof Player p && p.getVehicle() instanceof ShifterTitan) continue;
             if (!inReach(target, forward, KbConfig.d(KbConfig.DISI_KICK_RANGE), 0.5)) continue;
+            if (!clearPath(target)) continue; // arada blok varsa değmez
             if (target instanceof PureTitan pure) {
                 pure.napeKill(this);
                 continue;

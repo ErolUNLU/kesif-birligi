@@ -380,6 +380,7 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
             if (skip(target)) continue;
             Vec3 to = target.position().subtract(position());
             if (to.horizontalDistance() >= 70.0 || new Vec3(to.x, 0.0, to.z).normalize().dot(fwd) <= 0.5) continue;
+            if (!clearPath(target)) continue; // arada blok varsa değmez
             if (target instanceof PureTitan pure) {
                 pure.napeKill(this);
                 continue;

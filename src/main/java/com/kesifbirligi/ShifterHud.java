@@ -234,13 +234,13 @@ public final class ShifterHud {
         else if (jaw.napeHardened()) active = 3;
         int[] remaining = new int[9], total = new int[9];
         remaining[0] = jaw.pounceCooldown();
-        total[0] = JawTitan.POUNCE_COOLDOWN;
+        total[0] = JawTitan.cdPounce();
         remaining[1] = jaw.kickbackCooldown();
-        total[1] = JawTitan.KICKBACK_COOLDOWN;
+        total[1] = JawTitan.cdKickback();
         remaining[2] = jaw.barrageCooldown();
-        total[2] = JawTitan.BARRAGE_COOLDOWN;
+        total[2] = JawTitan.cdBarrage();
         remaining[4] = jaw.chompCooldown();
-        total[4] = JawTitan.CHOMP_COOLDOWN;
+        total[4] = JawTitan.cdChomp();
         renderBar(g, mc, width, height, active, JAW_ICONS, null, null, remaining, total);
     }
 
@@ -266,7 +266,7 @@ public final class ShifterHud {
         // Kükreme her zaman atılır; geri sayım sadece donma bekleme süresi
         if (!t.isRoaring()) {
             remaining[2] = t.roarCooldownLeft();
-            total[2] = ShifterTitan.ROAR_FREEZE_COOLDOWN;
+            total[2] = ShifterTitan.cdRoarFreeze();
         }
         renderBar(g, mc, width, height, active, FEMALE_ICONS, null, locked, remaining, total);
     }
@@ -285,11 +285,11 @@ public final class ShifterHud {
         else if (t.isTitanAttacking() && num == ZirhliTitan.HEAVY_NUM) active = 2;
         int[] remaining = new int[9], total = new int[9];
         remaining[0] = t.stompCooldown();
-        total[0] = ZirhliTitan.STOMP_COOLDOWN;
+        total[0] = ZirhliTitan.cdStomp();
         remaining[1] = t.kickCooldown();
-        total[1] = ZirhliTitan.KICK_COOLDOWN;
+        total[1] = ZirhliTitan.cdKick();
         remaining[2] = t.heavyCooldown();
-        total[2] = ZirhliTitan.HEAVY_COOLDOWN;
+        total[2] = ZirhliTitan.cdHeavy();
         boolean[] spent = new boolean[9];
         spent[4] = t.isLegsShattered();
         spent[8] = t.isConsciousnessTransferUsed() && !t.isConsciousnessTransferActive();
@@ -325,11 +325,11 @@ public final class ShifterHud {
                 : t.isGrabbing() || t.isThrowing() || t.isEating() ? 6 : -1;
         int[] remaining = new int[9], total = new int[9];
         remaining[3] = t.steamCooldownLeft();
-        total[3] = FoundingAbilities.STEAM_COOLDOWN_TICKS;
+        total[3] = FoundingAbilities.cdSteam();
         remaining[4] = t.kickCooldownLeft();
-        total[4] = FoundingAbilities.KICK_COOLDOWN_TICKS;
+        total[4] = FoundingAbilities.cdKick();
         remaining[5] = t.blastCooldownLeft();
-        total[5] = FoundingAbilities.BLAST_COOLDOWN_TICKS;
+        total[5] = FoundingAbilities.cdBlast();
         renderBar(g, mc, width, height, active, FOUNDING_DEV_ICONS, FOUNDING_DEV_LABELS, null, remaining, total);
     }
 
@@ -344,14 +344,14 @@ public final class ShifterHud {
         // Çığlık her zaman atılır; geri sayım sadece donma bekleme süresi
         if (!t.isScreaming()) {
             remaining[0] = t.roarCooldownLeft();
-            total[0] = ShifterTitan.ROAR_FREEZE_COOLDOWN;
+            total[0] = ShifterTitan.cdRoarFreeze();
         }
         remaining[3] = t.steamCooldownLeft();
-        total[3] = FoundingAbilities.STEAM_COOLDOWN_TICKS;
+        total[3] = FoundingAbilities.cdSteam();
         remaining[4] = t.kickCooldownLeft();
-        total[4] = FoundingAbilities.KICK_COOLDOWN_TICKS;
+        total[4] = FoundingAbilities.cdKick();
         remaining[5] = t.blastCooldownLeft();
-        total[5] = FoundingAbilities.BLAST_COOLDOWN_TICKS;
+        total[5] = FoundingAbilities.cdBlast();
         renderBar(g, mc, width, height, active, YMIR_ICONS, YMIR_LABELS, null, remaining, total);
     }
 

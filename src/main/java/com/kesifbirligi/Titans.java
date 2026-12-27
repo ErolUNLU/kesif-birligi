@@ -553,7 +553,6 @@ public class Titans {
      * en gencine geçer (yaşları eşitse rastgele). Oyunculara geçmez. Uygun köylü yoksa güç boşta kalır ve kendiliğinden kimseye
      * geçmez: döngüyü yeniden başlatmak için güç komutla ya da panelden verilir. Bütün MCA köylüleri Eldian sayılır.
      */
-    private static final double HEIR_RANGE = 300.0;
 
     private static void successor(LivingEntity victim) {
         MinecraftServer server = victim.getServer();
@@ -562,9 +561,9 @@ public class Titans {
         if (taken.isEmpty()) return;
         List<LivingEntity> youngest = new ArrayList<>();
         int bestAge = Integer.MAX_VALUE;
-        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, victim.getBoundingBox().inflate(HEIR_RANGE),
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, victim.getBoundingBox().inflate(KbConfig.d(KbConfig.HEIR_RANGE)),
                 e -> e != victim && e.isAlive() && isMcaVillager(e))) {
-            if (e.distanceTo(victim) > HEIR_RANGE || !powersOf(server, e.getUUID()).isEmpty() || KristalUyku.sealed(e)) continue;
+            if (e.distanceTo(victim) > KbConfig.d(KbConfig.HEIR_RANGE) || !powersOf(server, e.getUUID()).isEmpty() || KristalUyku.sealed(e)) continue;
             if (EATER.containsKey(e.getUUID()) || EATER_VILLAGER.containsKey(e.getUUID()) || e.getVehicle() instanceof PureTitan) continue;
             // Yaş: bebek ve çocuklarda eksi değer, en küçük olan en genç
             int age = e instanceof net.minecraft.world.entity.AgeableMob am ? am.getAge() : 0;

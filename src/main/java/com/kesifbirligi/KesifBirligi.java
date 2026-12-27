@@ -217,6 +217,10 @@ public class KesifBirligi {
             () -> new OdmGearItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> GAS_CANISTER = ITEMS.register("gas_canister",
             () -> new GasCanisterItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> VINTAGE_WINE = ITEMS.register("vintage_wine",
+            () -> new WineItem(new Item.Properties().stacksTo(16), false));
+    public static final RegistryObject<Item> MARLEYAN_WINE = ITEMS.register("marleyan_wine",
+            () -> new WineItem(new Item.Properties().stacksTo(16), true));
     public static final RegistryObject<Item> ICE_BURST = ITEMS.register("ice_burst_cluster",
             () -> new Item(new Item.Properties().stacksTo(64)) {
                 @Override
@@ -328,6 +332,8 @@ public class KesifBirligi {
     public KesifBirligi() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         Net.register();
+        net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+                KbConfig.SPEC, "kesif_birligi-common.toml");
         ITEMS.register(bus);
         SOUNDS.register(bus);
         TABS.register(bus);

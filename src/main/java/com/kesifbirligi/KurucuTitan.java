@@ -52,7 +52,7 @@ public class KurucuTitan extends SaldiriTitan {
 
     @Override
     protected double configHealth() {
-        return 600.0;
+        return KbConfig.d(KbConfig.HP_KURUCU);
     }
 
     @Override

@@ -23,9 +23,7 @@ import java.util.UUID;
  * 8 cehennem sıcağı (aç/kapa).
  */
 final class FoundingAbilities {
-    static final int STEAM_TICKS = 300, STEAM_COOLDOWN_TICKS = 700, KICK_TICKS = 90, KICK_EFFECT_TICK = 60,
-            KICK_COOLDOWN_TICKS = 130, BLAST_COOLDOWN_TICKS = 700;
-    private static final double STEAM_PUSH_RADIUS = 100.0;
+    static final int STEAM_TICKS = 300, KICK_TICKS = 90, KICK_EFFECT_TICK = 60;
 
     private int steamAnimationTicks, steamCooldown, kickAnimationTicks, kickCooldown, blastCooldown;
     private boolean kickEffectTriggered, infernalHeatActive;
@@ -128,14 +126,14 @@ final class FoundingAbilities {
     private void triggerSteam(ShifterTitan titan) {
         if (steamCooldown > 0 || steamAnimationTicks > 0 || infernalHeatActive || kickAnimationTicks > 0) return;
         steamAnimationTicks = STEAM_TICKS;
-        steamCooldown = STEAM_COOLDOWN_TICKS;
+        steamCooldown = cdSteam();
         playVentRoar(titan);
     }
 
     private void triggerKick() {
         if (kickCooldown > 0 || kickAnimationTicks > 0 || steamAnimationTicks > 0 || infernalHeatActive) return;
         kickAnimationTicks = KICK_TICKS;
-        kickCooldown = KICK_COOLDOWN_TICKS;
+        kickCooldown = cdKick();
         kickEffectTriggered = false;
     }
 
@@ -152,7 +150,7 @@ final class FoundingAbilities {
 
     private void triggerBlast(ShifterTitan titan) {
         if (blastCooldown > 0 || steamAnimationTicks > 0 || kickAnimationTicks > 0) return;
-        blastCooldown = BLAST_COOLDOWN_TICKS;
+        blastCooldown = cdBlast();
         playVentRoar(titan);
         performColossalBlast(titan);
     }
@@ -206,15 +204,15 @@ final class FoundingAbilities {
             titan.level().playSound(null, titan.getX(), titan.getY() + 30.0, titan.getZ(), SoundEvents.FIRE_EXTINGUISH,
                     SoundSource.HOSTILE, 8.0F, 0.2F);
         }
-        AABB area = titan.getBoundingBox().inflate(STEAM_PUSH_RADIUS);
+        AABB area = titan.getBoundingBox().inflate(KbConfig.d(KbConfig.STEAM_PUSH));
         for (Entity e : sl.getEntities(titan, area)) {
             if (shouldSkip(titan, e)) continue;
             if (withFire && e.distanceTo(titan) <= 100.0F) e.setRemainingFireTicks(Math.max(e.getRemainingFireTicks(), 80));
             boolean titanLike = e instanceof PureTitan || e instanceof ShifterTitan;
             Vec3 to = e.position().subtract(titan.position());
             double distance = to.length();
-            if (!titanLike || distance < 5.0 || distance > STEAM_PUSH_RADIUS) continue;
-            double intensity = 1.0 - distance / STEAM_PUSH_RADIUS;
+            if (!titanLike || distance < 5.0 || distance > KbConfig.d(KbConfig.STEAM_PUSH)) continue;
+            double intensity = 1.0 - distance / KbConfig.d(KbConfig.STEAM_PUSH);
             Vec3 dir = new Vec3(to.x, 0.0, to.z).normalize();
             double strength = 0.5 + intensity * intensity;
             applyKnockback(e, dir.scale(strength).add(0.0, 0.05 * intensity, 0.0));
@@ -269,7 +267,8 @@ final class FoundingAbilities {
         }
         titan.level().playSound(null, titan.getX(), titan.getY() + 30.0, titan.getZ(), SoundEvents.GENERIC_EXPLODE,
                 SoundSource.HOSTILE, 15.0F, 0.2F);
-        sl.explode(titan, titan.getX(), titan.getY() + 30.0, titan.getZ(), 50.0F, true,
+        float blast = 50.0F * KbConfig.f(KbConfig.FOUNDER_BLAST);
+        if (blast > 0.0F) sl.explode(titan, titan.getX(), titan.getY() + 30.0, titan.getZ(), blast, true,
                 titan.griefing() ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
         sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, titan.getX(), titan.getY() + 30.0, titan.getZ(), 8, 20.0, 10.0, 20.0, 0.0);
     }
@@ -294,5 +293,17 @@ final class FoundingAbilities {
         if (shifter != null && e.getUUID().equals(shifter)) return true;
         if (e.getVehicle() == titan || e instanceof PartEntity<?>) return true;
         return e instanceof Player && e.getVehicle() instanceof ShifterTitan;
+    }
+
+    public static int cdSteam() {
+        return KbConfig.ticks(KbConfig.CD_STEAM);
+    }
+
+    public static int cdKick() {
+        return KbConfig.ticks(KbConfig.CD_FKICK);
+    }
+
+    public static int cdBlast() {
+        return KbConfig.ticks(KbConfig.CD_BLAST);
     }
 }

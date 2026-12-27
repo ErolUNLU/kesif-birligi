@@ -157,7 +157,13 @@ public enum TitanKind {
 
     /** Titan dövüşünde öldürmek için gereken toplam yumruk gücü. */
     public int toughness() {
-        return new int[]{2, 3, 4, 6, 8}[tier() - 1];
+        return switch (tier()) {
+            case 1 -> KbConfig.i(KbConfig.PT_HITS_1);
+            case 2 -> KbConfig.i(KbConfig.PT_HITS_2);
+            case 3 -> KbConfig.i(KbConfig.PT_HITS_3);
+            case 4 -> KbConfig.i(KbConfig.PT_HITS_4);
+            default -> KbConfig.i(KbConfig.PT_HITS_5);
+        };
     }
 
     /** Bir yumruğunun gücü. */

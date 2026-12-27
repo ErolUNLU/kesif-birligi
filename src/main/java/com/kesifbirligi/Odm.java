@@ -22,10 +22,15 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public class Odm {
-    public static final int MAX_GAS = 500;
+    public static int maxGas() {
+        return KbConfig.i(KbConfig.GAS_CAPACITY);
+    }
+
     private static final String GEAR = "Gear", GAS = "Gas", DURABILITY = "Durability";
     /** Manevra dayanıklılığı: kanca atışında 1, gazla uçarken saniyede 1 azalır; 0'da hurda (kırılmaz, kullanılamaz). */
-    public static final int MAX_DURABILITY = 2000;
+    public static int maxDurability() {
+        return KbConfig.i(KbConfig.ODM_DURABILITY);
+    }
 
     /** Sunucu: kancası takılı oyuncular (düşme hasarı almazlar). */
     private static final Map<UUID, Boolean> HOOKED = new ConcurrentHashMap<>();
@@ -67,16 +72,16 @@ public class Odm {
     // ---------- Gaz ----------
 
     public static int gas(ItemStack gear) {
-        if (!gear.hasTag() || !gear.getTag().contains(GAS)) return MAX_GAS;
-        return gear.getTag().getInt(GAS);
+        if (!gear.hasTag() || !gear.getTag().contains(GAS)) return maxGas();
+        return Math.min(maxGas(), gear.getTag().getInt(GAS));
     }
 
     public static void setGasOnGear(ItemStack gear, int amount) {
-        gear.getOrCreateTag().putInt(GAS, Math.max(0, Math.min(MAX_GAS, amount)));
+        gear.getOrCreateTag().putInt(GAS, Math.max(0, Math.min(maxGas(), amount)));
     }
 
     public static int gas(Player p) {
-        return p.isCreative() ? MAX_GAS : gas(gear(p));
+        return p.isCreative() ? maxGas() : gas(gear(p));
     }
 
     /** Koşum takımının içindeki teçhizatın gazını değiştirir. */
@@ -91,16 +96,16 @@ public class Odm {
     // ---------- Dayanıklılık ----------
 
     public static int durability(ItemStack gear) {
-        if (!gear.hasTag() || !gear.getTag().contains(DURABILITY)) return MAX_DURABILITY;
-        return gear.getTag().getInt(DURABILITY);
+        if (!gear.hasTag() || !gear.getTag().contains(DURABILITY)) return maxDurability();
+        return Math.min(maxDurability(), gear.getTag().getInt(DURABILITY));
     }
 
     public static void setDurabilityOnGear(ItemStack gear, int amount) {
-        gear.getOrCreateTag().putInt(DURABILITY, Math.max(0, Math.min(MAX_DURABILITY, amount)));
+        gear.getOrCreateTag().putInt(DURABILITY, Math.max(0, Math.min(maxDurability(), amount)));
     }
 
     public static int durability(Player p) {
-        return p.isCreative() ? MAX_DURABILITY : durability(gear(p));
+        return p.isCreative() ? maxDurability() : durability(gear(p));
     }
 
     /** Koşum takımının içindeki teçhizatın dayanıklılığını değiştirir. */
@@ -228,7 +233,15 @@ public class Odm {
             return;
         }
         // ODM Botları: düşme hasarı %90 azalır
-        if (OdmBootsItem.wears(event.getEntity())) event.setDistance(event.getDistance() * (1.0F - OdmBootsItem.FALL_DAMAGE_REDUCTION));
+        if (OdmBootsItem.wears(event.getEntity())) event.setDistance(event.getDistance() * (1.0F - KbConfig.f(KbConfig.BOOT_FALL)));
+    }
+
+    /** Sunucu ayarlarını girişte istemciye gönderir. */
+    @SubscribeEvent
+    public static void login(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp), new Net.ConfigSync(KbConfig.snapshot()));
+        }
     }
 
     @SubscribeEvent

@@ -23,7 +23,6 @@ import java.util.function.Consumer;
 
 /** Gaz Tüpü: Buz Patlaması Kristali ile dolar, eğilip sağ tıklayınca Manevra Teçhizatı'na gaz aktarır. */
 public class GasCanisterItem extends Item implements GeoItem {
-    public static final int MAX_GAS = 500;
     private static final String KEY = "CanisterGas";
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -32,11 +31,11 @@ public class GasCanisterItem extends Item implements GeoItem {
     }
 
     public static int getGas(ItemStack stack) {
-        return stack.hasTag() ? stack.getTag().getInt(KEY) : 0;
+        return stack.hasTag() ? Math.min(Odm.maxGas(), stack.getTag().getInt(KEY)) : 0;
     }
 
     public static void setGas(ItemStack stack, int amount) {
-        stack.getOrCreateTag().putInt(KEY, Math.max(0, Math.min(MAX_GAS, amount)));
+        stack.getOrCreateTag().putInt(KEY, Math.max(0, Math.min(Odm.maxGas(), amount)));
     }
 
     @Override
@@ -50,7 +49,7 @@ public class GasCanisterItem extends Item implements GeoItem {
         if (player.isShiftKeyDown()) {
             if (!Odm.wearsGear(player)) return InteractionResultHolder.pass(stack);
             int canister = getGas(stack);
-            int missing = Odm.MAX_GAS - Odm.gas(Odm.gear(player));
+            int missing = Odm.maxGas() - Odm.gas(Odm.gear(player));
             if (canister <= 0 || missing <= 0) return InteractionResultHolder.pass(stack);
             if (!level.isClientSide()) {
                 int transfer = Math.min(canister, missing);
@@ -62,7 +61,7 @@ public class GasCanisterItem extends Item implements GeoItem {
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
         int current = getGas(stack);
-        if (current >= MAX_GAS) {
+        if (current >= Odm.maxGas()) {
             if (!level.isClientSide()) player.displayClientMessage(Component.literal("§c✖ Gaz tüpü zaten dolu."), true);
             return InteractionResultHolder.fail(stack);
         }
@@ -71,7 +70,7 @@ public class GasCanisterItem extends Item implements GeoItem {
             if (!(inv.getItem() == KesifBirligi.ICE_BURST.get())) continue;
             if (!level.isClientSide()) {
                 if (!player.isCreative()) inv.shrink(1);
-                setGas(stack, Math.min(current + 25, MAX_GAS));
+                setGas(stack, Math.min(current + KbConfig.i(KbConfig.ICE_GAS), Odm.maxGas()));
                 level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BUCKET_FILL_LAVA, SoundSource.PLAYERS, 1.0F, 2.0F);
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
@@ -87,12 +86,12 @@ public class GasCanisterItem extends Item implements GeoItem {
 
     @Override
     public int getBarWidth(ItemStack stack) {
-        return Math.round(getGas(stack) * 13.0F / MAX_GAS);
+        return Math.round(getGas(stack) * 13.0F / Odm.maxGas());
     }
 
     @Override
     public int getBarColor(ItemStack stack) {
-        float ratio = getGas(stack) / (float) MAX_GAS;
+        float ratio = getGas(stack) / (float) Odm.maxGas();
         return ((int) (255 * (1 - ratio)) << 16) | ((int) (255 * ratio) << 8);
     }
 
@@ -100,7 +99,7 @@ public class GasCanisterItem extends Item implements GeoItem {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
         int gas = getGas(stack);
         String color = gas > 250 ? "§b" : gas > 100 ? "§e" : "§c";
-        tip.add(Component.literal("§7Gaz: " + color + gas + "§7/" + MAX_GAS));
+        tip.add(Component.literal("§7Gaz: " + color + gas + "§7/" + Odm.maxGas()));
         tip.add(Component.literal("§8Sağ tık: Buz Patlaması Kristali ile doldurur."));
         tip.add(Component.literal("§8Eğilip sağ tık: Manevra Teçhizatı'na gaz aktarır."));
     }

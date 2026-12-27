@@ -162,14 +162,30 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             FALLING = 64, LANDING = 128, JUMPING = 256, LOW_STAMINA = 512, RUNNING = 1024, BLINDED = 2048, SLIDING = 4096,
             IMPALED = 8192, KNOCKED = 16384;
     /** DAoT varsayılanları (ModConfig): saldırı 15 hasar, 14 blok menzil; oyuncuya en fazla 8. */
-    private static final float ATTACK_DAMAGE = 15.0F, PLAYER_DAMAGE_CAP = 8.0F, TITAN_LIGHT = 8.0F, TITAN_HEAVY = 15.0F;
+    private static final float TITAN_LIGHT = 8.0F, TITAN_HEAVY = 15.0F;
+
+    static float attackDamage() {
+        return KbConfig.f(KbConfig.HIT_DAMAGE);
+    }
+
+    static float playerDamageCap() {
+        return KbConfig.f(KbConfig.PLAYER_CAP);
+    }
+
     /** Yumruğun erişimi: titanın gövdesinin kenarından hedefin vücuduna (bedenin boyuyla ölçeklenir). */
-    static final double ATTACK_RANGE = 8.0;
-    /** Boş kalan beden 60 saniyede buharlaşır. */
-    private static final long DESPAWN_TICKS = 1200L;
+    static double attackRange() {
+        return KbConfig.d(KbConfig.HIT_RANGE);
+    }
+
+    /** Boş kalan beden bu sürede buharlaşır (varsayılan 60 sn). */
+    private static long despawnTicks() {
+        return Math.max(1L, KbConfig.ticks(KbConfig.BODY_DESPAWN));
+    }
     public static final String FALL_IMMUNE_TAG = "kb_shifter_dismount";
     /** Titan halinde saniyede yaklaşık 2,4 dayanıklılık gider (DAoT). */
-    public static final float STAMINA_DRAIN = 0.119F;
+    public static float staminaDrain() {
+        return KbConfig.f(KbConfig.ST_DRAIN) / 20.0F;
+    }
 
     /** İstemci: Kurucu'nun Yollar görüşünde altın renkte parlayan titanlar. */
     public static final Set<Integer> GOLD_GLOW = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -438,8 +454,6 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     }
 
     /** Kükremede donma (Titan Upgrade eklentisindeki gibi): 40 blok, 2 saniye, 30 saniye bekleme. */
-    public static final int ROAR_FREEZE_TICKS = 40, ROAR_FREEZE_COOLDOWN = 600;
-    private static final double ROAR_FREEZE_RANGE = 40.0;
     private static final Map<UUID, Long> ROAR_FREEZE_READY = new HashMap<>();
 
     /** Son saldırı anı (köylüler saldıran titandan korkar, duran titandan korkmaz). */
@@ -462,15 +476,15 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         long now = sl.getGameTime();
         Long ready = ROAR_FREEZE_READY.get(key);
         if (ready != null && now < ready) return; // bekleme dolmadı: sadece ses ve animasyon
-        ROAR_FREEZE_READY.put(key, now + ROAR_FREEZE_COOLDOWN);
-        entityData.set(ROAR_READY, (int) (now + ROAR_FREEZE_COOLDOWN));
-        double range = ROAR_FREEZE_RANGE + getBbWidth() / 2.0;
+        ROAR_FREEZE_READY.put(key, now + cdRoarFreeze());
+        entityData.set(ROAR_READY, (int) (now + cdRoarFreeze()));
+        double range = KbConfig.d(KbConfig.ROAR_RANGE) + getBbWidth() / 2.0;
         for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(range))) {
             if (e == this || e instanceof ShifterTitan || e instanceof PureTitan || isShifter(e) || e.getVehicle() == this) continue;
             if (e.getVehicle() instanceof ShifterTitan || e.getVehicle() instanceof PureTitan || Titans.inTitanForm(e)) continue;
             if (e instanceof Player pl && (pl.isCreative() || pl.isSpectator())) continue;
             if (Dokunulmaz.blocks(e, this) || e.distanceTo(this) > range) continue;
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ROAR_FREEZE_TICKS, Odm.FREEZE_AMPLIFIER, false, false, true));
+            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, roarFreezeTicks(), Odm.FREEZE_AMPLIFIER, false, false, true));
             e.setDeltaMovement(0.0, Math.min(0.0, e.getDeltaMovement().y), 0.0);
             e.hurtMarked = true;
             if (e instanceof ServerPlayer sp) sp.displayClientMessage(Component.literal("§c§lKükremeyle donup kaldın!"), true);
@@ -543,7 +557,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     /** Can her tick bu kadar dolar (DAoT 0,05; bilinç aktarımında 0,15). */
     protected float regenPerTick() {
-        return 0.05F;
+        return KbConfig.f(KbConfig.REGEN_PER_SEC) / 20.0F;
     }
 
     /** Zıplayamaz (DAoT Zırhlı canı azken). */
@@ -1188,12 +1202,20 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(40.0))) {
             if (e != player && (e instanceof Player || Titans.isVillagerLike(e))) BLAST_SAFE.put(e.getUUID(), safeUntil);
         }
-        boolean griefing = sl.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
-        Level.ExplosionInteraction how = griefing ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.NONE;
+        boolean griefing = switch (KbConfig.blastMode()) {
+            case HER_ZAMAN -> true;
+            case ASLA -> false;
+            default -> sl.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
+        };
+        Level.ExplosionInteraction how = griefing ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE;
+        float scale = KbConfig.f(KbConfig.SHIFT_BLAST);
+        if (scale <= 0.0F) griefing = false;
         if (griefing) flingShiftExplosionDebris(sl, cx, cy, cz);
-        sl.explode(this, cx, cy, cz, 24.0F, false, how);
-        sl.explode(this, cx, cy + 8.0, cz, 16.0F, false, how);
-        sl.explode(this, cx, cy + 15.0, cz, 12.0F, false, how);
+        if (scale > 0.0F) {
+            sl.explode(this, cx, cy, cz, 24.0F * scale, false, how);
+            sl.explode(this, cx, cy + 8.0, cz, 16.0F * scale, false, how);
+            sl.explode(this, cx, cy + 15.0, cz, 12.0F * scale, false, how);
+        }
         if (griefing) {
             // Çevrede yangınlar
             for (int dx = -16; dx <= 16; dx++) {
@@ -1269,7 +1291,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         setFlag(INCAPACITATED, false);
         setFlag(MOVING, false);
         setFlag(ATTACKING, false);
-        despawnAt = level().getGameTime() + DESPAWN_TICKS;
+        despawnAt = level().getGameTime() + despawnTicks();
         if (bossBar != null) {
             bossBar.removeAllPlayers();
             bossBar = null;
@@ -1570,7 +1592,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
 
     /** DAoT drainAttackStamina: vuruş 5, yetenek 15 dayanıklılık. */
     protected float attackStamina(int num) {
-        return isAbilityAttack(num) ? 15.0F : 5.0F;
+        return isAbilityAttack(num) ? KbConfig.f(KbConfig.ST_ABILITY) : KbConfig.f(KbConfig.ST_HIT);
     }
 
     /** Silahlı duruş (DAoT isArmed: Saldırı titanında sağ tık basılı). */
@@ -1712,7 +1734,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
     protected void applyAttackDamage(Set<UUID> alreadyHit) {
         double yaw = Math.toRadians(getYRot());
         Vec3 forward = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
-        double range = ATTACK_RANGE * reachScale();
+        double range = attackRange() * reachScale();
         AABB box = getBoundingBox().inflate(range, 2.0 * reachScale(), range);
         UUID shifter = getShifter();
         int num = attackNumber();
@@ -1734,13 +1756,13 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             float dmg;
             // Titanlara: hafif 8, ağır 15 (bedenin titan çarpanıyla); diğer canlılara eskisi gibi
             if (target instanceof ShifterTitan) dmg = (num3() ? TITAN_HEAVY : TITAN_LIGHT) * titanMultiplier();
-            else dmg = ATTACK_DAMAGE * damageMultiplier();
+            else dmg = attackDamage() * damageMultiplier();
             if (bonus(B_SALDIRI)) dmg *= 1.2F;
             if (jab && target instanceof ShifterTitan) dmg *= 2.0F;
             if (isArmsHardened() && (num == 1 || num == 2 || jab)) dmg *= 2.0F;
             boolean blocked = armedBlock(target);
             if (blocked) dmg *= 0.5F;
-            if (target instanceof Player) dmg = Math.min(dmg, PLAYER_DAMAGE_CAP);
+            if (target instanceof Player) dmg = Math.min(dmg, playerDamageCap());
             target.hurt(damageSources().mobAttack(this), dmg);
             level().playSound(null, target.getX(), target.getY(), target.getZ(), Titans.sound("shifter.flesh_hit"), SoundSource.HOSTILE,
                     8.0F, 0.8F + random.nextFloat() * 0.1F);
@@ -1975,9 +1997,12 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         }
         if (getControllingPassenger() instanceof ServerPlayer p) {
             p.setInvisible(false);
-            p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 900, 4));
-            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 900, 2));
-            p.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 900, 4));
+            int tired = Cuffs.defeatTicks();
+            if (tired > 0) {
+                p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, tired, 4));
+                p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, tired, 2));
+                p.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, tired, 4));
+            }
             p.removeEffect(MobEffects.BLINDNESS);
             Cuffs.markDefeated(p);
             p.sendSystemMessage(Component.literal("§cTitanın yenik düştü! İnmek için eğil (Shift)."));
@@ -2277,7 +2302,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             extraPowers = 0;
             if (getShifter() != null && getServer() != null) extraPowers = Math.max(0, Titans.powersOf(getServer(), getShifter()).size() - 1);
             entityData.set(BONUS, computeBonus());
-            double hp = configHealth() * (1.0 + 0.1 * extraPowers);
+            double hp = configHealth() * (1.0 + KbConfig.d(KbConfig.HP_EXTRA_POWER) * extraPowers);
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(hp);
             setHealth((float) hp);
         }
@@ -2426,9 +2451,9 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (isIncapacitated() && !isDefeated() && incapacitateTicks > 0 && --incapacitateTicks <= 0) recover();
 
         if (getShifter() == null) {
-            if (despawnAt < 0L) despawnAt = level().getGameTime() + DESPAWN_TICKS;
+            if (despawnAt < 0L) despawnAt = level().getGameTime() + despawnTicks();
             // Buharlaşma: beden kararır, buhar giderek yoğunlaşır, sonunda yere gömülür (istemcide çizilir)
-            int decay = (int) Math.max(0L, Math.min(1000L, 1000L - (despawnAt - level().getGameTime()) * 1000L / DESPAWN_TICKS));
+            int decay = (int) Math.max(0L, Math.min(1000L, 1000L - (despawnAt - level().getGameTime()) * 1000L / despawnTicks()));
             if (entityData.get(DECAY) != decay) entityData.set(DECAY, decay);
             int every = decay > 700 ? 1 : decay > 350 ? 2 : 4;
             if (tickCount % every == 0) {
@@ -2628,7 +2653,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         setFlag(INCAPACITATED, false);
         setFlag(MOVING, false);
         setFlag(ATTACKING, false);
-        despawnAt = level().getGameTime() + DESPAWN_TICKS;
+        despawnAt = level().getGameTime() + despawnTicks();
         if (bossBar != null) {
             bossBar.removeAllPlayers();
             bossBar = null;
@@ -2695,6 +2720,43 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         v.discard();
     }
 
+    /**
+     * Titandan inen köylüyü boş ve altı sağlam bir yere koyar: önce arkası, sonra yanları ve önü, sonra
+     * gittikçe genişleyen halkalar. Hiç yer yoksa titanın durduğu yere (titan kaybolunca boş kalır), oradan da
+     * gerekirse yukarı doğru ilk boşluğa. Asla bloğun içinde çıkmaz.
+     */
+    private void placeSafely(ServerLevel sl, LivingEntity l, double ox, double oz, double yaw) {
+        double baseY = getY();
+        if (fits(sl, l, ox, baseY, oz)) return;
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        double half = getBbWidth() / 2.0;
+        double[] radii = {half + 1.5, half + 2.5, half + 4.0, half + 6.0, half + 9.0};
+        for (double r : radii) {
+            for (int step = 0; step < 12; step++) {
+                // Arkadan başlar, iki yana dönüşümlü genişler; en son önü dener
+                int k = (step + 1) / 2;
+                double ang = Math.PI + (step % 2 == 0 ? 1 : -1) * k * (Math.PI / 6.0);
+                double dx = fx * Math.cos(ang) - fz * Math.sin(ang), dz = fx * Math.sin(ang) + fz * Math.cos(ang);
+                double x = getX() + dx * r, z = getZ() + dz * r;
+                for (int dy : new int[]{0, 1, -1, 2, -2, 3}) {
+                    if (fits(sl, l, x, Math.floor(baseY) + dy, z)) return;
+                }
+            }
+        }
+        for (int dy = 0; dy <= 24; dy++) {
+            if (fits(sl, l, getX(), Math.floor(baseY) + dy, getZ())) return;
+        }
+        l.setPos(getX(), baseY, getZ());
+    }
+
+    /** Köylü bu noktada hiçbir bloğa girmeden durabilir ve altı sağlam mı? (Uygunsa oraya taşınmış kalır.) */
+    private static boolean fits(ServerLevel sl, LivingEntity l, double x, double y, double z) {
+        l.setPos(x, y, z);
+        if (!sl.noCollision(l, l.getBoundingBox())) return false;
+        net.minecraft.core.BlockPos below = net.minecraft.core.BlockPos.containing(x, y - 0.5, z);
+        return !sl.getBlockState(below).getCollisionShape(sl, below).isEmpty();
+    }
+
     /** Köylü titandan çıkar (aynı köylü, aynı kimlik). exhausted: yenik düştü, bir süre yorgun. */
     public void releaseVillager(boolean exhausted) {
         if (villagerTag == null || !(level() instanceof ServerLevel sl)) return;
@@ -2711,13 +2773,17 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             return e;
         });
         if (back instanceof LivingEntity l) {
+            placeSafely(sl, l, ox, oz, yaw);
             l.setDeltaMovement(Vec3.ZERO);
             l.fallDistance = 0.0F;
             l.clearFire();
             if (l.getHealth() < l.getMaxHealth() * 0.5F) l.setHealth(l.getMaxHealth() * 0.5F);
             if (exhausted) {
-                l.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 900, 4));
-                l.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 900, 2));
+                int tired = KbConfig.ticks(KbConfig.VILLAGER_EXHAUST);
+                if (tired > 0) {
+                    l.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, tired, 4));
+                    l.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, tired, 2));
+                }
             }
             sl.addFreshEntity(l);
             sl.sendParticles(ParticleTypes.CLOUD, l.getX(), l.getY() + 1.0, l.getZ(), 30, 0.4, 0.6, 0.4, 0.03);
@@ -2732,7 +2798,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         setFlag(MOVING, false);
         setFlag(RUNNING, false);
         setFlag(ATTACKING, false);
-        despawnAt = level().getGameTime() + DESPAWN_TICKS;
+        despawnAt = level().getGameTime() + despawnTicks();
         if (bossBar != null) {
             bossBar.removeAllPlayers();
             bossBar = null;
@@ -2875,7 +2941,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
             bossBar = new ServerBossEvent(Component.literal(titanName()), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
         }
         // Dayanıklılık: kendiliğinden dönme kapalıysa erimez
-        if (cfg.autoRevert && !isTransforming() && !isDefeated()) villagerStamina -= STAMINA_DRAIN;
+        if (cfg.autoRevert && !isTransforming() && !isDefeated()) villagerStamina -= staminaDrain();
         if (villagerStamina <= 0.0F && !isDefeated() && !isTransforming()) {
             villagerStamina = 0.0F;
             defeat();
@@ -3138,5 +3204,13 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         public boolean shouldBeSaved() {
             return false;
         }
+    }
+
+    public static int cdRoarFreeze() {
+        return KbConfig.ticks(KbConfig.CD_ROAR);
+    }
+
+    public static int roarFreezeTicks() {
+        return KbConfig.ticks(KbConfig.ROAR_TIME);
     }
 }

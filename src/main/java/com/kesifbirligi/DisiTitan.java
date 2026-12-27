@@ -82,12 +82,9 @@ public class DisiTitan extends SaldiriTitan {
     public static final int UPPERCUT_L_NUM = 12, UPPERCUT_R_NUM = 13;
     /** DAoT triggerRoar: 254 tick kükreme (ses 10. tickte), 200 blok çağrı. */
     public static final int ROAR_TICKS = 254;
-    private static final double ROAR_RADIUS = 200.0;
     /** DAoT tel koparma: 30 tick animasyon, 40 tick bekleme, teller 5 saniye bozulur. */
-    public static final int WIRE_TICKS = 30, WIRE_COOLDOWN = 40, WIRE_JAM_TICKS = 100;
+    public static final int WIRE_TICKS = 30, WIRE_JAM_TICKS = 100;
     private static final int ABILITY_TICKS = 35;
-    private static final float KICK_DAMAGE = 27.0F;
-    private static final double KICK_RANGE = 10.0;
     private static final EntityDimensions STANDING = EntityDimensions.scalable(3.0F, 14.0F);
     private static final EntityDimensions CROUCHING_DIMS = EntityDimensions.scalable(3.0F, 9.5F);
 
@@ -171,7 +168,7 @@ public class DisiTitan extends SaldiriTitan {
 
     @Override
     protected double configHealth() {
-        return 400.0;
+        return KbConfig.d(KbConfig.HP_DISI);
     }
 
     @Override
@@ -283,7 +280,7 @@ public class DisiTitan extends SaldiriTitan {
     /** DAoT: yetenek 15, vuruş 5; sertken iki katı. */
     @Override
     protected float attackStamina(int num) {
-        float base = num == GROUNDSMASH_NUM || num == KICK_NUM ? 15.0F : 5.0F;
+        float base = num == GROUNDSMASH_NUM || num == KICK_NUM ? KbConfig.f(KbConfig.ST_ABILITY) : KbConfig.f(KbConfig.ST_HIT);
         return hardMode() != MODE_NONE ? base * 2.0F : base;
     }
 
@@ -429,8 +426,8 @@ public class DisiTitan extends SaldiriTitan {
         beginRoar(ROAR_TICKS);
         roarSoundAt = tickCount + 10;
         roarFreeze();
-        AABB area = getBoundingBox().inflate(ROAR_RADIUS);
-        for (PureTitan pure : sl.getEntitiesOfClass(PureTitan.class, area, e -> e.distanceTo(this) <= ROAR_RADIUS)) {
+        AABB area = getBoundingBox().inflate(KbConfig.d(KbConfig.DISI_ROAR_RANGE));
+        for (PureTitan pure : sl.getEntitiesOfClass(PureTitan.class, area, e -> e.distanceTo(this) <= KbConfig.d(KbConfig.DISI_ROAR_RANGE))) {
             pure.answerRoar(this);
         }
         if (getControllingPassenger() instanceof ServerPlayer sp && !isVillagerTitan()) drainStamina(ShifterStamina.get(sp) * 0.9F);
@@ -441,7 +438,7 @@ public class DisiTitan extends SaldiriTitan {
     private void wireYank() {
         entityData.set(WIRE_YANKING, true);
         wireTicks = WIRE_TICKS;
-        wireCooldown = WIRE_COOLDOWN;
+        wireCooldown = cdWire();
         for (ServerPlayer p : Odm.hookedOn(this)) {
             if (Dokunulmaz.blocks(p, this)) continue;
             Odm.jam(p, WIRE_JAM_TICKS);
@@ -464,17 +461,17 @@ public class DisiTitan extends SaldiriTitan {
     private void performFemaleKick() {
         double yaw = Math.toRadians(getYRot());
         Vec3 forward = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
-        AABB box = getBoundingBox().inflate(KICK_RANGE, 8.0, KICK_RANGE);
+        AABB box = getBoundingBox().inflate(KbConfig.d(KbConfig.DISI_KICK_RANGE), 8.0, KbConfig.d(KbConfig.DISI_KICK_RANGE));
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (target == this || target.getVehicle() == this || isShifter(target)) continue;
             if (target instanceof Player p && p.getVehicle() instanceof ShifterTitan) continue;
-            if (!inReach(target, forward, KICK_RANGE, 0.5)) continue;
+            if (!inReach(target, forward, KbConfig.d(KbConfig.DISI_KICK_RANGE), 0.5)) continue;
             if (target instanceof PureTitan pure) {
                 pure.napeKill(this);
                 continue;
             }
             boolean titan = target instanceof ShifterTitan;
-            float dmg = titan ? KICK_DAMAGE / 2.0F * 3.0F : KICK_DAMAGE;
+            float dmg = titan ? KbConfig.f(KbConfig.KICK_DISI) / 2.0F * 3.0F : KbConfig.f(KbConfig.KICK_DISI);
             boolean blocked = armedBlock(target);
             if (blocked) dmg *= 0.5F;
             target.hurt(damageSources().mobAttack(this), dmg);
@@ -651,5 +648,9 @@ public class DisiTitan extends SaldiriTitan {
         if (isTitanCrouching()) return state.setAndContinue(isMoving() ? CROUCH_WALK_UPPER : CROUCH_IDLE_UPPER);
         if (isMoving()) return state.setAndContinue(isRunning() ? RUN_UPPER : WALK_UPPER);
         return state.setAndContinue(IDLE_UPPER);
+    }
+
+    public static int cdWire() {
+        return KbConfig.ticks(KbConfig.CD_WIRE);
     }
 }

@@ -60,7 +60,7 @@ public class OdmHarnessItem extends ArmorItem implements GeoItem {
             tip.add(Component.literal("§7Boş. Taktıktan sonra elinde Manevra Teçhizatı ile sağ tıklayarak yerleştir."));
         } else {
             tip.add(Component.literal("§7Takılı: §b").append(gear.getHoverName()));
-            tip.add(Component.literal("§7Gaz: §f" + Odm.gas(gear) + "§7/" + Odm.MAX_GAS));
+            tip.add(Component.literal("§7Gaz: §f" + Odm.gas(gear) + "§7/" + Odm.maxGas()));
             tip.add(Component.literal("§8Elindeyken eğilip sağ tık: Teçhizatı çıkarır."));
         }
     }

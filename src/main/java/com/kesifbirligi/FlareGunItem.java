@@ -54,7 +54,7 @@ public class FlareGunItem extends Item {
                         look.x * 0.04, look.y * 0.04, look.z * 0.04);
             }
         }
-        player.getCooldowns().addCooldown(this, 25);
+        player.getCooldowns().addCooldown(this, KbConfig.ticks(KbConfig.FLARE_CD));
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
 

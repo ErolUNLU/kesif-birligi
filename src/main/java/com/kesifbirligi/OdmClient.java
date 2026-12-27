@@ -53,10 +53,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public class OdmClient {
     // DAoT ODMConfig varsayılanları
     private static final long DUAL_HOOK_EASE_MS = 2000L, MOMENTUM_PRESERVE_MS = 4500L;
-    private static final int GAS_INTERVAL = 10, GAS_NORMAL = 1, GAS_BOOST = 3;
     private static final double BASE_PULL = 0.12, DUAL_PULL_MULT = 2.4, DUAL_BOOST_PULL_MULT = 1.5, ORBIT_PULL_MULT = 1.8;
     private static final double BASE_ORBIT = 0.08, DUAL_ORBIT_MULT = 0.4, UPWARD_LIFT = 0.05, BOOST_PULL_MULT = 1.0, BOOST_ORBIT_MULT = 2.5;
-    private static final double BOOST_RAMP = 0.0588, BOOST_DECAY = 0.0125, MAX_HOOK_DISTANCE = 250.0;
+    private static final double BOOST_RAMP = 0.0588, BOOST_DECAY = 0.0125;
     /** İpin dikey çekiş payı, yerçekimi dengesi ve W/S ile yükselme/alçalma gücü. */
     private static final double VERTICAL_PULL = 0.35, GRAVITY_COMP = 0.072, STEER = 0.06;
 
@@ -134,7 +133,7 @@ public class OdmClient {
 
     /** Dayanıklılık oranı (0-1). */
     private static float durabilityFraction(LocalPlayer player) {
-        return Odm.durability(player) / (float) Odm.MAX_DURABILITY;
+        return Odm.durability(player) / (float) Odm.maxDurability();
     }
 
     /** Yıprandıkça çok az yavaşlar (en fazla %8). */
@@ -147,13 +146,14 @@ public class OdmClient {
         if (player.isCreative()) return false;
         float f = durabilityFraction(player);
         if (f >= 0.5F) return false;
-        double chance = (0.5 - f) / 0.5 * 0.25;
+        double chance = (0.5 - f) / 0.5 * KbConfig.d(KbConfig.TANGLE_CHANCE);
         if (player.getRandom().nextDouble() >= chance) return false;
         tangled = true;
         wasTanglePress = true;
         tangleProgress = 0;
         // Çözme süresi: %50'de 1 saniye, %0'a yakın 5 saniye basılı tutma
-        tangleNeed = (int) Math.round(20.0 + (0.5 - f) / 0.5 * 80.0);
+        double minT = KbConfig.ticks(KbConfig.UNTANGLE_MIN), maxT = Math.max(minT, KbConfig.ticks(KbConfig.UNTANGLE_MAX));
+        tangleNeed = Math.max(1, (int) Math.round(minT + (0.5 - f) / 0.5 * (maxT - minT)));
         stopAllLocal();
         boosting = false;
         clearHooks();
@@ -310,8 +310,8 @@ public class OdmClient {
                 player.setDeltaMovement(cur.x + storedMomentum.x * blend * 0.02, cur.y, cur.z + storedMomentum.z * blend * 0.02);
             }
         }
-        // Manevrayla uçarken (asılıyken ya da hemen sonrasında) çarpılan cam kırılır
-        if (!player.onGround() && (hooked || lastHookTime > 0 && System.currentTimeMillis() - lastHookTime < MOMENTUM_PRESERVE_MS)) breakGlass(player);
+        // Sadece en az bir kanca bir yere takılıyken çarpılan cam kırılır
+        if (!player.onGround() && hooked) breakGlass(player);
         wasHooked = hooked;
         sync(player);
     }
@@ -335,7 +335,7 @@ public class OdmClient {
             Vec3 pos = hit.getLocation();
             // Yağmurda üstü açık bloğa saplanan kanca %25 tutmaz, geri sarılır
             if (hit instanceof BlockHitResult bh && player.level().isRainingAt(bh.getBlockPos().relative(bh.getDirection()))
-                    && player.getRandom().nextFloat() < 0.25F) {
+                    && player.getRandom().nextFloat() < KbConfig.f(KbConfig.RAIN_SLIP)) {
                 hook.setHook(pos, legPos);
                 hook.startRetract(legPos);
                 oneShot("odm.retract", 0.7F, odmPitch());
@@ -375,11 +375,11 @@ public class OdmClient {
         Camera camera = mc.gameRenderer.getMainCamera();
         Vec3 eye = camera.isDetached() ? camera.getPosition() : player.getEyePosition();
         Vec3 look = player.getLookAngle();
-        Vec3 end = eye.add(look.scale(MAX_HOOK_DISTANCE));
+        Vec3 end = eye.add(look.scale(KbConfig.d(KbConfig.HOOK_RANGE)));
         BlockHitResult block = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         double blockDist = block.getType() == HitResult.Type.MISS ? Double.MAX_VALUE : eye.distanceToSqr(block.getLocation());
 
-        AABB box = player.getBoundingBox().expandTowards(look.scale(MAX_HOOK_DISTANCE)).inflate(1.0);
+        AABB box = player.getBoundingBox().expandTowards(look.scale(KbConfig.d(KbConfig.HOOK_RANGE))).inflate(1.0);
         Entity best = null;
         Vec3 bestPos = null;
         double bestDist = blockDist;
@@ -426,9 +426,9 @@ public class OdmClient {
         perching = !boostKey && !orbiting && !mc.options.keyUp.isDown() && !mc.options.keyDown.isDown() && !player.onGround() && player.getDeltaMovement().length() < exit;
         if (perching) {
             gasTicks = 0;
-        } else if (++gasTicks >= GAS_INTERVAL) {
+        } else if (++gasTicks >= Math.max(1, KbConfig.ticks(KbConfig.GAS_INTERVAL))) {
             gasTicks = 0;
-            int cost = boostKey ? GAS_BOOST : GAS_NORMAL;
+            int cost = boostKey ? KbConfig.i(KbConfig.GAS_BOOST) : KbConfig.i(KbConfig.GAS_NORMAL);
             if (Net.ownBlood(player.getUUID()) == Bloodline.ACKERMAN) cost = (int) Math.ceil(cost * 1.15);
             if (!player.isCreative()) {
                 int gas = Math.max(0, Odm.gas(player) - cost);
@@ -688,6 +688,7 @@ public class OdmClient {
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        KbConfig.clearSynced();
         REMOTE.clear();
         clearHooks();
         stopAllLocal();
@@ -1015,7 +1016,7 @@ public class OdmClient {
         }
         // DAoT FancyBar: XP barı zemini, ten rengi dolgu, yanında gaz ikonu; kalplerin üstünde, solda
         int gas = Odm.gas(mc.player);
-        float ratio = gas / (float) Odm.MAX_GAS;
+        float ratio = gas / (float) Odm.maxGas();
         int barW = 72, x = w / 2 - 91, y = barRowY(mc, h);
         // Ackerman barıyla çakışmasın: üst üste gelirse onun üstüne çık
         if (ClientIdentity.ackermanBarVisible() && x + barW > w / 2 - 45 && y + 5 > h - 80 && y < h - 61) y = h - 88;

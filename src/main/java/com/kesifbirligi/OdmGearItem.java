@@ -62,11 +62,11 @@ public class OdmGearItem extends Item implements GeoItem {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
         int gas = Odm.gas(stack);
         String color = gas > 250 ? "§b" : gas > 100 ? "§e" : "§c";
-        tip.add(Component.literal("§7Gaz: " + color + gas + "§7/" + Odm.MAX_GAS));
+        tip.add(Component.literal("§7Gaz: " + color + gas + "§7/" + Odm.maxGas()));
         int dur = Odm.durability(stack);
-        float f = dur / (float) Odm.MAX_DURABILITY;
+        float f = dur / (float) Odm.maxDurability();
         String dc = f > 0.5F ? "§a" : f > 0.25F ? "§e" : f > 0.0F ? "§c" : "§8";
-        tip.add(Component.literal("§7Dayanıklılık: " + dc + dur + "§7/" + Odm.MAX_DURABILITY));
+        tip.add(Component.literal("§7Dayanıklılık: " + dc + dur + "§7/" + Odm.maxDurability()));
         if (dur <= 0) tip.add(Component.literal("§8Hurda: artık kullanılamaz, tamir edilemez."));
         else if (f < 0.5F) tip.add(Component.literal("§7Yıprandı: teller ara ara dolanabilir."));
         tip.add(Component.literal("§7Koşum takımını giyip bununla sağ tıkla: Teçhizatı takar."));

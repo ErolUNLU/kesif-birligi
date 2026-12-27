@@ -34,7 +34,7 @@ final class KoyluZeka {
             {5, 18, 35, 4, 25, 40, 60, 70, 50, 80}};
     /** Bu canın altında geri çekilir (Kolay çekilmez). */
     private static final float[] RETREAT = {0.0F, 0.20F, 0.25F};
-    private static final double MEMORY_RANGE = 64.0, SCAN_RANGE = 34.0;
+    private static final double MEMORY_RANGE = 64.0;
     private static final int MAX_THREATS = 5;
 
     private static final class Threat {
@@ -268,7 +268,7 @@ final class KoyluZeka {
 
         double yaw = Math.toRadians(t.getYRot());
         Vec3 forward = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
-        double reach = ShifterTitan.ATTACK_RANGE * t.reachScale();
+        double reach = ShifterTitan.attackRange() * t.reachScale();
         boolean inReach = target != null && t.inReach(target, forward, reach, 0.5);
         double edge = target != null ? edgeDistance(target) : 0.0;
         float hp = t.getHealth() / t.getMaxHealth();
@@ -381,7 +381,7 @@ final class KoyluZeka {
     // ---------- Hedef seçimi ----------
 
     private void scan(ServerLevel sl, long now) {
-        near = sl.getEntitiesOfClass(LivingEntity.class, t.getBoundingBox().inflate(SCAN_RANGE, 16.0, SCAN_RANGE),
+        near = sl.getEntitiesOfClass(LivingEntity.class, t.getBoundingBox().inflate(KbConfig.d(KbConfig.VILLAGER_SCAN), 16.0, KbConfig.d(KbConfig.VILLAGER_SCAN)),
                 e -> e != t && e.isAlive() && e.getVehicle() != t);
         ignored.values().removeIf(until -> until < now);
         if (napeAlert != null && now - napeAlertAt > 60) napeAlert = null;
@@ -427,7 +427,7 @@ final class KoyluZeka {
 
     @Nullable
     private LivingEntity pick(ServerLevel sl, KoyluTitan.Settings cfg, @Nullable ServerPlayer follow, long now, boolean reachOnly) {
-        double reach = ShifterTitan.ATTACK_RANGE * t.reachScale() + t.getBbWidth();
+        double reach = ShifterTitan.attackRange() * t.reachScale() + t.getBbWidth();
         // 1) Ensesine vuran
         if (napeAlert != null) {
             LivingEntity e = living(sl, napeAlert);
@@ -705,7 +705,7 @@ final class KoyluZeka {
         if (!t.isGrabbing()) readAttacks(cfg, tp);
         // Boks duruşu (Saldırı ve Zırhlı, titanlara karşı)
         boolean stanceBody = t instanceof SaldiriTitan || t instanceof ZirhliTitan;
-        if (stanceBody && titan && edge < ShifterTitan.ATTACK_RANGE * t.reachScale() + 6.0) {
+        if (stanceBody && titan && edge < ShifterTitan.attackRange() * t.reachScale() + 6.0) {
             if (!stanceRolled) {
                 stanceRolled = true;
                 stance = t.getRandom().nextInt(100) < tp[9];
@@ -757,7 +757,7 @@ final class KoyluZeka {
 
     /** Düşman titanların vuruşunu görüp korunur (Çene geri sıçrar). */
     private void readAttacks(KoyluTitan.Settings cfg, int[] tp) {
-        double range = ShifterTitan.ATTACK_RANGE * t.reachScale() + t.getBbWidth() + 6.0;
+        double range = ShifterTitan.attackRange() * t.reachScale() + t.getBbWidth() + 6.0;
         for (LivingEntity l : near) {
             if (!(l instanceof ShifterTitan e) || !enemy(e, cfg) || e.distanceTo(t) > range) continue;
             if (!e.isTitanAttacking() || e.attackElapsed() > 6 || !facing(e, t)) continue;
@@ -833,7 +833,7 @@ final class KoyluZeka {
         boolean titan = target instanceof ShifterTitan;
         boolean pure = target instanceof PureTitan;
         boolean small = small(target);
-        double reach = ShifterTitan.ATTACK_RANGE * t.reachScale();
+        double reach = ShifterTitan.attackRange() * t.reachScale();
         float stamina = t.villagerStaminaFraction();
         boolean cheapOnly = stamina < 0.25F && cfg.autoRevert;
         double dot = frontDot(target);

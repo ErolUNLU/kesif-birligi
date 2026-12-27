@@ -103,7 +103,7 @@ public final class TitanToss {
                     && e.getVehicle() != t);
             if (near.isEmpty()) continue;
             LivingEntity target = near.get(0);
-            target.hurt(t.damageSources().mobAttack(t), 15.0F);
+            target.hurt(t.damageSources().mobAttack(t), KbConfig.f(KbConfig.PT_TOSS));
             double kx = vel.x, kz = vel.z, kl = Math.sqrt(kx * kx + kz * kz);
             if (kl > 0.001) {
                 kx /= kl;

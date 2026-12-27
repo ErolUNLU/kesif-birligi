@@ -135,7 +135,7 @@ public final class KurucuEmir {
 
     public static double range(ServerPlayer p) {
         if (p.getVehicle() instanceof ShifterTitan t && t.isShifter(p) && t instanceof Founder f) return f.commandRange();
-        return p.getTags().contains(YMIR_TAG) ? 300.0 : 250.0;
+        return p.getTags().contains(YMIR_TAG) ? KbConfig.d(KbConfig.CMD_RANGE_YMIR) : KbConfig.d(KbConfig.CMD_RANGE);
     }
 
     /** Başka bir Kurucu emir ekranını açtıysa diğerlerinin titan emirleri susar. */

@@ -43,19 +43,32 @@ import java.util.function.Consumer;
 public class BladeItem extends Item implements GeoItem {
     public enum State {EMPTY, FRESH, CHIPPED_1, CHIPPED_2, CHIPPED_3}
 
-    public static final int MAX_WEAR = 40;
+    public static int maxWear() {
+        return Math.max(1, KbConfig.i(KbConfig.BLADE_WEAR));
+    }
+
     private static final String STATE = "BladeState", WEAR = "BladeWear", EJECT = "Eject", EJECT_START = "EjectStart", VISUAL = "VisualState";
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-    private final Multimap<Attribute, AttributeModifier> loadedModifiers;
+    private Multimap<Attribute, AttributeModifier> loadedModifiers;
+    private double loadedDamage = Double.NaN;
 
     public BladeItem(Properties properties) {
         super(properties);
         SingletonGeoAnimatable.registerSyncedAnimatable(this);
-        loadedModifiers = ImmutableMultimap.<Attribute, AttributeModifier>builder()
-                .put(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_UUID, "Bıçak", 7.0, AttributeModifier.Operation.ADDITION))
-                .put(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_UUID, "Bıçak", -2.0, AttributeModifier.Operation.ADDITION))
-                .build();
+    }
+
+    /** Kılıç hasarı ayardan gelir; değişirse yeniden kurulur. */
+    private Multimap<Attribute, AttributeModifier> loadedModifiers() {
+        double damage = KbConfig.d(KbConfig.BLADE_DAMAGE);
+        if (loadedModifiers == null || damage != loadedDamage) {
+            loadedDamage = damage;
+            loadedModifiers = ImmutableMultimap.<Attribute, AttributeModifier>builder()
+                    .put(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_UUID, "Bıçak", damage, AttributeModifier.Operation.ADDITION))
+                    .put(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_UUID, "Bıçak", -2.0, AttributeModifier.Operation.ADDITION))
+                    .build();
+        }
+        return loadedModifiers;
     }
 
     // ---------- Durum ----------
@@ -108,14 +121,15 @@ public class BladeItem extends Item implements GeoItem {
     /** Bıçağı köreltir. Kırılınca düşer. Elde iki kabza varsa ikisi birlikte körelir. */
     public static void addWear(ItemStack stack, int amount, LivingEntity holder) {
         if (!isLoaded(stack) || amount <= 0) return;
-        int wear = Math.min(wear(stack) + amount, MAX_WEAR);
+        int max = maxWear();
+        int wear = Math.min(wear(stack) + amount, max);
         State before = state(stack);
-        if (wear >= MAX_WEAR) {
+        if (wear >= max) {
             InteractionHand hand = holder.getMainHandItem() == stack ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
             eject(stack, holder, hand);
             if (holder instanceof ServerPlayer p) p.displayClientMessage(Keys.line("§c✖ Bıçağın kırıldı! §7Yenisini tak: ", Keys.RELOAD, ""), true);
         } else {
-            State next = wear >= 30 ? State.CHIPPED_3 : wear >= 20 ? State.CHIPPED_2 : wear >= 10 ? State.CHIPPED_1 : State.FRESH;
+            State next = wear * 4 >= max * 3 ? State.CHIPPED_3 : wear * 2 >= max ? State.CHIPPED_2 : wear * 4 >= max ? State.CHIPPED_1 : State.FRESH;
             CompoundTag tag = stack.getOrCreateTag();
             tag.putInt(WEAR, wear);
             tag.putInt(STATE, next.ordinal());
@@ -198,7 +212,7 @@ public class BladeItem extends Item implements GeoItem {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
         tip.add(Component.literal("§8Bir titanın etini kesecek kadar sağlam."));
         if (isLoaded(stack)) {
-            tip.add(Component.literal("§7Keskinlik: §f" + (MAX_WEAR - wear(stack)) + "§7/" + MAX_WEAR));
+            tip.add(Component.literal("§7Keskinlik: §f" + (maxWear() - wear(stack)) + "§7/" + maxWear()));
             tip.add(Keys.line("§7Bıçağı çıkar: ", Keys.RELOAD, ""));
         } else {
             tip.add(Keys.line("§7Bıçak tak: ", Keys.RELOAD, ""));
@@ -207,7 +221,7 @@ public class BladeItem extends Item implements GeoItem {
 
     @Override
     public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-        if (slot == EquipmentSlot.MAINHAND && isLoaded(stack)) return loadedModifiers;
+        if (slot == EquipmentSlot.MAINHAND && isLoaded(stack)) return loadedModifiers();
         return ImmutableMultimap.of();
     }
 

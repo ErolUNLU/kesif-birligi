@@ -119,10 +119,7 @@ public class ZirhliTitan extends ShifterTitan {
     private static final EntityDataAccessor<Integer> HEAVY_CD = SynchedEntityData.defineId(ZirhliTitan.class, EntityDataSerializers.INT);
 
     public static final int GROUNDSMASH_NUM = 3, KICK_NUM = 4, HEAVY_NUM = 5, JAB_L_NUM = 10, JAB_R_NUM = 11;
-    public static final int STOMP_COOLDOWN = 60, KICK_COOLDOWN = 60, HEAVY_COOLDOWN = 220;
     private static final int THROW_TICKS = 20, THROW_LAUNCH_TICK = 12, EAT_TICKS = 60, EAT_DROP_TICK = 24, EAT_DAMAGE_TICK = 30;
-    private static final float EAT_DAMAGE = 30.0F, KICK_DAMAGE = 20.0F, HEAVY_DAMAGE = KICK_DAMAGE * 4.0F;
-    private static final double ATTACK_RANGE = 14.0;
     private static final EntityDimensions STANDING = EntityDimensions.scalable(3.0F, 15.0F);
     private static final EntityDimensions CROUCHING_DIMS = EntityDimensions.scalable(3.0F, 10.0F);
 
@@ -243,7 +240,7 @@ public class ZirhliTitan extends ShifterTitan {
 
     @Override
     protected double configHealth() {
-        return 600.0;
+        return KbConfig.d(KbConfig.HP_ZIRHLI);
     }
 
     @Override
@@ -372,7 +369,7 @@ public class ZirhliTitan extends ShifterTitan {
 
     @Override
     protected float attackStamina(int num) {
-        return fullBodyAttack(num) ? 15.0F : 5.0F;
+        return fullBodyAttack(num) ? KbConfig.f(KbConfig.ST_ABILITY) : KbConfig.f(KbConfig.ST_HIT);
     }
 
     @Override
@@ -538,7 +535,7 @@ public class ZirhliTitan extends ShifterTitan {
     /** DAoT: bilinç aktarımında can üç kat hızlı dolar. */
     @Override
     protected float regenPerTick() {
-        return isConsciousnessTransferActive() ? 0.15F : 0.05F;
+        return isConsciousnessTransferActive() ? super.regenPerTick() * 3.0F : super.regenPerTick();
     }
 
     @Override
@@ -693,17 +690,17 @@ public class ZirhliTitan extends ShifterTitan {
             case 1 -> {
                 if (stompCooldown() > 0) return;
                 beginAttack(GROUNDSMASH_NUM, attackTicks(GROUNDSMASH_NUM));
-                entityData.set(STOMP_CD, STOMP_COOLDOWN);
+                entityData.set(STOMP_CD, cdStomp());
             }
             case 2 -> {
                 if (kickCooldown() > 0) return;
                 beginAttack(KICK_NUM, attackTicks(KICK_NUM));
-                entityData.set(KICK_CD, KICK_COOLDOWN);
+                entityData.set(KICK_CD, cdKick());
             }
             case 3 -> {
                 if (heavyCooldown() > 0) return;
                 beginAttack(HEAVY_NUM, attackTicks(HEAVY_NUM));
-                entityData.set(HEAVY_CD, HEAVY_COOLDOWN);
+                entityData.set(HEAVY_CD, cdHeavy());
                 heavyLungeDone = false;
             }
             default -> {
@@ -757,7 +754,7 @@ public class ZirhliTitan extends ShifterTitan {
                 pure.hitByShifter(this, pure.napeWithin(box) && pure.napePos().subtract(position()).normalize().dot(forward) > 0.5);
                 continue;
             }
-            float dmg = target instanceof ShifterTitan ? KICK_DAMAGE / 2.0F : KICK_DAMAGE;
+            float dmg = target instanceof ShifterTitan ? KbConfig.f(KbConfig.KICK_ZIRHLI) / 2.0F : KbConfig.f(KbConfig.KICK_ZIRHLI);
             boolean blocked = armedBlock(target);
             if (blocked) dmg *= 0.5F;
             target.hurt(damageSources().mobAttack(this), dmg);
@@ -788,17 +785,17 @@ public class ZirhliTitan extends ShifterTitan {
         heavyGroundsmash();
         double yaw = Math.toRadians(getYRot());
         Vec3 forward = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
-        AABB box = getBoundingBox().inflate(ATTACK_RANGE, 10.0, ATTACK_RANGE);
+        AABB box = getBoundingBox().inflate(KbConfig.d(KbConfig.ZIRHLI_RANGE), 10.0, KbConfig.d(KbConfig.ZIRHLI_RANGE));
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (target == this || target.getVehicle() == this || isShifter(target)) continue;
             if (target instanceof Player p && p.getVehicle() instanceof ShifterTitan) continue;
             Vec3 to = target.position().subtract(position());
-            if (to.normalize().dot(forward) <= 0.2 || to.horizontalDistance() >= ATTACK_RANGE) continue;
+            if (to.normalize().dot(forward) <= 0.2 || to.horizontalDistance() >= KbConfig.d(KbConfig.ZIRHLI_RANGE)) continue;
             if (target instanceof PureTitan pure) {
                 pure.hitByShifter(this, pure.napeWithin(box));
                 continue;
             }
-            float dmg = target instanceof ShifterTitan ? HEAVY_DAMAGE * 0.6F : HEAVY_DAMAGE;
+            float dmg = target instanceof ShifterTitan ? KbConfig.f(KbConfig.HEAVY_ZIRHLI) * 0.6F : KbConfig.f(KbConfig.HEAVY_ZIRHLI);
             boolean blocked = armedBlock(target);
             if (blocked) dmg *= 0.5F;
             if (target instanceof Player) dmg = Math.min(dmg, 8.0F);
@@ -1289,7 +1286,7 @@ public class ZirhliTitan extends ShifterTitan {
         }
         if (eatTicks >= EAT_DAMAGE_TICK && !eatDamageDone) {
             eatDamageDone = true;
-            if (grabbed instanceof LivingEntity living) Titans.eat(this, living, EAT_DAMAGE);
+            if (grabbed instanceof LivingEntity living) Titans.eat(this, living, KbConfig.f(KbConfig.EAT_ZIRHLI));
             level().playSound(null, getX(), getY() + 8.0, getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 4.0F, 0.4F);
         }
         if (eatTicks >= EAT_TICKS) {
@@ -1578,5 +1575,17 @@ public class ZirhliTitan extends ShifterTitan {
             return state.setAndContinue(isLowHealth() ? LIMP_UPPER : WALK_UPPER);
         }
         return state.setAndContinue(isLowHealth() ? LIMP_IDLE_UPPER : IDLE_UPPER);
+    }
+
+    public static int cdStomp() {
+        return KbConfig.ticks(KbConfig.CD_STOMP);
+    }
+
+    public static int cdKick() {
+        return KbConfig.ticks(KbConfig.CD_ZKICK);
+    }
+
+    public static int cdHeavy() {
+        return KbConfig.ticks(KbConfig.CD_HEAVY);
     }
 }

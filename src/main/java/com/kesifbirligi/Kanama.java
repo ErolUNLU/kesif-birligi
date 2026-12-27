@@ -33,7 +33,9 @@ import net.minecraftforge.network.PacketDistributor;
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public final class Kanama extends MobEffect {
     public static final TagKey<Item> KNIVES = ItemTags.create(new ResourceLocation("forge", "tools/knives"));
-    public static final int DURATION = 3 * 60 * 20;
+    public static int duration() {
+        return Math.max(20, KbConfig.ticks(KbConfig.BLEED_TIME));
+    }
     private static final String COOLDOWN = "kb_kesme_bekleme";
 
     public Kanama() {
@@ -136,7 +138,7 @@ public final class Kanama extends MobEffect {
             sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
                     x, p.getY() + 1.1, z, 18, 0.1, 0.05, 0.1, 0.08);
             if (first) p.hurt(p.damageSources().generic(), 2.0F);
-            p.addEffect(new MobEffectInstance(KesifBirligi.KANAMA.get(), DURATION, 0, false, false, true));
+            p.addEffect(new MobEffectInstance(KesifBirligi.KANAMA.get(), duration(), 0, false, false, true));
             if (ShifterStamina.isShifter(p)) {
                 p.displayClientMessage(Component.literal("§4🩸 Elin kanıyor. §7Kanarken dönüşürsen ısırmana gerek kalmaz."), true);
             } else {

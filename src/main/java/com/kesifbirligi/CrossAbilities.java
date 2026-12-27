@@ -43,7 +43,7 @@ public final class CrossAbilities {
         int[] lastSync = new int[0];
     }
 
-    public static final int NAPE_TICKS = 200, NAPE_COOLDOWN = 600, BLOCK_COOLDOWN = 400;
+    public static final int NAPE_TICKS = 200;
     private static final Map<UUID, State> STATES = new HashMap<>();
 
     private CrossAbilities() {
@@ -111,26 +111,26 @@ public final class CrossAbilities {
             case SAVAS_CEKICI -> {
                 if (slot == 4) {
                     if (waiting(p, info.name(), s.thornsCd)) return;
-                    s.thornsCd = noCooldown(p) ? 0 : SavasCekiciTitan.THORNS_COOLDOWN;
+                    s.thornsCd = noCooldown(p) ? 0 : SavasCekiciTitan.cdThorns();
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     thorns(t);
                     crystalDrain(p, 350.0F);
                 } else if (slot == 5) {
                     if (waiting(p, info.name(), s.fieldCd)) return;
-                    s.fieldCd = noCooldown(p) ? 0 : SavasCekiciTitan.FIELD_COOLDOWN;
+                    s.fieldCd = noCooldown(p) ? 0 : SavasCekiciTitan.cdField();
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     field(t);
                     crystalDrain(p, 300.0F);
                 } else if (slot == 6) {
                     if (waiting(p, info.name(), s.blockCd)) return;
                     if (!t.onGround()) return;
-                    s.blockCd = noCooldown(p) ? 0 : BLOCK_COOLDOWN;
+                    s.blockCd = noCooldown(p) ? 0 : cdBlock();
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     hardenedWall(t);
                     crystalDrain(p, 100.0F);
                 } else if (slot == 8) {
                     if (waiting(p, info.name(), s.impaleCd)) return;
-                    s.impaleCd = noCooldown(p) ? 0 : SavasCekiciTitan.IMPALE_COOLDOWN;
+                    s.impaleCd = noCooldown(p) ? 0 : SavasCekiciTitan.cdImpale();
                     t.playCrossAnim(ShifterTitan.CROSS_SLAM, 25);
                     impale(t);
                     crystalDrain(p, 15.0F);
@@ -176,7 +176,7 @@ public final class CrossAbilities {
                         return;
                     }
                     s.napeTicks = NAPE_TICKS;
-                    s.napeCd = NAPE_COOLDOWN;
+                    s.napeCd = cdNape();
                     t.setCrossFlag(ShifterTitan.CROSS_NAPE, true);
                     t.level().playSound(null, t.getX(), t.getY() + 3.0, t.getZ(), SoundEvents.TURTLE_EGG_BREAK, SoundSource.HOSTILE, 4.0F, 0.5F);
                     drain(p, 5.0F);
@@ -458,14 +458,14 @@ public final class CrossAbilities {
     /** Ekran: başka gücün yeteneklerinin bekleme süreleri ve açık olanlar. Dörtlü: ref, kalan, toplam, açık. */
     private static void syncHud(ServerPlayer p, ShifterTitan t, State s) {
         List<Integer> out = new ArrayList<>();
-        add(out, TitanPowers.Power.SAVAS_CEKICI, 4, s.thornsCd, SavasCekiciTitan.THORNS_COOLDOWN, false);
-        add(out, TitanPowers.Power.SAVAS_CEKICI, 5, s.fieldCd, SavasCekiciTitan.FIELD_COOLDOWN, false);
-        add(out, TitanPowers.Power.SAVAS_CEKICI, 6, s.blockCd, BLOCK_COOLDOWN, false);
-        add(out, TitanPowers.Power.SAVAS_CEKICI, 8, s.impaleCd, SavasCekiciTitan.IMPALE_COOLDOWN, false);
-        add(out, TitanPowers.Power.CENE, 4, s.napeCd, NAPE_COOLDOWN, s.napeTicks > 0);
-        add(out, TitanPowers.Power.KURUCU, 4, s.founding.steamCooldown(), FoundingAbilities.STEAM_COOLDOWN_TICKS, s.founding.steaming());
-        add(out, TitanPowers.Power.KURUCU, 5, s.founding.kickCooldown(), FoundingAbilities.KICK_COOLDOWN_TICKS, s.founding.kicking());
-        add(out, TitanPowers.Power.KURUCU, 6, s.founding.blastCooldown(), FoundingAbilities.BLAST_COOLDOWN_TICKS, false);
+        add(out, TitanPowers.Power.SAVAS_CEKICI, 4, s.thornsCd, SavasCekiciTitan.cdThorns(), false);
+        add(out, TitanPowers.Power.SAVAS_CEKICI, 5, s.fieldCd, SavasCekiciTitan.cdField(), false);
+        add(out, TitanPowers.Power.SAVAS_CEKICI, 6, s.blockCd, cdBlock(), false);
+        add(out, TitanPowers.Power.SAVAS_CEKICI, 8, s.impaleCd, SavasCekiciTitan.cdImpale(), false);
+        add(out, TitanPowers.Power.CENE, 4, s.napeCd, cdNape(), s.napeTicks > 0);
+        add(out, TitanPowers.Power.KURUCU, 4, s.founding.steamCooldown(), FoundingAbilities.cdSteam(), s.founding.steaming());
+        add(out, TitanPowers.Power.KURUCU, 5, s.founding.kickCooldown(), FoundingAbilities.cdKick(), s.founding.kicking());
+        add(out, TitanPowers.Power.KURUCU, 6, s.founding.blastCooldown(), FoundingAbilities.cdBlast(), false);
         add(out, TitanPowers.Power.KURUCU, 8, 0, 0, s.founding.heatActive());
         if (t != null) {
             add(out, TitanPowers.Power.ZIRHLI, 4, 0, 0, t.crossFlag(ShifterTitan.CROSS_BREACH));
@@ -486,4 +486,12 @@ public final class CrossAbilities {
         out.add(active ? 1 : 0);
     }
 
+
+    public static int cdNape() {
+        return KbConfig.ticks(KbConfig.CD_NAPE);
+    }
+
+    public static int cdBlock() {
+        return KbConfig.ticks(KbConfig.CD_BLOCK);
+    }
 }

@@ -21,7 +21,6 @@ import java.util.function.Consumer;
 
 /** Manevra Botları: düşme hasarını %90 azaltır. */
 public class OdmBootsItem extends ArmorItem implements GeoItem {
-    public static final float FALL_DAMAGE_REDUCTION = 0.9F;
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     public OdmBootsItem(Properties properties) {
@@ -39,7 +38,7 @@ public class OdmBootsItem extends ArmorItem implements GeoItem {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
-        tip.add(Component.literal("§a%90 düşme hasarı azaltma"));
+        tip.add(Component.literal("§a%" + Math.round(KbConfig.d(KbConfig.BOOT_FALL) * 100) + " düşme hasarı azaltma"));
     }
 
     @Override

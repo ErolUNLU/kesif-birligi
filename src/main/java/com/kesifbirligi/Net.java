@@ -102,6 +102,9 @@ public class Net {
     /** Dişi Titan telleri kopardı: bu kadar tick Manevra kullanılamaz. */
     public record OdmJam(int ticks) {}
 
+    /** Sunucu ayarları (KbConfig) istemciye. */
+    public record ConfigSync(double[] values) {}
+
     /** Güç devralma sahnesi (istemci): kararma ve Yollar anı. */
     public record InheritVision(String names) {}
 
@@ -440,6 +443,18 @@ public class Net {
         CHANNEL.registerMessage(58, GlassBreak.class, (m, buf) -> buf.writeLongArray(m.positions()), buf -> new GlassBreak(buf.readLongArray(new long[8])), (m, ctx) -> {
             ServerPlayer p = ctx.get().getSender();
             ctx.get().enqueueWork(() -> Odm.onGlassBreak(p, m.positions()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(59, ConfigSync.class, (m, buf) -> {
+            buf.writeVarInt(m.values().length);
+            for (double v : m.values()) buf.writeDouble(v);
+        }, buf -> {
+            int n = Math.min(4096, buf.readVarInt());
+            double[] v = new double[n];
+            for (int k = 0; k < n; k++) v[k] = buf.readDouble();
+            return new ConfigSync(v);
+        }, (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KbConfig.applySynced(m.values())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(56, OdmJam.class, (m, buf) -> buf.writeVarInt(m.ticks()), buf -> new OdmJam(buf.readVarInt()), (m, ctx) -> {

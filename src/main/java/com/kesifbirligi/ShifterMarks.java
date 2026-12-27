@@ -30,6 +30,13 @@ public final class ShifterMarks {
 
     private static final Map<UUID, MarkState> SERVER = new HashMap<>();
     private static final Map<UUID, MarkState> CLIENT = new ConcurrentHashMap<>();
+    /** Eski Şarap: izler bu oyun zamanında silinir. */
+    private static final Map<UUID, Long> CLEAR_AT = new HashMap<>();
+
+    /** DAoT clearMarksAfterDelay: izleri biraz sonra siler. */
+    public static void clearAfterDelay(ServerPlayer player, int delayTicks) {
+        CLEAR_AT.put(player.getUUID(), player.serverLevel().getGameTime() + Math.max(0, delayTicks));
+    }
 
     private ShifterMarks() {
     }
@@ -56,8 +63,17 @@ public final class ShifterMarks {
 
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || SERVER.isEmpty()) return;
+        if (event.phase != TickEvent.Phase.END) return;
         MinecraftServer server = event.getServer();
+        if (!CLEAR_AT.isEmpty()) {
+            long now = server.overworld().getGameTime();
+            CLEAR_AT.entrySet().removeIf(e -> {
+                if (now < e.getValue()) return false;
+                if (SERVER.remove(e.getKey()) != null) broadcast(e.getKey(), null);
+                return true;
+            });
+        }
+        if (SERVER.isEmpty()) return;
         List<UUID> finished = new ArrayList<>();
         for (Map.Entry<UUID, MarkState> entry : SERVER.entrySet()) {
             UUID id = entry.getKey();
@@ -100,6 +116,7 @@ public final class ShifterMarks {
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         UUID id = event.getEntity().getUUID();
+        CLEAR_AT.remove(id);
         if (SERVER.remove(id) != null) broadcast(id, null);
     }
 

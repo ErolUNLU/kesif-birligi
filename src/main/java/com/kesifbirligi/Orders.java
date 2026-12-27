@@ -42,13 +42,29 @@ public class Orders {
             "Askerlerim, İleri!!",
             "§lİleriiiiiiiiiiiiii!!!"};
     private static final int[] COOLDOWN_SECONDS = {8, 8, 60, 8, 0, 0, 600, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    private static final int MAX_POWER = 600; // 30 saniyelik güç
+
+    /** Bekleme süresi (saniye): Sasageyo, Hücum, Erwin, Kraliyet Çığlığı ve Adrenalin ayardan gelir. */
+    private static double cooldownSeconds(int id) {
+        return switch (id) {
+            case 0 -> KbConfig.d(KbConfig.CD_SASAGEYO);
+            case 1 -> KbConfig.d(KbConfig.CD_HUCUM);
+            case 2 -> KbConfig.d(KbConfig.CD_ERWIN);
+            case 3 -> KbConfig.d(KbConfig.CD_ROYAL_SCREAM);
+            case 6 -> KbConfig.d(KbConfig.CD_ADRENALINE);
+            default -> COOLDOWN_SECONDS[id];
+        };
+    }
+
+    /** Savaş İçgüdüsü gücü (tick, varsayılan 30 saniye). */
+    private static int maxPower() {
+        return Math.max(20, KbConfig.ticks(KbConfig.ADRENALINE_TIME));
+    }
 
     private static final Map<String, Long> COOLDOWN = new HashMap<>();
     private static final Map<UUID, Instinct> INSTINCTS = new HashMap<>();
 
     private static class Instinct {
-        int power = MAX_POWER;
+        int power = maxPower();
         boolean active;
     }
 
@@ -168,7 +184,7 @@ public class Orders {
             p.displayClientMessage(Component.literal("§c✖ " + NAMES[id] + " için " + secondsLeft(p, id) + " saniye beklemelisin."), true);
             return;
         }
-        COOLDOWN.put(p.getUUID() + ":" + id, System.currentTimeMillis() + COOLDOWN_SECONDS[id] * 1000L);
+        COOLDOWN.put(p.getUUID() + ":" + id, System.currentTimeMillis() + Math.round(cooldownSeconds(id) * 1000.0));
 
         if (id == 0) {
             play(p, sound("commander.sasageyo"));
@@ -186,7 +202,7 @@ public class Orders {
             Titans.royalScream(p);
         } else if (id == 6) {
             Instinct instinct = INSTINCTS.computeIfAbsent(p.getUUID(), u -> new Instinct());
-            instinct.power = MAX_POWER;
+            instinct.power = maxPower();
             play(p, sound("commander.kenny_scream"));
             send(p, instinct);
         }
@@ -194,7 +210,7 @@ public class Orders {
 
     /** Çığlığın menzilindeki herkes (atan hariç) 3 saniye zayıflar. */
     private static void weakenAround(ServerPlayer p) {
-        double range = 96.0;
+        double range = KbConfig.d(KbConfig.ROYAL_SCREAM_RANGE);
         Settings cfg = Settings.get(p.server);
         int weak = cfg.get(p.getUUID(), 0), mine = cfg.get(p.getUUID(), 1), slow = cfg.get(p.getUUID(), 2);
         for (LivingEntity e : p.serverLevel().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(range))) {
@@ -248,7 +264,7 @@ public class Orders {
     private static void applyHealthBoost(ServerPlayer p) {
         int hearts = Settings.get(p.server).get(p.getUUID(), 6);
         if (hearts > 0 && p.getEffect(MobEffects.HEALTH_BOOST) == null) {
-            p.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, MAX_POWER + 100, hearts - 1, true, false, true));
+            p.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, maxPower() + 100, hearts - 1, true, false, true));
         }
     }
 
@@ -256,7 +272,7 @@ public class Orders {
         Instinct instinct = INSTINCTS.computeIfAbsent(p.getUUID(), u -> new Instinct());
         if (instinct.active) {
             stop(p, instinct);
-        } else if (instinct.power < MAX_POWER / 6) {
+        } else if (instinct.power < maxPower() / 6) {
             p.displayClientMessage(Component.literal("§c✖ Gücün henüz yeterince dolmadı."), true);
         } else {
             instinct.active = true;
@@ -278,7 +294,7 @@ public class Orders {
 
     private static void send(ServerPlayer p, Instinct instinct) {
         Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
-                new Net.Power(instinct.power * 100 / MAX_POWER, instinct.active));
+                new Net.Power(instinct.power * 100 / maxPower(), instinct.active));
     }
 
     @SubscribeEvent
@@ -315,10 +331,10 @@ public class Orders {
                 // Kalp artışı her tick yenilenirse can sürekli kırpılır, bu yüzden uzun süreli bir kez verilir
                 MobEffectInstance cur = p.getEffect(MobEffects.HEALTH_BOOST);
                 if (cur == null || cur.getDuration() < 5) {
-                    p.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, MAX_POWER + 100, hearts - 1, true, false, true));
+                    p.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, maxPower() + 100, hearts - 1, true, false, true));
                 }
             }
-        } else if (instinct.power < MAX_POWER && p.tickCount % 4 == 0) {
+        } else if (instinct.power < maxPower() && p.tickCount % 4 == 0) {
             instinct.power++; // yaklaşık 2 dakikada dolar
         }
         if (p.tickCount % 5 == 0) send(p, instinct);
@@ -343,8 +359,8 @@ public class Orders {
             if (!speech.applied && speech.age >= 164) {
                 speech.applied = true;
                 for (ServerPlayer other : speech.speaker.serverLevel().players()) {
-                    if (other.distanceToSqr(speech.speaker) <= 10000.0) {
-                        other.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1200, 1));
+                    if (other.distanceToSqr(speech.speaker) <= KbConfig.d(KbConfig.ERWIN_RANGE) * KbConfig.d(KbConfig.ERWIN_RANGE)) {
+                        other.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, KbConfig.ticks(KbConfig.ERWIN_TIME), 1));
                         other.playNotifySound(sound("commander.erwin_speech_ost"), SoundSource.PLAYERS, 1.0F, 1.0F);
                     }
                 }

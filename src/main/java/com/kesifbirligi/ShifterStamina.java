@@ -43,14 +43,14 @@ public class ShifterStamina {
         TitanPowers.Power body = p.getVehicle() instanceof ShifterTitan t && t.isShifter(p) ? t.bodyPowerOf() : AbilityLoadout.effectiveBody(p);
         if (body == null) body = Titans.bodyPower(p.server, p.getUUID());
         List<TitanPowers.Power> powers = body != null ? List.of(body) : Titans.powersOf(p.server, p.getUUID());
-        if (has(powers, TitanPowers.Power.SALDIRI)) return 2000.0F;
-        if (has(powers, TitanPowers.Power.ZIRHLI)) return 4000.0F;
-        if (has(powers, TitanPowers.Power.SAVAS_CEKICI)) return 3000.0F;
-        if (has(powers, TitanPowers.Power.CENE)) return 1500.0F;
-        if (has(powers, TitanPowers.Power.KURUCU)) return 2000.0F;
-        if (has(powers, TitanPowers.Power.MUAZZAM) || has(powers, TitanPowers.Power.DISI)) return 2000.0F;
-        if (has(powers, TitanPowers.Power.CANAVAR)) return 6000.0F;
-        return 2000.0F;
+        if (has(powers, TitanPowers.Power.SALDIRI)) return KbConfig.f(KbConfig.ST_SALDIRI);
+        if (has(powers, TitanPowers.Power.ZIRHLI)) return KbConfig.f(KbConfig.ST_ZIRHLI);
+        if (has(powers, TitanPowers.Power.SAVAS_CEKICI)) return KbConfig.f(KbConfig.ST_SAVAS);
+        if (has(powers, TitanPowers.Power.CENE)) return KbConfig.f(KbConfig.ST_CENE);
+        if (has(powers, TitanPowers.Power.KURUCU)) return KbConfig.f(KbConfig.ST_KURUCU);
+        if (has(powers, TitanPowers.Power.MUAZZAM) || has(powers, TitanPowers.Power.DISI)) return KbConfig.f(KbConfig.ST_DISI);
+        if (has(powers, TitanPowers.Power.CANAVAR)) return KbConfig.f(KbConfig.ST_CANAVAR);
+        return KbConfig.f(KbConfig.ST_SALDIRI);
     }
 
     public static float get(ServerPlayer p) {
@@ -113,7 +113,7 @@ public class ShifterStamina {
             boolean puppeting = p.getVehicle() instanceof ShifterTitan pt && pt.isPuppet(p);
             if (body != null) {
                 // Titan halinde dayanıklılık erir (eğilince yarısı); bitince titan yenik düşer (DAoT)
-                float drain = ShifterTitan.STAMINA_DRAIN;
+                float drain = ShifterTitan.staminaDrain();
                 if (body.isTitanCrouching()) drain *= 0.5F;
                 stamina = Math.max(0.0F, stamina - drain);
                 if (stamina <= 0.0F && !body.isDefeated()) body.defeat();
@@ -122,7 +122,7 @@ public class ShifterStamina {
             } else if (healing) {
                 stamina = Math.max(0.0F, stamina - 0.12F);
             } else {
-                float rate = has(powers, TitanPowers.Power.CANAVAR) ? 0.714F : 0.238F;
+                float rate = has(powers, TitanPowers.Power.CANAVAR) ? KbConfig.f(KbConfig.ST_REGEN_CANAVAR) / 20.0F : KbConfig.f(KbConfig.ST_REGEN) / 20.0F;
                 if (IdentityData.get(server).of(p.getUUID()).blood() == Bloodline.ROYAL) rate *= 1.15F;
                 stamina = Math.min(max, stamina + rate);
             }

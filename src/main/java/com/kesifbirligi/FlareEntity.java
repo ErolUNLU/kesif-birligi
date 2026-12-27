@@ -96,7 +96,7 @@ public class FlareEntity extends ThrowableItemProjectile {
         super.onHitEntity(hit);
         if (!level().isClientSide()) {
             hit.getEntity().setSecondsOnFire(4);
-            hit.getEntity().hurt(damageSources().thrown(this, getOwner()), 6.0F);
+            hit.getEntity().hurt(damageSources().thrown(this, getOwner()), KbConfig.f(KbConfig.FLARE_DAMAGE));
             boom();
             discard();
         }

@@ -93,9 +93,7 @@ public class JawTitan extends ShifterTitan {
 
     /** Saldırı numaraları (DAoT). */
     public static final int POUNCE_1 = 11, POUNCE_2 = 12, KICKBACK = 13, BARRAGE = 14;
-    public static final int POUNCE_COOLDOWN = 40, KICKBACK_COOLDOWN = 40, BARRAGE_COOLDOWN = 140, CHOMP_COOLDOWN = 30;
     /** DAoT ModConfig attackTitanKickDamage. */
-    private static final float KICK_DAMAGE = 20.0F;
     private static final int POUNCE_TICKS = 25, POUNCE_IMPACT_TICK = Math.round(22.5F), POUNCE_MIN_AIR_TICKS = 4;
     private static final int KICKBACK_TICKS = 14, KICKBACK_IMPACT_TICK = 10;
     private static final int BARRAGE_TICKS = 60;
@@ -196,7 +194,7 @@ public class JawTitan extends ShifterTitan {
 
     @Override
     protected double configHealth() {
-        return 250.0;
+        return KbConfig.d(KbConfig.HP_CENE);
     }
 
     @Override
@@ -391,7 +389,7 @@ public class JawTitan extends ShifterTitan {
         pounceAnimTicks = POUNCE_TICKS;
         pounceImpactDone = false;
         pounceWasAirborne = false;
-        entityData.set(POUNCE_CD, POUNCE_COOLDOWN);
+        entityData.set(POUNCE_CD, cdPounce());
         Vec3 aim = consumePounceAim();
         pounceBoost = true;
         startJumpArc(aim.x, aim.z);
@@ -538,7 +536,7 @@ public class JawTitan extends ShifterTitan {
     private void performPounceImpact() {
         float yawRad = getYRot() * Mth.DEG_TO_RAD;
         double fx = -Mth.sin(yawRad), fz = Mth.cos(yawRad);
-        float damage = KICK_DAMAGE * 6.0F;
+        float damage = KbConfig.f(KbConfig.KICK_CENE) * 6.0F;
         AABB area = getBoundingBox().inflate(7.0);
         Set<PureTitan> killed = new HashSet<>();
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, area)) {
@@ -575,14 +573,14 @@ public class JawTitan extends ShifterTitan {
         startAbilityAttack(KICKBACK);
         kickbackAnimTicks = KICKBACK_TICKS;
         kickbackImpactDone = false;
-        entityData.set(KICKBACK_CD, KICKBACK_COOLDOWN);
+        entityData.set(KICKBACK_CD, cdKickback());
     }
 
     /** DAoT performKickbackImpact: arkasındakilere (ya da dibindekilere) tekme, arkada çukur. */
     private void performKickbackImpact() {
         float yawRad = getYRot() * Mth.DEG_TO_RAD;
         double rearX = Mth.sin(yawRad), rearZ = -Mth.cos(yawRad);
-        float damage = KICK_DAMAGE * 4.0F;
+        float damage = KbConfig.f(KbConfig.KICK_CENE) * 4.0F;
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(6.0))) {
             if (target == this || isOwn(target)) continue;
             Vec3 to = target.position().subtract(position());
@@ -625,7 +623,7 @@ public class JawTitan extends ShifterTitan {
         barrageTicksLeft = 0;
         barrageCycleTick = 0;
         endAbilityAttack();
-        entityData.set(BARRAGE_CD, BARRAGE_COOLDOWN);
+        entityData.set(BARRAGE_CD, cdBarrage());
     }
 
     /** DAoT barrageBore: önünde 3 blok yarıçaplı, 7 blok yüksek oyuk açar; aşağı bakıyorsan bir kat aşağı da kazar. */
@@ -693,7 +691,7 @@ public class JawTitan extends ShifterTitan {
         entityData.set(CHOMPING, true);
         chompAnimTicks = CHOMP_TICKS;
         chompBitten = false;
-        entityData.set(CHOMP_CD, CHOMP_COOLDOWN);
+        entityData.set(CHOMP_CD, cdChomp());
     }
 
     /** DAoT chompBite: önündeki en yakını ısırır; titansa hasar (şifter 15, saf titan bir vuruş), değilse ağzına alır. */
@@ -1086,5 +1084,21 @@ public class JawTitan extends ShifterTitan {
             return state.setAndContinue(isRunning() ? RUN_UPPER : WALK_UPPER);
         }
         return state.setAndContinue(IDLE_UPPER);
+    }
+
+    public static int cdPounce() {
+        return KbConfig.ticks(KbConfig.CD_POUNCE);
+    }
+
+    public static int cdKickback() {
+        return KbConfig.ticks(KbConfig.CD_KICKBACK);
+    }
+
+    public static int cdBarrage() {
+        return KbConfig.ticks(KbConfig.CD_BARRAGE);
+    }
+
+    public static int cdChomp() {
+        return KbConfig.ticks(KbConfig.CD_CHOMP);
     }
 }

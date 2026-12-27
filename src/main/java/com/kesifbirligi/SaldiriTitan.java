@@ -103,7 +103,6 @@ public class SaldiriTitan extends ShifterTitan {
     private static final int ROAR_TICKS = 93;
     private static final int ABILITY_TICKS = 35, JAB_TICKS = 20;
     private static final int THROW_TICKS = 20, THROW_LAUNCH_TICK = 12, EAT_TICKS = 60, EAT_DROP_TICK = 24, EAT_DAMAGE_TICK = 30;
-    private static final float EAT_DAMAGE = 30.0F, KICK_DAMAGE = 20.0F;
     public static final int HARDENING_TRANSITION_TICKS = 20;
     private static final EntityDimensions STANDING = EntityDimensions.scalable(3.0F, 15.0F);
     private static final EntityDimensions CROUCHING_DIMS = EntityDimensions.scalable(3.0F, 10.0F);
@@ -234,7 +233,7 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     protected double configHealth() {
-        return 600.0;
+        return KbConfig.d(KbConfig.HP_SALDIRI);
     }
 
     @Override
@@ -368,7 +367,7 @@ public class SaldiriTitan extends ShifterTitan {
 
     @Override
     protected float attackStamina(int num) {
-        return num == GROUNDSMASH_NUM || num == KICK_NUM || num == PUNCH_NUM ? 15.0F : 5.0F;
+        return num == GROUNDSMASH_NUM || num == KICK_NUM || num == PUNCH_NUM ? KbConfig.f(KbConfig.ST_ABILITY) : KbConfig.f(KbConfig.ST_HIT);
     }
 
     @Override
@@ -682,7 +681,7 @@ public class SaldiriTitan extends ShifterTitan {
                 pure.hitByShifter(this, pure.napeWithin(box) && pure.napePos().subtract(position()).normalize().dot(forward) > 0.5);
                 continue;
             }
-            float dmg = target instanceof ShifterTitan ? KICK_DAMAGE / 2.0F : KICK_DAMAGE;
+            float dmg = target instanceof ShifterTitan ? KbConfig.f(KbConfig.KICK_SALDIRI) / 2.0F : KbConfig.f(KbConfig.KICK_SALDIRI);
             dmg *= damageMultiplier();
             boolean blocked = armedBlock(target);
             if (blocked) dmg *= 0.5F;
@@ -844,7 +843,7 @@ public class SaldiriTitan extends ShifterTitan {
         }
         if (eatTicks >= EAT_DAMAGE_TICK && !eatDamageDone) {
             eatDamageDone = true;
-            if (grabbed instanceof LivingEntity living) Titans.eat(this, living, EAT_DAMAGE);
+            if (grabbed instanceof LivingEntity living) Titans.eat(this, living, KbConfig.f(KbConfig.EAT_SALDIRI));
             level().playSound(null, getX(), getY() + 8.0, getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 4.0F, 0.4F);
         }
         if (eatTicks >= EAT_TICKS) {
@@ -945,8 +944,7 @@ public class SaldiriTitan extends ShifterTitan {
     /** Saldırı Titanı: 12 blok yüksek, 2 kalın, iç yarıçap 5; bütün gücünü verir, sonunda çöker. */
     /** Sertleşme tuşu basılı tutuldu: kristal siper. */
     public static final int SIPER_HOLD = -2;
-    private static final int SIPER_TICKS = 40, SIPER_COOLDOWN = 400;
-    private static final float SIPER_STAMINA = 300.0F;
+    private static final int SIPER_TICKS = 40;
     private boolean wallSiper;
     private int siperCooldown;
 
@@ -981,8 +979,8 @@ public class SaldiriTitan extends ShifterTitan {
         wallSiper = true;
         entityData.set(WALLING, true);
         entityData.set(WAS_MOVING, false);
-        siperCooldown = SIPER_COOLDOWN;
-        drainStamina(SIPER_STAMINA);
+        siperCooldown = KbConfig.ticks(KbConfig.CD_SIPER);
+        drainStamina(KbConfig.f(KbConfig.SIPER_STAMINA));
         level().playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 3.0F, 0.6F);
         level().playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 6.0F, 0.5F);
         impactShake(0.8F);

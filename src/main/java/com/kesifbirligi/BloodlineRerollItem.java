@@ -31,7 +31,6 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public class BloodlineRerollItem extends Item {
     // Kraliyet %20, Ackerman %20, Eldian %60
-    private static final int ROYAL_PERCENT = 20, ACKERMAN_PERCENT = 20;
 
     private static class RollState {
         final Bloodline result;
@@ -72,8 +71,9 @@ public class BloodlineRerollItem extends Item {
             return InteractionResultHolder.fail(stack);
         }
         int roll = p.getRandom().nextInt(100);
-        Bloodline result = roll < ROYAL_PERCENT ? Bloodline.ROYAL
-                : roll < ROYAL_PERCENT + ACKERMAN_PERCENT ? Bloodline.ACKERMAN : Bloodline.ELDIAN;
+        int royalPct = KbConfig.i(KbConfig.REROLL_ROYAL), ackermanPct = KbConfig.i(KbConfig.REROLL_ACKERMAN);
+        Bloodline result = roll < royalPct ? Bloodline.ROYAL
+                : roll < royalPct + ackermanPct ? Bloodline.ACKERMAN : Bloodline.ELDIAN;
         RollState state = new RollState(result, p.getRandom());
         ROLLS.put(p.getUUID(), state);
         if (!p.getAbilities().instabuild) stack.shrink(1);
@@ -129,6 +129,7 @@ public class BloodlineRerollItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
         tip.add(Component.literal("§7Sağ tık: Kanın rastgele yeniden belirlenir."));
-        tip.add(Component.literal("§8Kraliyet %20 · Ackerman %20 · Eldian %60"));
+        int royalPct = KbConfig.i(KbConfig.REROLL_ROYAL), ackermanPct = Math.min(100 - Math.min(100, royalPct), KbConfig.i(KbConfig.REROLL_ACKERMAN));
+        tip.add(Component.literal("§8Kraliyet %" + Math.min(100, royalPct) + " · Ackerman %" + ackermanPct + " · Eldian %" + Math.max(0, 100 - Math.min(100, royalPct) - ackermanPct)));
     }
 }

@@ -30,7 +30,13 @@ import java.util.UUID;
  */
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public final class BloodOath {
-    private static final int OFFER_TICKS = 1200, RITUAL_TICKS = 200;
+    private static int offerTicks() {
+        return Math.max(20, KbConfig.ticks(KbConfig.OATH_OFFER));
+    }
+
+    private static int ritualTicks() {
+        return Math.max(20, KbConfig.ticks(KbConfig.OATH_RITUAL));
+    }
     private static final double LOOK_RANGE = 8.0, RITUAL_RANGE = 5.0;
     private static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1.0F, 0.75F, 0.2F), 1.2F);
 
@@ -113,10 +119,10 @@ public final class BloodOath {
             p.displayClientMessage(Component.literal("§c✖ Kan yemini için kraliyet kanlı bir titan kullanıcısı lazım."), true);
             return;
         }
-        OFFERS.put(royal.getUUID(), new Offer(p.getUUID(), p.server.getTickCount() + OFFER_TICKS));
+        OFFERS.put(royal.getUUID(), new Offer(p.getUUID(), p.server.getTickCount() + offerTicks()));
         p.displayClientMessage(Component.literal("§6✦ §f" + name(royal) + " kişisine kan yemini teklif ettin. §7(60 sn)"), true);
         royal.sendSystemMessage(Component.literal("§6✦ §f" + name(p) + " sana kan yemini teklif ediyor. §7Ona bakıp emir çarkından "
-                + "§eKan Yeminini Kabul Et§7'i seç (60 saniye)."));
+                + "§eKan Yeminini Kabul Et§7'i seç (" + offerTicks() / 20 + " saniye)."));
         royal.playNotifySound(SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.0F, 0.8F);
     }
 
@@ -134,7 +140,7 @@ public final class BloodOath {
         }
         OFFERS.remove(p.getUUID());
         RITUALS.put(founder.getUUID(), new Ritual(p.getUUID()));
-        String text = "§6✦ §fKan yemini başladı. §710 saniye birbirinizden ayrılmayın (5 blok).";
+        String text = "§6✦ §fKan yemini başladı. §7" + ritualTicks() / 20 + " saniye birbirinizden ayrılmayın (5 blok).";
         p.displayClientMessage(Component.literal(text), true);
         founder.displayClientMessage(Component.literal(text), true);
     }
@@ -164,12 +170,12 @@ public final class BloodOath {
             Ritual r = e.getValue();
             r.ticks++;
             bond((ServerLevel) founder.level(), founder, royal, r.ticks);
-            if (r.ticks % 20 == 0 && r.ticks < RITUAL_TICKS) {
-                Component left = Component.literal("§6✦ Kan yemini §f" + (RITUAL_TICKS - r.ticks) / 20 + " §6saniye");
+            if (r.ticks % 20 == 0 && r.ticks < ritualTicks()) {
+                Component left = Component.literal("§6✦ Kan yemini §f" + (ritualTicks() - r.ticks) / 20 + " §6saniye");
                 founder.displayClientMessage(left, true);
                 royal.displayClientMessage(left, true);
             }
-            if (r.ticks >= RITUAL_TICKS) {
+            if (r.ticks >= ritualTicks()) {
                 it.remove();
                 awaken(founder, royal);
             }

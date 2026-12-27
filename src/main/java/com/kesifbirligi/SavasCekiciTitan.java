@@ -157,12 +157,10 @@ public class SavasCekiciTitan extends ShifterTitan {
     public static final int HAMMER_ATTACK_NUM = 1, HAMMER_SLAM_NUM = 3, SPIN_NUM = 4, CHARGED_SLAM_NUM = 5, PUNCH_L_NUM = 6,
             PUNCH_R_NUM = 7, THORNS_NUM = 8, FIELD_NUM = 9, IMPALE_NUM = 10, SUMMON_NUM = 11, STOMP_NUM = 12, UNSUMMON_NUM = 13,
             JAB_L_NUM = 14, JAB_R_NUM = 15, HAMMER_ATTACK2_NUM = 16;
-    public static final int THORNS_COOLDOWN = 240, FIELD_COOLDOWN = 240, IMPALE_COOLDOWN = 600;
     /** DAoT enforceCrystalTether: titan kristalden en fazla 150 blok uzaklaşabilir. */
     public static final double TETHER = 150.0;
     private static final EntityDimensions STANDING = EntityDimensions.scalable(3.0F, 13.0F);
     private static final EntityDimensions CROUCHING_DIMS = EntityDimensions.scalable(3.0F, 7.0F);
-    private static final float BASE_DAMAGE = 15.0F;
 
     private boolean nextJabRight, nextHammer2, spinActive;
     private int punchCycle, spinTimer, summonTicks;
@@ -246,7 +244,7 @@ public class SavasCekiciTitan extends ShifterTitan {
 
     @Override
     protected double configHealth() {
-        return 550.0;
+        return KbConfig.d(KbConfig.HP_SAVAS);
     }
 
     @Override
@@ -367,7 +365,7 @@ public class SavasCekiciTitan extends ShifterTitan {
 
     @Override
     protected float attackStamina(int num) {
-        return num == HAMMER_SLAM_NUM || num == CHARGED_SLAM_NUM || num == STOMP_NUM || num == IMPALE_NUM ? 15.0F : 5.0F;
+        return num == HAMMER_SLAM_NUM || num == CHARGED_SLAM_NUM || num == STOMP_NUM || num == IMPALE_NUM ? KbConfig.f(KbConfig.ST_ABILITY) : KbConfig.f(KbConfig.ST_HIT);
     }
 
     @Override
@@ -651,17 +649,17 @@ public class SavasCekiciTitan extends ShifterTitan {
             case 4 -> {
                 if (thornsCooldown() > 0) return;
                 beginAttack(THORNS_NUM, attackTicks(THORNS_NUM));
-                if (!CrossAbilities.noCooldown(player)) entityData.set(THORNS_CD, THORNS_COOLDOWN);
+                if (!CrossAbilities.noCooldown(player)) entityData.set(THORNS_CD, cdThorns());
             }
             case 5 -> {
                 if (fieldCooldown() > 0) return;
                 beginAttack(FIELD_NUM, attackTicks(FIELD_NUM));
-                if (!CrossAbilities.noCooldown(player)) entityData.set(FIELD_CD, FIELD_COOLDOWN);
+                if (!CrossAbilities.noCooldown(player)) entityData.set(FIELD_CD, cdField());
             }
             case 8 -> {
                 if (impaleCooldown() > 0) return;
                 beginAttack(IMPALE_NUM, attackTicks(IMPALE_NUM));
-                if (!CrossAbilities.noCooldown(player)) entityData.set(IMPALE_CD, IMPALE_COOLDOWN);
+                if (!CrossAbilities.noCooldown(player)) entityData.set(IMPALE_CD, cdImpale());
             }
             case 9 -> {
                 summonTicks = 0;
@@ -806,7 +804,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         if (!hasHammerSync()) return;
         Vec3 h = hammerPos;
         AABB box = new AABB(h.x - 3.0, h.y - 3.0, h.z - 3.0, h.x + 3.0, h.y + 3.0, h.z + 3.0);
-        float base = BASE_DAMAGE * (hasHammer() ? 1.5F : 1.0F);
+        float base = KbConfig.f(KbConfig.SAVAS_DAMAGE) * (hasHammer() ? 1.5F : 1.0F);
         int num = attackNumber();
         if (num == HAMMER_ATTACK_NUM || num == HAMMER_ATTACK2_NUM) base *= 1.5F;
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, box)) {
@@ -830,7 +828,7 @@ public class SavasCekiciTitan extends ShifterTitan {
     /** DAoT performSpinDamage: çekiç dönerken 8 blok çevresine yarım hasar; saf titanları biçer. */
     private void performSpinDamage() {
         AABB box = getBoundingBox().inflate(8.0, 6.0, 8.0);
-        float base = BASE_DAMAGE * 0.5F * (hasHammer() ? 1.5F : 1.0F);
+        float base = KbConfig.f(KbConfig.SAVAS_DAMAGE) * 0.5F * (hasHammer() ? 1.5F : 1.0F);
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (skipTarget(target) || target.distanceTo(this) > 8.0F) continue;
             if (killPureNape(target, box)) continue;
@@ -879,7 +877,7 @@ public class SavasCekiciTitan extends ShifterTitan {
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, box)) {
             if (skipTarget(target) || target.distanceTo(this) > 25.0F) continue;
             if (killPureNape(target, box)) continue;
-            float dmg = BASE_DAMAGE; // titanlara da 15
+            float dmg = KbConfig.f(KbConfig.SAVAS_DAMAGE); // titanlara da 15
             target.hurt(damageSources().mobAttack(this), dmg);
             level().playSound(null, target.getX(), target.getY(), target.getZ(), Titans.sound("shifter.flesh_hit"), SoundSource.HOSTILE,
                     8.0F, 0.8F + random.nextFloat() * 0.1F);
@@ -1152,5 +1150,17 @@ public class SavasCekiciTitan extends ShifterTitan {
             return state.setAndContinue(hammer ? WALK_UPPER : WALK_NOHAMMER_UPPER);
         }
         return state.setAndContinue(hammer ? IDLE_UPPER : IDLE_NOHAMMER_UPPER);
+    }
+
+    public static int cdThorns() {
+        return KbConfig.ticks(KbConfig.CD_THORNS);
+    }
+
+    public static int cdField() {
+        return KbConfig.ticks(KbConfig.CD_FIELD);
+    }
+
+    public static int cdImpale() {
+        return KbConfig.ticks(KbConfig.CD_IMPALE);
     }
 }

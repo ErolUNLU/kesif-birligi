@@ -31,8 +31,6 @@ public final class KoyluTitan extends SavedData {
     public static final int NEUTRAL = 0, FRIEND = 1, HOSTILE = 2;
     /** Panel emirleri. */
     public static final int O_FREE = 0, O_FOLLOW = 1, O_STAY = 2, O_GOTO = 3, O_ATTACK = 4;
-    private static final float REGEN = 0.238F;
-    private static final int EXHAUST_TICKS = 900;
 
     public static final class Settings {
         public int mode = AUTO, side = NEUTRAL;
@@ -105,12 +103,14 @@ public final class KoyluTitan extends SavedData {
     }
 
     public static float maxStamina(@Nullable TitanPowers.Power body) {
-        if (body == null) return 2000.0F;
+        if (body == null) return KbConfig.f(KbConfig.ST_SALDIRI);
         return switch (body) {
-            case ZIRHLI -> 4000.0F;
-            case SAVAS_CEKICI -> 3000.0F;
-            case CENE -> 1500.0F;
-            default -> 2000.0F;
+            case ZIRHLI -> KbConfig.f(KbConfig.ST_ZIRHLI);
+            case SAVAS_CEKICI -> KbConfig.f(KbConfig.ST_SAVAS);
+            case CENE -> KbConfig.f(KbConfig.ST_CENE);
+            case KURUCU -> KbConfig.f(KbConfig.ST_KURUCU);
+            case DISI -> KbConfig.f(KbConfig.ST_DISI);
+            default -> KbConfig.f(KbConfig.ST_SALDIRI);
         };
     }
 
@@ -120,7 +120,7 @@ public final class KoyluTitan extends SavedData {
         float max = maxStamina(body(server, id));
         if (s.stamina < 0.0F) return max;
         long now = server.overworld().getGameTime();
-        return Math.min(max, s.stamina + REGEN * Math.max(0L, now - s.staminaAt));
+        return Math.min(max, s.stamina + KbConfig.f(KbConfig.ST_REGEN) / 20.0F * Math.max(0L, now - s.staminaAt));
     }
 
     public static void setStamina(MinecraftServer server, UUID id, float value) {
@@ -246,7 +246,7 @@ public final class KoyluTitan extends SavedData {
         Settings s = settings(server, id);
         s.stamina = Math.max(0.0F, stamina);
         s.staminaAt = server.overworld().getGameTime();
-        if (exhausted) s.exhaustedUntil = server.overworld().getGameTime() + EXHAUST_TICKS;
+        if (exhausted) s.exhaustedUntil = server.overworld().getGameTime() + KbConfig.ticks(KbConfig.VILLAGER_EXHAUST);
         get(server).setDirty();
     }
 

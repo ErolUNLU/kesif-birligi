@@ -112,7 +112,7 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
 
     @Override
     protected double configHealth() {
-        return 1500.0;
+        return KbConfig.d(KbConfig.HP_YMIR);
     }
 
     @Override
@@ -226,7 +226,7 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
 
     @Override
     protected float attackStamina(int num) {
-        return fullBodyAttack(num) ? 15.0F : 5.0F;
+        return fullBodyAttack(num) ? KbConfig.f(KbConfig.ST_ABILITY) : KbConfig.f(KbConfig.ST_HIT);
     }
 
     /** DAoT: Çene ailesi kaçınamaz. */
@@ -253,7 +253,7 @@ public class YmirTitan extends ShifterTitan implements KurucuEmir.Founder {
 
     @Override
     public double commandRange() {
-        return 300.0;
+        return KbConfig.d(KbConfig.CMD_RANGE_YMIR);
     }
 
 

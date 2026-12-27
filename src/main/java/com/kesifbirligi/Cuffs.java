@@ -37,8 +37,13 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID)
 public class Cuffs {
     public static final String TAG = "ss_cuffed";
-    private static final int CUFF_TICKS = 50;
-    private static final int BREAK_FREE_SECONDS = 30;
+    private static int cuffTicks() {
+        return Math.max(1, KbConfig.ticks(KbConfig.CUFF_TIME));
+    }
+
+    private static int breakFreeSeconds() {
+        return (int) Math.max(1, Math.round(KbConfig.d(KbConfig.CUFF_BREAK)));
+    }
 
     private static class Session {
         final UUID target;
@@ -56,10 +61,28 @@ public class Cuffs {
     private static final Map<UUID, Long> COOLDOWN = new ConcurrentHashMap<>();
     /** DAoT DefeatedCarryTracker: titanı yenilen kullanıcı 45 saniye kelepçesiz taşınabilir. */
     private static final Map<UUID, Integer> DEFEATED = new ConcurrentHashMap<>();
-    public static final int DEFEAT_TICKS = 900;
+    public static int defeatTicks() {
+        return KbConfig.ticks(KbConfig.DEFEAT_TIME);
+    }
 
     public static void markDefeated(ServerPlayer p) {
-        DEFEATED.put(p.getUUID(), DEFEAT_TICKS);
+        int t = defeatTicks();
+        if (t > 0) DEFEATED.put(p.getUUID(), t);
+    }
+
+    /** DAoT DefeatedCarryTracker.recover (Marley Şarabı): yenilme yorgunluğu hemen geçer. Bir şey değiştiyse true. */
+    public static boolean recover(ServerPlayer p) {
+        boolean was = DEFEATED.remove(p.getUUID()) != null;
+        was |= removeAtLeast(p, net.minecraft.world.effect.MobEffects.WEAKNESS, 4);
+        was |= removeAtLeast(p, net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 2);
+        was |= removeAtLeast(p, net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN, 4);
+        if (was && !isCuffed(p)) stopCarry(p.getUUID());
+        return was;
+    }
+
+    private static boolean removeAtLeast(ServerPlayer p, net.minecraft.world.effect.MobEffect effect, int amplifier) {
+        net.minecraft.world.effect.MobEffectInstance active = p.getEffect(effect);
+        return active != null && active.getAmplifier() >= amplifier && p.removeEffect(effect);
     }
 
     public static boolean isDefeated(Entity e) {
@@ -102,7 +125,7 @@ public class Cuffs {
         CUFFED.add(target.getUUID());
         target.addTag(TAG);
         if (target instanceof ServerPlayer sp) {
-            sp.sendSystemMessage(Component.literal("§c⛓ Kelepçelendin! §7Kurtulmak için §f" + BREAK_FREE_SECONDS
+            sp.sendSystemMessage(Component.literal("§c⛓ Kelepçelendin! §7Kurtulmak için §f" + breakFreeSeconds()
                     + " saniye§7 eğilip bekle. Oyundan çıksan da kelepçeli kalırsın."));
             sync(sp, true);
         }
@@ -152,8 +175,8 @@ public class Cuffs {
             return;
         }
         s.ticks++;
-        p.displayClientMessage(Component.literal(String.format("§e⛓ Kelepçeleniyor... §f%.1f sn", (CUFF_TICKS - s.ticks) / 20.0F)), true);
-        if (s.ticks >= CUFF_TICKS) {
+        p.displayClientMessage(Component.literal(String.format("§e⛓ Kelepçeleniyor... §f%.1f sn", (cuffTicks() - s.ticks) / 20.0F)), true);
+        if (s.ticks >= cuffTicks()) {
             SESSIONS.remove(p.getUUID());
             cuff(target);
             if (!p.getAbilities().instabuild) stack.shrink(1);
@@ -191,7 +214,7 @@ public class Cuffs {
             p.setDeltaMovement(0.0, Math.min(v.y, 0.0), 0.0);
             if (p.isShiftKeyDown()) {
                 int t = BREAK_FREE.merge(id, 1, Integer::sum);
-                float left = BREAK_FREE_SECONDS - t / 20.0F;
+                float left = breakFreeSeconds() - t / 20.0F;
                 if (left <= 0.0F) {
                     uncuff(p, p);
                     continue;
@@ -373,7 +396,11 @@ public class Cuffs {
 
     @SubscribeEvent
     public static void hurt(LivingHurtEvent event) {
-        BREAK_FREE.remove(event.getEntity().getUUID());
+        // Kelepçeyi kırmaya çalışırken vurulursa sayaç baştan başlar (ayardan kapatılabilir)
+        if (!KbConfig.bool(KbConfig.CUFF_HIT_RESET)) return;
+        if (BREAK_FREE.remove(event.getEntity().getUUID()) != null && event.getEntity() instanceof ServerPlayer sp) {
+            sp.displayClientMessage(Component.literal("§c⛓ Kırma bölündü! §7Baştan başlaman gerek."), true);
+        }
     }
 
     @SubscribeEvent

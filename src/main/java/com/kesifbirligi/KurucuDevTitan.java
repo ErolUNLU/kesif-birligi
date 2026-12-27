@@ -86,7 +86,7 @@ public class KurucuDevTitan extends KurucuTitan implements KurucuEmir.Founder {
 
     @Override
     protected double configHealth() {
-        return 1500.0;
+        return KbConfig.d(KbConfig.HP_KURUCU_DEV);
     }
 
     @Override
@@ -132,7 +132,7 @@ public class KurucuDevTitan extends KurucuTitan implements KurucuEmir.Founder {
 
     @Override
     public double commandRange() {
-        return 250.0;
+        return KbConfig.d(KbConfig.CMD_RANGE);
     }
 
     @Override

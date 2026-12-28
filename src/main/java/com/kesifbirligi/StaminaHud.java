@@ -4,13 +4,13 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.FluidTags;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** DAoT ShifterStaminaHUD + FancyBar: sağda, açlık barının üstünde altın renkli dayanıklılık barı ve şimşek simgesi. */
+/** DAoT ShifterStaminaHUD + FancyBar: sağda, sağ barların en üstünde altın renkli dayanıklılık barı ve şimşek simgesi. */
 @Mod.EventBusSubscriber(modid = KesifBirligi.MODID, value = Dist.CLIENT)
 public class StaminaHud {
     private static final ResourceLocation GOLD = new ResourceLocation(KesifBirligi.MODID, "textures/gui/hud/xp_bar_gold.png");
@@ -37,10 +37,19 @@ public class StaminaHud {
         smooth = -1.0F;
     }
 
-    /** ShifterHud katmanından çağrılır (hotbar gizlense de çizilir). */
-    public static void draw(GuiGraphics g, Minecraft mc, int w, int bottom) {
+    /** Kendi katmanı (registerAboveAll): Forge'un sağ taraf sırasına girer, başka modların barlarıyla çakışmaz. */
+    public static void render(ForgeGui gui, GuiGraphics g, float partialTick, int w, int bottom) {
+        Minecraft mc = gui.getMinecraft();
         if (!shifter || mc.player == null || mc.options.hideGui) return;
-        int targetY = barY(mc, bottom);
+        gui.setupOverlayRenderState(true, false);
+        int targetY;
+        if (ShifterHud.abilityBarVisible()) {
+            targetY = bottom - 45;
+        } else {
+            // rightHeight: sağdaki son barın (açlık, hava, susuzluk...) üstü; o satıra otur, sırayı bir satır büyüt
+            targetY = bottom - gui.rightHeight + 2;
+            gui.rightHeight += 10;
+        }
         if (Float.isNaN(smoothY)) smoothY = targetY;
         smoothY += (targetY - smoothY) * 0.15F;
         int y = Math.round(smoothY);
@@ -52,14 +61,5 @@ public class StaminaHud {
         RenderSystem.enableBlend();
         g.blit(BOLT, x - 2 - 7, y + (5 - 10) / 2, 0, 0, 7, 10, 7, 10);
         RenderSystem.disableBlend();
-    }
-
-    /** DAoT FancyBar.rightBarY: hayatta kalmada açlık barının üstü (havasızken bir sıra daha yukarı). */
-    private static int barY(Minecraft mc, int bottom) {
-        if (ShifterHud.abilityBarVisible()) return bottom - 45;
-        if (mc.gameMode == null || !mc.gameMode.canHurtPlayer()) return bottom - 31;
-        int lift = 0;
-        if (mc.player.isEyeInFluid(FluidTags.WATER) || mc.player.getAirSupply() < mc.player.getMaxAirSupply()) lift += 10;
-        return bottom - 47 - lift;
     }
 }

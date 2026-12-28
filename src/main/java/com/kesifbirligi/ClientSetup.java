@@ -66,6 +66,8 @@ public class ClientSetup {
     @SubscribeEvent
     public static void overlays(net.minecraftforge.client.event.RegisterGuiOverlaysEvent event) {
         event.registerAbove(net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.HOTBAR.id(), "shifter_hud", ShifterHud::render);
+        // Enerji barı en son: açlık, hava ve başka modların sağ barları (Tough As Nails susuzluk) dizildikten sonra üstlerine
+        event.registerAboveAll("shifter_stamina", StaminaHud::render);
     }
 
     @SubscribeEvent

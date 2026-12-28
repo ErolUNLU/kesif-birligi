@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "kesif_birligi:journal",
+    "kesif_birligi:book_ada",
+    "kesif_birligi:book_denek",
+    "kesif_birligi:book_varis"
+  ]
+}

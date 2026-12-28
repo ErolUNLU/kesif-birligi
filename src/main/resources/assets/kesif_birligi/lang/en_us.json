@@ -177,5 +177,9 @@
   "curios.identifier.kolbandi": "Kol Bandı",
   "item.kesif_birligi.vintage_wine": "Eski Şarap",
   "item.kesif_birligi.marleyan_wine": "Marley Şarabı",
-  "item.kesif_birligi.villager_seal": "Köylü Mührü"
+  "item.kesif_birligi.villager_seal": "Köylü Mührü",
+  "item.kesif_birligi.journal": "Günlük",
+  "item.kesif_birligi.book_ada": "1.Kitap Ada 12 Mayıs-3 Haziran 1996",
+  "item.kesif_birligi.book_denek": "2.Kitap Denek 4 Haziran-21 Eylül 1996",
+  "item.kesif_birligi.book_varis": "3.Kitap Varis 3 Eylül 2002-3 Haziran 2009"
 }

@@ -107,6 +107,17 @@ public class Net {
 
     public record SealSet(int entityId, int flags) {}
 
+    /** Büyük günlük ekranını aç. kind 0 hazır kitap (key), 1 yazılabilir (id + metin). lectern: kürsüden açıldıysa yeri. */
+    public record JournalOpen(int kind, String key, java.util.UUID id, String text, boolean signed, String title,
+                              boolean editable, net.minecraft.core.BlockPos lectern) {}
+
+    /** Yazılabilir günlüğün metni, parça parça (istemciden sunucuya paket sınırı yüzünden). */
+    public record JournalSave(java.util.UUID id, int index, int total, String part) {}
+
+    public record JournalSign(java.util.UUID id, String title) {}
+
+    public record JournalTake(net.minecraft.core.BlockPos pos) {}
+
     /** Sunucu ayarları (KbConfig) istemciye. */
     public record ConfigSync(double[] values) {}
 
@@ -464,6 +475,54 @@ public class Net {
         }, buf -> new SealSet(buf.readVarInt(), buf.readVarInt()), (m, ctx) -> {
             ServerPlayer p = ctx.get().getSender();
             ctx.get().enqueueWork(() -> VillagerSeal.apply(p, m.entityId(), m.flags()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(62, JournalOpen.class, (m, buf) -> {
+            buf.writeVarInt(m.kind());
+            buf.writeUtf(m.key(), 64);
+            buf.writeBoolean(m.id() != null);
+            if (m.id() != null) buf.writeUUID(m.id());
+            buf.writeUtf(m.text(), Journal.MAX_TEXT);
+            buf.writeBoolean(m.signed());
+            buf.writeUtf(m.title(), 64);
+            buf.writeBoolean(m.editable());
+            buf.writeBoolean(m.lectern() != null);
+            if (m.lectern() != null) buf.writeBlockPos(m.lectern());
+        }, buf -> {
+            int kind = buf.readVarInt();
+            String key = buf.readUtf(64);
+            java.util.UUID id = buf.readBoolean() ? buf.readUUID() : null;
+            String text = buf.readUtf(Journal.MAX_TEXT);
+            boolean signed = buf.readBoolean();
+            String title = buf.readUtf(64);
+            boolean editable = buf.readBoolean();
+            net.minecraft.core.BlockPos pos = buf.readBoolean() ? buf.readBlockPos() : null;
+            return new JournalOpen(kind, key, id, text, signed, title, editable, pos);
+        }, (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> JournalClient.open(m)));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(63, JournalSave.class, (m, buf) -> {
+            buf.writeUUID(m.id());
+            buf.writeVarInt(m.index());
+            buf.writeVarInt(m.total());
+            buf.writeUtf(m.part(), Journal.CHUNK);
+        }, buf -> new JournalSave(buf.readUUID(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(Journal.CHUNK)), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> Journal.receiveChunk(p, m.id(), m.index(), m.total(), m.part()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(64, JournalSign.class, (m, buf) -> {
+            buf.writeUUID(m.id());
+            buf.writeUtf(m.title(), 64);
+        }, buf -> new JournalSign(buf.readUUID(), buf.readUtf(64)), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> Journal.sign(p, m.id(), m.title()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(65, JournalTake.class, (m, buf) -> buf.writeBlockPos(m.pos()), buf -> new JournalTake(buf.readBlockPos()), (m, ctx) -> {
+            ServerPlayer p = ctx.get().getSender();
+            ctx.get().enqueueWork(() -> Journal.take(p, m.pos()));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(59, ConfigSync.class, (m, buf) -> {

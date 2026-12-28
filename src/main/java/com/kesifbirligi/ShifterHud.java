@@ -152,7 +152,6 @@ public final class ShifterHud {
         Minecraft mc = gui.getMinecraft();
         if (mc.player == null || mc.options.hideGui) return;
         gui.setupOverlayRenderState(true, false);
-        StaminaHud.draw(g, mc, width, height);
         ShifterTitan t = ShifterView.piloted();
         if (t == null && KraliyetClient.open() && !KurucuClient.open()) {
             // Kraliyet Emirleri: Kurucu emirleri gibi hotbar'ın üstünde (simgeler çarktakiyle aynı)

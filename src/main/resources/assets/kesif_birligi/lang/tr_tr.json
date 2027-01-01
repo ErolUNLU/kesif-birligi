@@ -179,7 +179,10 @@
   "item.kesif_birligi.marleyan_wine": "Marley Şarabı",
   "item.kesif_birligi.villager_seal": "Köylü Mührü",
   "item.kesif_birligi.journal": "Günlük",
-  "item.kesif_birligi.book_ada": "1.Kitap Ada 12 Mayıs-3 Haziran 1996",
-  "item.kesif_birligi.book_denek": "2.Kitap Denek 4 Haziran-21 Eylül 1996",
-  "item.kesif_birligi.book_varis": "3.Kitap Varis 3 Eylül 2002-3 Haziran 2009"
+  "item.kesif_birligi.book_ada": "1.Kitap Ada 12 Mayıs-3 Haziran 1990",
+  "item.kesif_birligi.book_denek": "2.Kitap Denek 4 Haziran-21 Eylül 1990",
+  "item.kesif_birligi.book_varis": "3.Kitap Varis 3 Eylül 2002-3 Haziran 2009",
+  "item.kesif_birligi.book_rapor": "1.Yan Kitap Yabancının Raporu 31 Mayıs-12 Ekim 1990",
+  "entity.kesif_birligi.cart_titan": "Yük Titanı",
+  "entity.kesif_birligi.cart_boulder": "Kaya"
 }

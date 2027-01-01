@@ -47,6 +47,7 @@ public class ShifterStamina {
         if (has(powers, TitanPowers.Power.ZIRHLI)) return KbConfig.f(KbConfig.ST_ZIRHLI);
         if (has(powers, TitanPowers.Power.SAVAS_CEKICI)) return KbConfig.f(KbConfig.ST_SAVAS);
         if (has(powers, TitanPowers.Power.CENE)) return KbConfig.f(KbConfig.ST_CENE);
+        if (has(powers, TitanPowers.Power.YUK)) return KbConfig.f(KbConfig.ST_YUK);
         if (has(powers, TitanPowers.Power.KURUCU)) return KbConfig.f(KbConfig.ST_KURUCU);
         if (has(powers, TitanPowers.Power.MUAZZAM) || has(powers, TitanPowers.Power.DISI)) return KbConfig.f(KbConfig.ST_DISI);
         if (has(powers, TitanPowers.Power.CANAVAR)) return KbConfig.f(KbConfig.ST_CANAVAR);

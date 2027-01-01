@@ -68,6 +68,7 @@ public final class TitanSohbet {
         if (st instanceof DisiTitan) return 0xFF6EC7;
         if (st instanceof SavasCekiciTitan) return 0xFFFFFF;
         if (st instanceof JawTitan) return 0xAA0000;
+        if (st instanceof YukTitan) return 0xC08040;
         if (st instanceof ZirhliTitan) return 0xFFFF55;
         return 0x55FF55;
     }
@@ -76,7 +77,7 @@ public final class TitanSohbet {
         if (st instanceof KurucuTitan || st instanceof YmirTitan) return KURUCU;
         if (st instanceof DisiTitan) return DISI;
         if (st instanceof SavasCekiciTitan) return SAVAS;
-        if (st instanceof JawTitan) return CENE;
+        if (st instanceof JawTitan || st instanceof YukTitan) return CENE;
         if (st instanceof ZirhliTitan) return ZIRHLI;
         return SALDIRI;
     }

@@ -117,6 +117,8 @@ public class Net {
     public record JournalSign(java.util.UUID id, String title) {}
 
     public record JournalTake(net.minecraft.core.BlockPos pos) {}
+    /** Kurucu: menzildeki insan halindeki titan gücü taşıyanlar (oyuncu ve köylü). */
+    public record KurucuGlow(int[] ids) {}
 
     /** Sunucu ayarları (KbConfig) istemciye. */
     public record ConfigSync(double[] values) {}
@@ -523,6 +525,10 @@ public class Net {
         CHANNEL.registerMessage(65, JournalTake.class, (m, buf) -> buf.writeBlockPos(m.pos()), buf -> new JournalTake(buf.readBlockPos()), (m, ctx) -> {
             ServerPlayer p = ctx.get().getSender();
             ctx.get().enqueueWork(() -> Journal.take(p, m.pos()));
+            ctx.get().setPacketHandled(true);
+        });
+        CHANNEL.registerMessage(66, KurucuGlow.class, (m, buf) -> buf.writeVarIntArray(m.ids()), buf -> new KurucuGlow(buf.readVarIntArray()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ZekeGlowClient.founder(m.ids())));
             ctx.get().setPacketHandled(true);
         });
         CHANNEL.registerMessage(59, ConfigSync.class, (m, buf) -> {

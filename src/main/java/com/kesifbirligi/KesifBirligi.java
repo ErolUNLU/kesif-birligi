@@ -72,6 +72,14 @@ public class KesifBirligi {
     public static final RegistryObject<EntityType<JawTitan>> JAW_TITAN = ENTITIES.register("jaw_titan",
             () -> EntityType.Builder.<JawTitan>of(JawTitan::new, MobCategory.MISC)
                     .sized(1.2F, 2.75F).fireImmune().clientTrackingRange(16).build("jaw_titan"));
+    /** Yük Titanı (DAoT CartShifterTitanEntity): 2,4 x 4 (model dört ayak üstünde). */
+    public static final RegistryObject<EntityType<YukTitan>> CART_TITAN = ENTITIES.register("cart_titan",
+            () -> EntityType.Builder.<YukTitan>of(YukTitan::new, MobCategory.MISC)
+                    .sized(2.4F, 4.0F).fireImmune().clientTrackingRange(16).build("cart_titan"));
+    /** Yük Titanı'nın kayası (DAoT CartBoulderEntity). */
+    public static final RegistryObject<EntityType<YukKaya>> CART_BOULDER = ENTITIES.register("cart_boulder",
+            () -> EntityType.Builder.<YukKaya>of(YukKaya::new, MobCategory.MISC)
+                    .sized(3.0F, 3.0F).clientTrackingRange(10).build("cart_boulder"));
     /** Saldırı Titanı (DAoT AttackTitanEntity): 2,3 x 15 (DAoT getDimensions 3 x 15, eğilince 10). */
     public static final RegistryObject<EntityType<SaldiriTitan>> ATTACK_TITAN = ENTITIES.register("attack_titan",
             () -> EntityType.Builder.<SaldiriTitan>of(SaldiriTitan::new, MobCategory.MISC)
@@ -222,6 +230,7 @@ public class KesifBirligi {
     public static final RegistryObject<Item> BOOK_ADA = ITEMS.register("book_ada", () -> new PresetBookItem("ada", new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> BOOK_DENEK = ITEMS.register("book_denek", () -> new PresetBookItem("denek", new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> BOOK_VARIS = ITEMS.register("book_varis", () -> new PresetBookItem("varis", new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> BOOK_RAPOR = ITEMS.register("book_rapor", () -> new PresetBookItem("rapor", new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> VILLAGER_SEAL = ITEMS.register("villager_seal",
             () -> new VillagerSealItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> VINTAGE_WINE = ITEMS.register("vintage_wine",
@@ -358,6 +367,7 @@ public class KesifBirligi {
         event.put(PURE_TITAN.get(), PureTitan.createAttributes().build());
         event.put(TITAN_DUMMY.get(), TitanDummy.createAttributes().build());
         event.put(JAW_TITAN.get(), ShifterTitan.createAttributes().build());
+        event.put(CART_TITAN.get(), ShifterTitan.createAttributes().build());
         event.put(ATTACK_TITAN.get(), SaldiriTitan.createAttackAttributes().build());
         event.put(ARMORED_TITAN.get(), ZirhliTitan.createArmoredAttributes().build());
         event.put(FEMALE_TITAN.get(), DisiTitan.createFemaleAttributes().build());

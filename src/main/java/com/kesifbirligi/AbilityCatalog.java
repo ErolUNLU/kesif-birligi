@@ -54,6 +54,7 @@ public final class AbilityCatalog {
         if (t instanceof SaldiriTitan) return TitanPowers.Power.SALDIRI;
         if (t instanceof ZirhliTitan) return TitanPowers.Power.ZIRHLI;
         if (t instanceof JawTitan) return TitanPowers.Power.CENE;
+        if (t instanceof YukTitan) return TitanPowers.Power.YUK;
         if (t instanceof SavasCekiciTitan) return TitanPowers.Power.SAVAS_CEKICI;
         return null;
     }
@@ -109,6 +110,16 @@ public final class AbilityCatalog {
                 case 4 -> cross("Ense Sertleştirme", "ability_titan_jaw_nape_hardening", null, false);
                 case 5 -> body("Isırma", "ability_titan_chomp", null);
                 default -> null;
+            };
+            case YUK -> switch (slot) {
+                case 1 -> body("Isırma", "ability_titan_cart_chomp", null);
+                case 2 -> body("Kaya Toplama", "ability_titan_collect_boulder", null);
+                case 3 -> body("Fırlayarak Çıkma", "ability_titan_eject", null);
+                case 4 -> body("Duman Perdesi", "ability_titan_smoke_screen", null);
+                case 7 -> body("Yük Sandığı", "ability_titan_cargo", null);
+                case 8 -> body("Yükü Aç", null, "Aç");
+                case 9 -> body("Yük Kilidi", "ability_titan_lock", null);
+                default -> null; // DAoT 6 taret ve 8 top yok; 5 ense çılgınlığı DAoT'ta da işlevsiz
             };
             case SAVAS_CEKICI -> switch (slot) {
                 case 1 -> body("Çekiç Vuruşu", "ability_titan_hammer_attack", null);

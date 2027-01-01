@@ -302,6 +302,7 @@ public abstract class ShifterTitan extends Monster implements GeoEntity {
         if (this instanceof DisiTitan) return TitanPowers.Power.DISI;
         if (this instanceof SavasCekiciTitan) return TitanPowers.Power.SAVAS_CEKICI;
         if (this instanceof JawTitan) return TitanPowers.Power.CENE;
+        if (this instanceof YukTitan) return TitanPowers.Power.YUK;
         if (this instanceof ZirhliTitan) return TitanPowers.Power.ZIRHLI;
         return TitanPowers.Power.SALDIRI;
     }

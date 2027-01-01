@@ -21,6 +21,20 @@ public class ZekeGlowClient {
     private static Set<Integer> ids = new HashSet<>();
     /** Seçili titanlar (sadece sahibinin ekranında parlar; "hariç" modunda kırmızı). */
     private static Set<Integer> selected = new HashSet<>();
+    /** Kurucu (uyanmış ya da uyanmamış): menzildeki insan halindeki titan gücü taşıyanlar; her zaman parlar, açılıp kapanmaz. */
+    private static Set<Integer> founder = new HashSet<>();
+
+    public static void founder(int[] list) {
+        Set<Integer> next = new HashSet<>();
+        for (int id : list) next.add(id);
+        Level level = Minecraft.getInstance().level;
+        if (level != null) {
+            for (int old : founder) {
+                if (!next.contains(old) && !ids.contains(old) && !selected.contains(old)) setGlow(level.getEntity(old), false);
+            }
+        }
+        founder = next;
+    }
 
     public static void selected(int[] list, boolean exclude) {
         Set<Integer> next = new HashSet<>();
@@ -50,17 +64,19 @@ public class ZekeGlowClient {
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || (ids.isEmpty() && selected.isEmpty())) return;
+        if (event.phase != TickEvent.Phase.END || (ids.isEmpty() && selected.isEmpty() && founder.isEmpty())) return;
         Level level = Minecraft.getInstance().level;
         if (level == null) return;
         for (int id : ids) setGlow(level.getEntity(id), true);
         for (int id : selected) setGlow(level.getEntity(id), true);
+        for (int id : founder) setGlow(level.getEntity(id), true);
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         ids = new HashSet<>();
         selected = new HashSet<>();
+        founder = new HashSet<>();
         PureTitan.RED_GLOW.clear();
     }
 

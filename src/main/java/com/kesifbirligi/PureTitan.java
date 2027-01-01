@@ -1270,8 +1270,10 @@ public class PureTitan extends PathfinderMob implements GeoEntity {
         int jawVariant = victim instanceof Player && taken.contains(TitanPowers.Power.CENE) ? JawTitan.variantOf(victim) : -1;
         victim.invulnerableTime = 0;
         victim.hurt(titanDamage(), 10000.0F);
-        // Titan gücü taşıyan birini yedi: güç bu titana geçer (köylünün ölümüyle silinmeden önce ayrıldı)
-        if (!taken.isEmpty() && !victim.isAlive()) {
+        // Titan gücü taşıyan birini yedi: güç bu titana geçer (köylünün ölümüyle silinmeden önce ayrıldı).
+        // Son anda kendi titanına dönüşüp kurtulan köylü dünyadan kalkar (DISCARDED) ama ölmez: güç onda kalır.
+        boolean escaped = victim.getRemovalReason() == Entity.RemovalReason.DISCARDED;
+        if (!taken.isEmpty() && !victim.isAlive() && !escaped) {
             if (jawVariant >= 0) JawTitan.setVariantTag(victim, 0);
             Titans.inherit(this, taken, victim.getType(), jawVariant);
         }

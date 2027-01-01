@@ -25,9 +25,9 @@ public final class KbConfig {
     private static volatile double[] synced;
 
     // ---------- Titan kullanıcıları ----------
-    static ForgeConfigSpec.DoubleValue HP_SALDIRI, HP_ZIRHLI, HP_KURUCU, HP_SAVAS, HP_DISI, HP_CENE, HP_KURUCU_DEV, HP_YMIR;
+    static ForgeConfigSpec.DoubleValue HP_SALDIRI, HP_ZIRHLI, HP_KURUCU, HP_SAVAS, HP_DISI, HP_CENE, HP_YUK, HP_KURUCU_DEV, HP_YMIR;
     static ForgeConfigSpec.DoubleValue HP_EXTRA_POWER, REGEN_PER_SEC;
-    static ForgeConfigSpec.DoubleValue ST_SALDIRI, ST_ZIRHLI, ST_SAVAS, ST_CENE, ST_KURUCU, ST_DISI, ST_CANAVAR;
+    static ForgeConfigSpec.DoubleValue ST_SALDIRI, ST_ZIRHLI, ST_SAVAS, ST_CENE, ST_YUK, ST_KURUCU, ST_DISI, ST_CANAVAR;
     static ForgeConfigSpec.DoubleValue ST_DRAIN, ST_HIT, ST_ABILITY, ST_REGEN, ST_REGEN_CANAVAR;
     static ForgeConfigSpec.DoubleValue HIT_DAMAGE, HIT_RANGE, PLAYER_CAP, ZIRHLI_RANGE;
     static ForgeConfigSpec.DoubleValue KICK_SALDIRI, KICK_ZIRHLI, KICK_CENE, KICK_DISI, HEAVY_ZIRHLI, EAT_SALDIRI, EAT_ZIRHLI;
@@ -74,6 +74,7 @@ public final class KbConfig {
         HP_SAVAS = dbl(b, "can_savas_cekici", "Savaş Çekici titanının canı.", 550, 1, 100000);
         HP_DISI = dbl(b, "can_disi", "Dişi titanın canı.", 400, 1, 100000);
         HP_CENE = dbl(b, "can_cene", "Çene titanının canı.", 250, 1, 100000);
+        HP_YUK = dbl(b, "can_yuk", "Yük titanının canı.", 300, 1, 100000);
         HP_KURUCU_DEV = dbl(b, "can_kurucu_dev", "Kurucu II (dev Kurucu) titanının canı.", 1500, 1, 100000);
         HP_YMIR = dbl(b, "can_ymir", "Ymir titanının canı.", 1500, 1, 100000);
         HP_EXTRA_POWER = dbl(b, "ek_guc_can_bonusu", "Her ek titan gücünün titana kattığı can oranı (0.1 = %10).", 0.1, 0, 10);
@@ -82,6 +83,7 @@ public final class KbConfig {
         ST_ZIRHLI = dbl(b, "stamina_zirhli", "Zırhlı titanın en fazla staminası.", 4000, 1, 1000000);
         ST_SAVAS = dbl(b, "stamina_savas_cekici", "Savaş Çekici titanının en fazla staminası.", 3000, 1, 1000000);
         ST_CENE = dbl(b, "stamina_cene", "Çene titanının en fazla staminası.", 1500, 1, 1000000);
+        ST_YUK = dbl(b, "stamina_yuk", "Yük titanının en fazla staminası (Yük uzun süre titan kalabilir).", 5000, 1, 1000000);
         ST_KURUCU = dbl(b, "stamina_kurucu", "Kurucu titanının en fazla staminası.", 2000, 1, 1000000);
         ST_DISI = dbl(b, "stamina_disi", "Dişi ve Muazzam titanının en fazla staminası.", 2000, 1, 1000000);
         ST_CANAVAR = dbl(b, "stamina_canavar", "Canavar gücü taşıyanın en fazla staminası.", 6000, 1, 1000000);

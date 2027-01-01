@@ -6,35 +6,37 @@
 
 3 Eylül 2002. Bu defteri yıllardır açmadım. Sandığın dibinde, ilk iki defterin altında duruyordu. Bugün yeniden yazmaya karar verdim.
 
-Önce olan biteni kısaca yazayım. O yabancı bir daha görünmedi. Paradis'ten gelebilecek şüpheli tek bir yüzle karşılaşmadım. Sis hâlâ batıda, yerinde duruyor. Eskil'in balıkçıları artık o yöne açılmıyor, ben de nedenini kimseye söylemiyorum. Belki bizi unuttular. Belki de unutmadılar.
+Önce olan biteni kısaca yazayım. On iki yıl geçti. O yabancı bir daha görünmedi. Paradis'ten gelebilecek şüpheli tek bir yüzle karşılaşmadım. Sis hâlâ batıda, yerinde duruyor. Eskil'in balıkçıları artık o yöne açılmıyor, ben de nedenini kimseye söylemiyorum. Belki bizi unuttular. Belki de unutmadılar.
+
+1991 baharında Alya ve Masha ile evlendik. Nikâhı belediyenin bahçesinde, çınarın altında kıydık. Kasabada konuşanlar oldu, sonra alıştılar. Ertesi yıl iki kızımız doğdu: Alya'dan Emilia, iki ay sonra Masha'dan Roxy.
 
 Yıllar içinde karakolun üst katındaki hücrelerden birkaç idam mahkûmunu daha bodruma indirdim. Belediye başkanının imzasını kimse sorgulamadı. Alya ve Masha her seferinde yanımdaydı. Alya merdivende nöbet tuttu, Masha şırıngayı hazırladı. Ben çitin içindekinin ensesinden çektim. İşimiz bitince Paradis'in kılıcıyla bitirdim. Her biri buhar olup gitti.
 
 Sandıkta artık on beş mühürlü şişe var. Daha fazlasına ihtiyacım yok. O iş bitti.
 
-Manevra artık elimde bir alet değil, bedenimin bir parçası gibi. Gece ormanda iki kancayla ağaçların arasından ses çıkarmadan geçebiliyorum. Yedek alet bodrumda hazır. Emilia ve Roxy on beş yaşında. İkisi de annelerine benziyor. Hâlâ hiçbir şey bilmiyorlar.
+Manevra artık elimde bir alet değil, bedenimin bir parçası gibi. Gece ormanda iki kancayla ağaçların arasından ses çıkarmadan geçebiliyorum. Yedek alet bodrumda hazır. Emilia ve Roxy on yaşında. İkisi de annelerine benziyor. Hâlâ hiçbir şey bilmiyorlar.
 
 ### 5 Eylül 2002
 
-5 Eylül 2002. Eris'i ilk kucağıma aldığımda altı yedi aylık olduğunu tahmin etmiştik. Şimdi yedi yaşında sayılıyor. Pazartesi okula başlıyor. Bugün belediyenin arşivine indim ve nüfus kaydındaki doğum gününü bu tahmine göre düzelttim. Kâğıtta artık yaşı tutuyor. Kimse bakmaz ama ben bakarım.
+5 Eylül 2002. Eris'i ilk kucağıma aldığımda altı yedi aylık olduğunu tahmin etmiştik. Şimdi on üç yaşında sayılıyor. Yıllar önce nüfusa doğum günü olarak onu kollarıma aldığım günü yazmıştım, kâğıtta bir yaş küçük görünüyordu. Bugün belediyenin arşivine indim ve doğum gününü tahminimize göre düzelttim. Kâğıtta artık yaşı tutuyor. Kimse bakmaz ama ben bakarım.
 
 Eris titan olduğunu bilmiyor. Sadece yaralarının çabuk kapandığını biliyor. Alya ona bunun nadir bir cilt durumu olduğunu söyledi. Doktorlar duyarsa onu hastaneye kapatıp uğraşacaklarını, o yüzden kimseye göstermemesi gerektiğini anlattı. Eris ciddiyetle başını salladı.
 
 ### 9 Eylül 2002
 
-9 Eylül 2002. Eris'in ilk okul günü. Okul apartmanın yanında, evden yürüyerek beş dakika. Sabah Alya saçlarını ördü, Masha çantasını hazırladı. Kapıda Alya eğilip kulağına bir şey fısıldadı. Ne dediğini biliyorum. Düşersen kalk, yaranı kapat, kimseye gösterme.
+9 Eylül 2002. Okulların ilk günü. Okul apartmanın yanında, evden yürüyerek beş dakika. Eris son sınıfta, kızlar dördüncü sınıfta. Sabah Alya kızların saçlarını ördü, Masha çantaları hazırladı. Kapıda Alya Eris'in kulağına bir şey fısıldadı. Ne dediğini biliyorum. Düşersen kalk, yaranı kapat, kimseye gösterme.
 
-Emilia ile Roxy onu okula kadar götürdü. Roxy elini bırakmadı. Onları pencereden izledim, köşeyi dönene kadar. Akşam Eris sınıfını, öğretmenini, yanına oturan kızı anlattı. Hiç susmadı. Sofrada herkes güldü. Uzun zamandır böyle bir akşam geçirmemiştik.
+Eris kardeşlerini okula kadar götürdü. Roxy onun elini bırakmadı. Onları pencereden izledim, köşeyi dönene kadar. Akşam Emilia yeni öğretmenini, Roxy okulun kütüphanesini anlattı. Hiç susmadılar. Sofrada herkes güldü. Uzun zamandır böyle bir akşam geçirmemiştik.
 
 ### 13 Eylül 2002
 
-13 Eylül 2002. Belediyede bütün gün bütçe toplantısı. Yeni asfalt yollar için kasa boşalıyor. Meclis bankanın önüne bir de bankamatik istiyor. Bir zamanlar Eskil'de birkaç balıkçı teknesinden başka bir şey yoktu. Şimdi sokaklarda arabalar var. Ben de onlarla birlikte yaşlanıyorum.
+13 Eylül 2002. Belediyede bütün gün bütçe toplantısı. Yeni asfalt yollar için kasa boşalıyor. Meclis bankanın önüne bir de bankamatik istiyor. Başkan seçildiğimde Eskil'in tek asfalt yolu limana inen caddeydi. Şimdi her sokak asfalt. Kasaba benimle birlikte büyüdü.
 
 ### 20 Eylül 2002
 
 20 Eylül 2002. Eris okul bahçesinde düşmüş, dizi taşa sürtünmüş. Hemen eliyle kapatmış ve tuvalete koşmuş. Çıktığında iz kalmamış. Akşam eve gelince gururla anlattı: "Kimse görmedi." Alya ona sarıldı. Ben de güldüm ama içim ürperdi.
 
-Yedi yaşında bir çocuğa sır taşımayı öğretiyoruz. Bunu ona biz yapıyoruz. Bazen bunun doğru olup olmadığını düşünüyorum.
+On üç yaşında bir çocuğa sır taşımayı öğretiyoruz. Bunu ona biz yapıyoruz. Bazen bunun doğru olup olmadığını düşünüyorum.
 
 ### 28 Eylül 2002
 
@@ -54,13 +56,13 @@ Taklit kılıçlar devin ensesine işlemiyor, bunu biliyorum. Elimdekilerin birk
 
 ### 26 Ekim 2002
 
-26 Ekim 2002. Emilia okuldan geç geldi. Kafede arkadaşlarıyla oturduğunu söyledi. Alya inanmadı, Masha güldü. Akşam yemeğinde Roxy kardeşine bir şey fısıldadı, Emilia kızardı. Sanırım bir oğlan var. Şimdilik bir şey sormayacağım.
+26 Ekim 2002. Okuldan Alya'yı aradılar. Roxy teneffüste bir oğlanı itmiş. Oğlan Eris'e "yara bandı bile kullanmayan tuhaf kız" demiş. Akşam Roxy'yi karşıma oturttum. Pişman değildi. "Ablama kimse tuhaf diyemez" dedi. Emilia kardeşinin arkasında durup başını salladı. Kızmam gerekiyordu. Kızamadım.
 
 ### 5 Kasım 2002
 
-5 Kasım 2002. Seçim günü. Ruben yeniden Eskil'in belediye başkanı seçildi. Meydanda insanlar elimi sıktı, sırtıma vurdu. Hepsi kayıp balıkçıların peşinden sise giden, döndükten sonra kasabayı büyüten adamı tanıyor. Kimse o adamın bodrumunu tanımıyor.
+5 Kasım 2002. Seçim günü. Erol yeniden Eskil'in belediye başkanı seçildi. Meydanda insanlar elimi sıktı, sırtıma vurdu. Hepsi on iki yıl önce on dokuz yaşında seçilen, kasabayı büyüten adamı tanıyor. Kimse o adamın bodrumunu tanımıyor.
 
-Halkın tanıdığı Ruben ile gerçek Ruben ayrı insanlar. Bazen hangisinin ben olduğumu karıştırıyorum. Bu gece ikisi de yorgun.
+Halkın tanıdığı Erol ile bu defterdeki Ruben ayrı insanlar. Bazen hangisinin ben olduğumu karıştırıyorum. Bu gece ikisi de yorgun.
 
 ### 19 Kasım 2002
 
@@ -72,11 +74,11 @@ Halkın tanıdığı Ruben ile gerçek Ruben ayrı insanlar. Bazen hangisinin be
 
 3 Aralık 2002. Roxy ile tartıştık. Gece geç saatte dışarıda ne aradığımı sordu. Pencereden çıkarken görmüş olmalı. Belediyede iş olduğunu söyledim. "Gece yarısı mı?" dedi. Cevap vermedim. Kapıyı çarpıp odasına gitti. Masha arkasından gitti.
 
-Roxy küçükken de böyleydi. Bir şeyi merak etti mi bırakmaz. Bodrumdaki bebek sesinde de öyleydi. Ona dikkat etmem gerek.
+Roxy küçüklüğünden beri böyle. Bir şeyi merak etti mi bırakmaz. On yaşında ama bazen Alya'dan bile çok soru soruyor. Ona dikkat etmem gerek.
 
 ### 12 Aralık 2002
 
-12 Aralık 2002. Emilia sonunda Masha'ya açılmış. Sınıftan bir oğlan, adı Daniel. Masha bana gülerek anlattı, ben gülemedim. Alya "on beş yaşında, normal" dedi. Haklı. Bu evde normal olan her şeye sevinmem gerek. Ama bir babanın içi yine de rahat etmiyor.
+12 Aralık 2002. Emilia resim yapmaya başladı. Bütün duvarlar onun resimleriyle doldu. Deniz, liman, baraj, bizim ev. Bugün bir resim getirdi: hepimiz barajın üstündeyiz, Eris en önde, elinde bir balon. Altına büyük harflerle "ailem" yazmış. Resmi çalışma odamın duvarına, haritanın yanına astım.
 
 Roxy ise daha sessiz. Kitap okuyor, soru soruyor. Eris'le en çok o ilgileniyor. İkisinin arasında benim bilmediğim bir dünya var.
 
@@ -84,7 +86,7 @@ Roxy ise daha sessiz. Kitap okuyor, soru soruyor. Eris'le en çok o ilgileniyor.
 
 ### 25 Aralık 2002
 
-25 Aralık 2002. Kar yağdı. Bütün aile sobanın başındaydı. Eris, Roxy'nin kucağında uyudu. Emilia, Daniel'den aldığı kartı saklamaya çalıştı. Alya ve Masha ile bir an göz göze geldik. Hiçbir şey söylemedik. Sırrı birlikte taşımak bizi birbirimize bağladı.
+25 Aralık 2002. Kar yağdı. Bütün aile sobanın başındaydı. Roxy, Eris'in kucağında uyudu. Emilia ablasının saçlarını ördü, sonra o da uyudu. Alya ve Masha ile bir an göz göze geldik. Hiçbir şey söylemedik. Sırrı birlikte taşımak bizi birbirimize bağladı.
 
 Bu gece bodruma inmedim. Ormana da gitmedim. Sadece oturdum ve onları izledim. Bunu deftere yazmak istedim.
 
@@ -114,7 +116,7 @@ Belediyede bir memur bana da sordu, "Siz ne düşünüyorsunuz başkanım?" diye
 
 Alya ve Masha bana baktı. Hiç görmediği bir yeri tarif ediyordu. O kapıyı ben gördüm. Yıllar önce Paradis'te, o kapıdan Dişi titanla birlikte çıktım.
 
-Kızlar okula gidince Eris'i aldık ve dördümüz bodruma indik. Alya onu kucağına oturttu. Masha bir defter açtı. Ona gerçeği anlattık, olabildiğince yumuşak. Sisin ötesinde Paradis diye bir ada olduğunu. Bebekken bir dev olduğunu. Bir kadını yediğini. O kadının gücünün artık onda olduğunu.
+Kızlar okula gidince Eris'i aldık ve dördümüz bodruma indik. Alya yanına oturup elini tuttu. Masha bir defter açtı. Ona gerçeği anlattık, olabildiğince yumuşak. Sisin ötesinde Paradis diye bir ada olduğunu. Bebekken bir dev olduğunu. Bir kadını yediğini. O kadının gücünün artık onda olduğunu.
 
 Eris uzun süre sustu. Sonra çitin içindeki devi gösterip "ben de onun gibi miydim?" dedi. Evet dedim. "Ama artık değilim" dedi. Değilsin dedim.
 
@@ -152,7 +154,7 @@ Kuzey kapısında beni beklemiş. Yalnız gelmiş, çünkü haklıysa başkalar�
 
 Koya varınca kayık olmadığını görmüş. O an anlamış. Kılıcına uzanmış. Son gördüğü şey benim elimdeki taşmış. Sonra karanlık. Eris'in rüyası orada bitiyor. Kadın bir daha gözünü açmamış. Sonrasını ben biliyorum. İlk defterde yazıyor.
 
-Eris anlatmayı bitirince bana döndü. "Onu sen mi öldürdün?" dedi. Yedi yaşında bir çocuk. Yalan söyleyemedim. Evet dedim. Uzun süre sustu. Alya bir şey söyleyecekti, ona elimle durmasını işaret ettim. Eris'in kendi cevabını bulmasını bekledim.
+Eris anlatmayı bitirince bana döndü. "Onu sen mi öldürdün?" dedi. On üç yaşında bir çocuk. Yalan söyleyemedim. Evet dedim. Uzun süre sustu. Alya bir şey söyleyecekti, ona elimle durmasını işaret ettim. Eris'in kendi cevabını bulmasını bekledim.
 
 Sonra Eris kalkıp yanıma geldi. "O kadın olmasaydı ben hâlâ dev olurdum. Sen olmasaydın da" dedi. Ve bana sarıldı.
 
@@ -166,7 +168,7 @@ Paradis'te, şehrin dışında, tel örgülerle çevrili bir yer varmış. Orada
 
 Bebeklerin dönüşüp dönüşemeyeceğine, dev olunca başkalarından farklı olup olmayacaklarına bakıyorlarmış. Kadın bunu kayıtlarda okumuş. Farklılık yoksa bebekleri dev olarak surların dışına salıyorlarmış. Kıyılara. Sisin içine.
 
-Bunu yazarken elim titriyor. Bodrumuma bebek olarak dönen o dev, yani Eris, o bebeklerden biri. Başka türlü olamaz. Gerçek anne babası Paradis'e kaçmaya çalışırken yakalanmış sıradan insanlar. Kim olduklarını, yaşayıp yaşamadıklarını bilmiyorum.
+Bunu yazarken elim titriyor. Vadide bebek olarak insana dönen o dev, yani Eris, o bebeklerden biri. Başka türlü olamaz. Gerçek anne babası Paradis'e kaçmaya çalışırken yakalanmış sıradan insanlar. Kim olduklarını, yaşayıp yaşamadıklarını bilmiyorum.
 
 Eris'e bunu söylemedik. Sadece kötü bir rüya olduğunu söyledik. Bir gün söyleyeceğim. Bugün değil.
 
@@ -212,19 +214,21 @@ Eve dönerken Roxy'nin penceresinde ışık yanıyordu. Gece yarısını çoktan
 
 ### 10 Aralık 2004
 
-10 Aralık 2004. Eris dokuz yaşında sayılıyor. Okulda iyi, arkadaşları var. Kimse bir şeyden şüphelenmiyor. Ama artık bir sırrın içinde büyüdüğünü biliyor. Bazen akşamları pencereden batıya, denize bakıyor. Neyi düşündüğünü sormuyorum.
+10 Aralık 2004. Eris on beş yaşında sayılıyor. Okulda iyi, arkadaşları var. Kimse bir şeyden şüphelenmiyor. Ama artık bir sırrın içinde büyüdüğünü biliyor. Bazen akşamları pencereden batıya, denize bakıyor. Neyi düşündüğünü sormuyorum.
 
 ## Bölüm 7: Kral
 
 ### 16 Nisan 2005
 
-16 Nisan 2005. Emilia ve Roxy bu yıl on sekiz oldu. Alya ve Masha ile uzun süre konuştuk. Artık çocuk değiller. Bu evin bodrumunda ne olduğunu bilmeye hakları var. Bu akşam beşimiz, Eris de yanımızda, bodruma indik.
+16 Nisan 2005. Dün gece Roxy odama geldi. On üç yaşında. Kapıyı kapattı ve "ablamın titan olduğunu biliyorum" dedi. Alya ile Masha uyanıp geldiler. Kimse konuşamadı. Roxy bizden önce davrandı ve bildiğini tek tek anlattı.
+
+Sabah Alya ve Masha ile uzun süre konuştuk. Roxy biliyorsa Emilia'dan saklamanın anlamı kalmadı. Bir kardeşi bilip diğerinin bilmemesi bu evi ikiye böler. Bu akşam beşimiz, Eris de yanımızda, bodruma indik.
 
 Her şeyi anlattım. Kayıp balıkçıları, sisin ötesindeki Paradis'i, devleri, Dişi titanı, şişeleri, çitin içindekileri, Eris'i. İlk defteri açıp gösterdim. Eris kızların önünde elini kesti ve yarasının buharla kapanışını gösterdi.
 
 Emilia önce güldü, şaka sandı. Sonra yüzü değişti. Ağladı. Yıllarca kandırıldığını, ailesinin ona yalan söylediğini söyledi. Merdivenlerden çıkıp gitti. Alya arkasından gitti.
 
-Roxy ise kıpırdamadı. Sakin bir sesle "biliyordum" dedi. Bodrumdaki bebek sesinden beri şüpheleniyormuş. Geçen yaz bir gece pencereden çıkışımı görmüş ve beni ormana kadar takip etmiş. Açıklıkta, ağaçların arasından Dişi titanı görmüş. İçinden kız kardeşinin çıktığını görmüş.
+Roxy ise kıpırdamadı. Kardeşine "biliyordum" dedi. Gece uçan adam haberinden beri şüpheleniyormuş. Geçen yaz bir gece pencereden çıkışımı görmüş ve beni ormana kadar takip etmiş. Açıklıkta, ağaçların arasından Dişi titanı görmüş. İçinden kız kardeşinin çıktığını görmüş.
 
 Kimseye söylememiş. Eris'i korumak için. Bana bile. Ne diyeceğimi bilemedim. Yıllarca ondan sakladığımı sanıyordum. O da benden saklıyormuş.
 
@@ -234,7 +238,7 @@ Kimseye söylememiş. Eris'i korumak için. Bana bile. Ne diyeceğimi bilemedim.
 
 ### 14 Haziran 2005
 
-14 Haziran 2005. Bugün belediyeye çok yaşlı bir adam geldi. Bastonla yürüyordu. Sekreter ne istediğini sorunca beni görmek istediğini söyledi. Odama girdi, kapıyı arkasından kapattı ve "Ruben" dedi. "Bu ad sana Paradis'te verildi. Gerçek adını da biliyorum ama söylemeyeceğim."
+14 Haziran 2005. Bugün belediyeye çok yaşlı bir adam geldi. Bastonla yürüyordu. Sekreter ne istediğini sorunca beni görmek istediğini söyledi. Odama girdi, kapıyı arkasından kapattı ve "Ruben" dedi. "Bu ad sana Paradis'te verildi. Burada sana Erol diyorlar. Seni iki adınla da biliyorum."
 
 Ayağa kalktım. Elim masanın çekmecesine gitti. Adam elini kaldırdı. "Seni burada bulacağımı yıllar önce gördüm. Korkma." Sonra Eris'in adını söyledi. Dişi titanın gücünü. Bodrumu. Bunları kimse bilemezdi. Oturdum. Saatlerce konuştuk.
 
@@ -266,7 +270,7 @@ Bunun için ailesi var: oğlu, gelini ve iki torunu. Beni bu yüzden bulmuş. Pa
 
 ### 24 Ağustos 2005
 
-24 Ağustos 2005. Kralın ailesi geldi. Apartmandaki daireye yerleştiler. Oğlu sessiz bir adam, gelini sıcakkanlı. Torunlar Eris'le yaşıt sayılır. Eskil'e başka şehirden gelmiş sıradan bir aile gibi görünüyorlar. Kral balkonda oturup batıya, sise doğru bakıyor. Bazen ben de yanına oturuyorum.
+24 Ağustos 2005. Kralın ailesi geldi. Apartmandaki daireye yerleştiler. Oğlu sessiz bir adam, gelini sıcakkanlı. Torunlar bizim kızlarla yaşıt sayılır. Eskil'e başka şehirden gelmiş sıradan bir aile gibi görünüyorlar. Kral balkonda oturup batıya, sise doğru bakıyor. Bazen ben de yanına oturuyorum.
 
 ### 3 Eylül 2005
 
@@ -342,7 +346,7 @@ Kral artık bizim evde kalıyor. Kızlar onun kim olduğunu biliyor. Emilia ona 
 
 2 Şubat 2006. Saldırı titanına ilk kez kendim dönüştüm. Ormandaki açıklıkta, elimi keserek, Eris'in yaptığı gibi isteyerek. Yukarıdan bakmak garip. Ağaçlar diz boyumda. Ellerimi açıp kapattım. Kral aşağıda bastonuna dayanmış, başını salladı.
 
-Çıkmayı bilmediğim için Eris beni çıkardı. On yaşındaki kızım beni ensemden çekip aldı. Bunu da yazmak istedim.
+Çıkmayı bilmediğim için Eris beni çıkardı. On altı yaşındaki kızım beni ensemden çekip aldı. Bunu da yazmak istedim.
 
 ### 14 Haziran 2006
 
@@ -350,7 +354,7 @@ Kral artık bizim evde kalıyor. Kızlar onun kim olduğunu biliyor. Emilia ona 
 
 ### 9 Kasım 2007
 
-9 Kasım 2007. Eris ile birlikte dönüşüyoruz artık. İki titan ormanın derinliğinde. Eris benden hızlı. Ben ondan güçlüyüm. Birbirimizi tamamlıyoruz. Emilia yirmi yaşında, Daniel'le hâlâ birlikte. Roxy başkentte okumak istiyor. Evin içinde iki ayrı dünya var ve ikisi de benim.
+9 Kasım 2007. Eris ile birlikte dönüşüyoruz artık. İki titan ormanın derinliğinde. Eris benden hızlı. Ben ondan güçlüyüm. Birbirimizi tamamlıyoruz. Emilia on beş yaşında, resimleri okulun koridorlarına asılıyor. Roxy kralın anlattıklarını kendi defterine yazıyor ve büyüyünce tarihçi olmak istiyor. Evin içinde iki ayrı dünya var ve ikisi de benim.
 
 ### 17 Mart 2008
 

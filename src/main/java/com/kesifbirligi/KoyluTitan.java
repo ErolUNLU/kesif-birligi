@@ -108,6 +108,7 @@ public final class KoyluTitan extends SavedData {
             case ZIRHLI -> KbConfig.f(KbConfig.ST_ZIRHLI);
             case SAVAS_CEKICI -> KbConfig.f(KbConfig.ST_SAVAS);
             case CENE -> KbConfig.f(KbConfig.ST_CENE);
+            case YUK -> KbConfig.f(KbConfig.ST_YUK);
             case KURUCU -> KbConfig.f(KbConfig.ST_KURUCU);
             case DISI -> KbConfig.f(KbConfig.ST_DISI);
             default -> KbConfig.f(KbConfig.ST_SALDIRI);
@@ -208,6 +209,7 @@ public final class KoyluTitan extends SavedData {
             case ZIRHLI -> KesifBirligi.ARMORED_TITAN.get();
             case DISI -> KesifBirligi.FEMALE_TITAN.get();
             case CENE -> KesifBirligi.JAW_TITAN.get();
+            case YUK -> KesifBirligi.CART_TITAN.get();
             case SAVAS_CEKICI -> KesifBirligi.WARHAMMER_TITAN.get();
             default -> KesifBirligi.FOUNDING_TITAN.get();
         };

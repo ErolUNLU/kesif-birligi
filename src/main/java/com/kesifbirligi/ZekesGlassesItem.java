@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -95,6 +96,7 @@ public class ZekesGlassesItem extends Item implements GeoItem, ICurioItem {
         MinecraftServer server = event.getServer();
         if (server.getTickCount() % 10 != 0) return;
         TitanPowers powers = TitanPowers.get(server);
+        founderSight(server, powers);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             migrate(p);
             if (!wears(p)) {
@@ -110,6 +112,31 @@ public class ZekesGlassesItem extends Item implements GeoItem, ICurioItem {
             if (ids.isEmpty() && !SENT.remove(p.getUUID())) continue;
             if (!ids.isEmpty()) SENT.add(p.getUUID());
             send(p, ids.stream().mapToInt(Integer::intValue).toArray());
+        }
+    }
+
+    /** En son boş olmayan Kurucu listesi gönderilenler. */
+    private static final Set<UUID> SENT_FOUNDER = new HashSet<>();
+
+    /** Kurucu (uyanmış ya da uyanmamış): emir menzilindeki insan halindeki titan gücü taşıyanlar; gözlük gerekmez. */
+    private static void founderSight(MinecraftServer server, TitanPowers powers) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (!KurucuEmir.holdsFounding(p)) {
+                if (SENT_FOUNDER.remove(p.getUUID())) Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.KurucuGlow(new int[0]));
+                continue;
+            }
+            double range = KurucuEmir.range(p);
+            Set<Integer> ids = new HashSet<>();
+            for (TitanPowers.Holder h : powers.map.values()) {
+                if (h == null || h.id().equals(p.getUUID())) continue;
+                Entity e = h.villager() ? p.serverLevel().getEntity(h.id()) : server.getPlayerList().getPlayer(h.id());
+                if (e == null || !e.isAlive() || e.level() != p.level() || e.distanceToSqr(p) > range * range) continue;
+                ids.add(e.getId());
+            }
+            if (ids.isEmpty() && !SENT_FOUNDER.remove(p.getUUID())) continue;
+            if (!ids.isEmpty()) SENT_FOUNDER.add(p.getUUID());
+            int[] arr = ids.stream().mapToInt(Integer::intValue).toArray();
+            Net.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new Net.KurucuGlow(arr));
         }
     }
 

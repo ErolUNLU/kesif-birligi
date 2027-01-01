@@ -35,6 +35,12 @@ public final class ShifterHud {
             rl("textures/gui/shifter/ability_titan_pounce.png"), rl("textures/gui/shifter/ability_titan_kickback.png"),
             rl("textures/gui/shifter/ability_titan_slash_barrage.png"), rl("textures/gui/shifter/ability_titan_jaw_nape_hardening.png"),
             rl("textures/gui/shifter/ability_titan_chomp.png")};
+    /** DAoT Yük Titanı: 1 ısırma, 2 kaya toplama, 3 fırlayarak çıkma, 4 duman perdesi, 7 yük, 8 yükü aç (yazı), 9 kilit. */
+    private static final ResourceLocation[] CART_ICONS = {
+            rl("textures/gui/shifter/ability_titan_cart_chomp.png"), rl("textures/gui/shifter/ability_titan_collect_boulder.png"),
+            rl("textures/gui/shifter/ability_titan_eject.png"), rl("textures/gui/shifter/ability_titan_smoke_screen.png"), null, null,
+            rl("textures/gui/shifter/ability_titan_cargo.png"), null, rl("textures/gui/shifter/ability_titan_lock.png")};
+    private static final String[] CART_LABELS = {null, null, null, null, null, null, null, "Aç", null};
     /** DAoT Saldırı Titanı: 1 yere vurma, 4 ağır yumruk, 7 tutma, 8 Kristal Kale (9 boş: Çılgınlık kaldırıldı). */
     private static final ResourceLocation[] ATTACK_ICONS = {
             rl("textures/gui/shifter/ability_titan_ground_stomp.png"), null, null,
@@ -104,7 +110,7 @@ public final class ShifterHud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return false;
         ShifterTitan t = ShifterView.piloted();
-        return (t instanceof JawTitan || t instanceof SaldiriTitan || t instanceof ZirhliTitan || t instanceof SavasCekiciTitan
+        return (t instanceof JawTitan || t instanceof YukTitan || t instanceof SaldiriTitan || t instanceof ZirhliTitan || t instanceof SavasCekiciTitan
                 || t instanceof YmirTitan) && !t.isDismounting();
     }
 
@@ -172,6 +178,7 @@ public final class ShifterHud {
         // Kurucu emirleri açıksa hangi bedende olursa olsun bar emirleri gösterir (yetenek ekranından başka titana konmuş olabilir)
         if (KurucuClient.open()) renderCommands(g, mc, width, height - SLOT_SIZE - 4, t instanceof KurucuDevTitan);
         else if (t instanceof JawTitan jaw) renderJaw(g, mc, jaw, width, height);
+        else if (t instanceof YukTitan cart) renderCart(g, mc, cart, width, height);
         else if (t instanceof KurucuDevTitan dev) renderFoundingDev(g, mc, dev, width, height);
         else if (t instanceof YmirTitan ymir) renderYmir(g, mc, ymir, width, height);
         else if (t instanceof DisiTitan female) renderFemale(g, mc, female, width, height);
@@ -241,6 +248,19 @@ public final class ShifterHud {
         remaining[4] = jaw.chompCooldown();
         total[4] = JawTitan.cdChomp();
         renderBar(g, mc, width, height, active, JAW_ICONS, null, null, remaining, total);
+    }
+
+    /** DAoT ShifterAbilityHUD (Yük): 1 ısırma, 2 kaya, 3 fırlayarak çıkma, 4 duman, 7 yük sandığı, 8 yükü aç, 9 kilit. */
+    private static void renderCart(GuiGraphics g, Minecraft mc, YukTitan cart, int width, int height) {
+        int active = cart.isChomping() || cart.isGrabbing() ? 0 : cart.getBoulderState() != YukTitan.BOULDER_NONE ? 1
+                : cart.isEquipping() ? 6 : cart.cargoLocked() ? 8 : -1;
+        int[] remaining = new int[9], total = new int[9];
+        remaining[1] = cart.boulderCooldown();
+        total[1] = YukTitan.BOULDER_COOLDOWN_TICKS;
+        boolean[] locked = new boolean[9];
+        locked[7] = !cart.isCargo();
+        locked[8] = !cart.isCargo();
+        renderBar(g, mc, width, height, active, CART_ICONS, CART_LABELS, locked, remaining, total);
     }
 
     /** DAoT ShifterAbilityHUD (Saldırı): tutarken/fırlatırken/yerken 7. yuva yanar; Zırh İksiri yoksa 6. yuva kilitli. */

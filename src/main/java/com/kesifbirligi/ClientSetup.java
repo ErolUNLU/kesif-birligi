@@ -102,6 +102,8 @@ public class ClientSetup {
         event.registerEntityRenderer(KesifBirligi.PURE_TITAN.get(), PureTitanRenderer::new);
         event.registerEntityRenderer(KesifBirligi.TITAN_DUMMY.get(), TitanDummyRenderer::new);
         event.registerEntityRenderer(KesifBirligi.JAW_TITAN.get(), ShifterTitanRenderer::new);
+        event.registerEntityRenderer(KesifBirligi.CART_TITAN.get(), YukTitanRenderer::new);
+        event.registerEntityRenderer(KesifBirligi.CART_BOULDER.get(), YukKayaRenderer::new);
         event.registerEntityRenderer(KesifBirligi.ATTACK_TITAN.get(), SaldiriTitanRenderer::new);
         event.registerEntityRenderer(KesifBirligi.ARMORED_TITAN.get(), ZirhliTitanRenderer::new);
         event.registerEntityRenderer(KesifBirligi.FEMALE_TITAN.get(), DisiTitanRenderer::new);
